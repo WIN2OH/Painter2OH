@@ -1,0 +1,188 @@
+/**
+ * Windows 画图 (MS Paint) 风格鸿蒙应用 —— 全局状态与数据模型
+ */
+
+export enum PaintTool {
+  Select = 0,
+  Crop,
+  Rotate,
+  Resize,
+  Pencil,
+  Fill,
+  Text,
+  Eraser,
+  Picker,
+  Magnifier,
+  Brush,
+  Shape
+}
+
+export enum BrushKind {
+  Round = 0,
+  NaturalPencil,
+  Oil,
+  Crayon,
+  Marker,
+  CalligraphyBrush,
+  CalligraphyPen,
+  Airbrush,
+  Watercolor
+}
+
+export enum PaintShape {
+  Line = 0,
+  Curve,
+  Oval,
+  Rect,
+  RRect,
+  Polygon,
+  Triangle,
+  RTriangle,
+  Diamond,
+  Pentagon,
+  Hexagon,
+  ArrowR,
+  ArrowL,
+  ArrowU,
+  ArrowD,
+  Star4,
+  Star5,
+  Star6,
+  CalloutRRect,
+  CalloutOval,
+  Cloud,
+  Heart,
+  Lightning
+}
+
+/** 全局应用状态（V2 可观察单例） */
+@ObservedV2
+export class PaintState {
+  @Trace tool: PaintTool = PaintTool.Brush;
+  @Trace shape: PaintShape = PaintShape.Line;
+  @Trace brushKind: BrushKind = BrushKind.Round;
+  /** activeColor: 1 = 颜色1, 2 = 颜色2 */
+  @Trace activeColor: number = 1;
+  @Trace color1: string = '#000000';
+  @Trace color2: string = '#FFFFFF';
+  /** 左侧灰色竖滑条：大小 0-100（滑块越靠上值越大） */
+  @Trace brushSize: number = 38;
+  /** 右侧蓝色竖滑条：不透明度 0-100 */
+  @Trace opacity: number = 70;
+  @Trace zoom: number = 100;
+  @Trace canvasW: number = 1024;
+  @Trace canvasH: number = 768;
+  @Trace maximized: boolean = false;
+  @Trace title: string = '无标题 - 画图';
+  /** 形状轮廓宽度：0=无轮廓 | 1 | 3 | 5 | 8（原版 Outline 下拉） */
+  @Trace shapeOutlineWidth: number = 3;
+  /** 形状填充模式：'none' 无填充 | 'solid' 纯色 | 'crayon' 蜡笔 | 'marker' 记号笔 | 'oilbrush' 油漆桶 | 'brush' 普通画笔 | 'watercolor' 水彩（原版 Fill 下拉，用颜色2） */
+  @Trace shapeFillMode: string = 'none';
+  /** 形状纹理填充笔触宽度：1 | 3 | 5 | 8（原版 Size 下拉，仅纹理填充生效） */
+  @Trace shapeFillSize: number = 3;
+}
+
+export const paint: PaintState = new PaintState();
+
+/** 经典画图三行调色板（第 1/2 行 10 色 + 第 3 行 10 空槽） */
+export const PALETTE_ROW1: string[] =
+  ['#000000', '#7F7F7F', '#880015', '#ED1C24', '#FF7F27', '#FFF200', '#22B14C', '#00A2E8', '#3F48CC', '#A349A9'];
+export const PALETTE_ROW2: string[] =
+  ['#FFFFFF', '#C3C3C3', '#B97A57', '#FFAEC9', '#FFC90E', '#EFE4B0', '#B5E61D', '#99D9EA', '#7092BE', '#C8BFE7'];
+/** 第 3 行：空槽（点击后成为当前编辑色的自定义色位） */
+export const PALETTE_ROW3: string[] =
+  ['', '', '', '', '', '', '', '', '', ''];
+
+/** 形状网格（7 列，与 Win11 画图一致） */
+export class ShapeItem {
+  shape: PaintShape;
+  icon: Resource;
+
+  constructor(shape: PaintShape, icon: Resource) {
+    this.shape = shape;
+    this.icon = icon;
+  }
+}
+
+export const SHAPE_ROWS: ShapeItem[][] = [
+  [
+    new ShapeItem(PaintShape.Line, $r('app.media.paint_line_tool')),
+    new ShapeItem(PaintShape.Curve, $r('app.media.paint_curve_tool')),
+    new ShapeItem(PaintShape.Oval, $r('app.media.paint_oval_tool')),
+    new ShapeItem(PaintShape.Rect, $r('app.media.paint_rectangle_tool')),
+    new ShapeItem(PaintShape.RRect, $r('app.media.paint_rounded_rect_tool')),
+    new ShapeItem(PaintShape.Polygon, $r('app.media.paint_polygon_tool')),
+    new ShapeItem(PaintShape.Triangle, $r('app.media.paint_triangle_tool'))
+  ],
+  [
+    new ShapeItem(PaintShape.RTriangle, $r('app.media.paint_right_triangle_tool')),
+    new ShapeItem(PaintShape.Diamond, $r('app.media.paint_diamond_tool')),
+    new ShapeItem(PaintShape.Pentagon, $r('app.media.paint_pentagon_tool')),
+    new ShapeItem(PaintShape.Hexagon, $r('app.media.paint_hexagon_tool')),
+    new ShapeItem(PaintShape.ArrowR, $r('app.media.paint_right_arrow_tool')),
+    new ShapeItem(PaintShape.ArrowL, $r('app.media.paint_left_arrow_tool')),
+    new ShapeItem(PaintShape.ArrowU, $r('app.media.paint_up_arrow_tool'))
+  ],
+  [
+    new ShapeItem(PaintShape.ArrowD, $r('app.media.paint_down_arrow_tool')),
+    new ShapeItem(PaintShape.Star4, $r('app.media.paint_four_point_star_tool')),
+    new ShapeItem(PaintShape.Star5, $r('app.media.paint_five_point_star_tool')),
+    new ShapeItem(PaintShape.Star6, $r('app.media.paint_six_point_star_tool')),
+    new ShapeItem(PaintShape.CalloutRRect, $r('app.media.paint_rounded_rect_callout_tool')),
+    new ShapeItem(PaintShape.CalloutOval, $r('app.media.paint_oval_callout_tool')),
+    new ShapeItem(PaintShape.Cloud, $r('app.media.paint_cloud_callout_tool'))
+  ],
+  [
+    new ShapeItem(PaintShape.Heart, $r('app.media.paint_heart_tool')),
+    new ShapeItem(PaintShape.Lightning, $r('app.media.paint_lightning_tool'))
+  ]
+];
+
+/** 画笔样式下拉项（顺序对齐原版 flyout：画笔/毛笔/书写笔/喷枪/油画笔/蜡笔/记号笔/普通铅笔/水彩画笔） */
+export class BrushItem {
+  kind: BrushKind;
+  icon: Resource;
+  label: string;
+
+  constructor(kind: BrushKind, icon: Resource, label: string) {
+    this.kind = kind;
+    this.icon = icon;
+    this.label = label;
+  }
+}
+
+export const BRUSH_ITEMS: BrushItem[] = [
+  new BrushItem(BrushKind.Round, $r('app.media.paint_brush_icon'), '画笔'),
+  new BrushItem(BrushKind.CalligraphyBrush, $r('app.media.paint_calligraphy_brush_icon'), '毛笔'),
+  new BrushItem(BrushKind.CalligraphyPen, $r('app.media.paint_calligraphy_pen_icon'), '书写笔'),
+  new BrushItem(BrushKind.Airbrush, $r('app.media.paint_air_brush_icon'), '喷枪'),
+  new BrushItem(BrushKind.Oil, $r('app.media.paint_oil_brush_icon'), '油画笔'),
+  new BrushItem(BrushKind.Crayon, $r('app.media.paint_crayon_icon'), '蜡笔'),
+  new BrushItem(BrushKind.Marker, $r('app.media.paint_marker_icon'), '记号笔'),
+  new BrushItem(BrushKind.NaturalPencil, $r('app.media.paint_natural_pencil_icon'), '普通铅笔'),
+  new BrushItem(BrushKind.Watercolor, $r('app.media.paint_water_color_icon'), '水彩画笔')
+];
+
+/** 形状轮廓下拉项（原版 Outline：无轮廓/1px/3px/5px/8px） */
+export const SHAPE_OUTLINE_WIDTHS: number[] = [0, 1, 3, 5, 8];
+/** 形状填充下拉项（原版 Fill：无填充/纯色/蜡笔/记号笔/油漆桶/普通画笔/水彩） */
+export class ShapeFillItem {
+  mode: string;
+  label: string;
+
+  constructor(mode: string, label: string) {
+    this.mode = mode;
+    this.label = label;
+  }
+}
+export const SHAPE_FILL_ITEMS: ShapeFillItem[] = [
+  new ShapeFillItem('none', '无填充'),
+  new ShapeFillItem('solid', '纯色'),
+  new ShapeFillItem('crayon', '蜡笔'),
+  new ShapeFillItem('marker', '记号笔'),
+  new ShapeFillItem('oilbrush', '油漆桶'),
+  new ShapeFillItem('brush', '普通画笔'),
+  new ShapeFillItem('watercolor', '水彩')
+];
+/** 形状大小下拉项（原版 Size：1px/3px/5px/8px，纹理填充笔触宽） */
+export const SHAPE_FILL_SIZES: number[] = [1, 3, 5, 8];

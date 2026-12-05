@@ -1,0 +1,101 @@
+import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { window } from '@kit.ArkUI';
+import { deviceInfo } from '@kit.BasicServicesKit';
+import { paint } from '../model/PaintModel';
+
+const DOMAIN = 0x0000;
+
+export default class EntryAbility extends UIAbility {
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
+  }
+
+  onDestroy(): void {
+    hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
+  }
+
+  onWindowStageCreate(windowStage: window.WindowStage): void {
+    // Main window is created, set main page for this ability
+    hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
+
+    windowStage.loadContent('pages/Index', (err) => {
+      if (err.code) {
+        hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
+        return;
+      }
+      hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
+    });
+
+    windowStage.getMainWindow((err, mainWindow) => {
+      if (err && err.code) {
+        hilog.error(DOMAIN, 'testTag', 'Failed to get main window: %{public}s', JSON.stringify(err));
+        return;
+      }
+      try {
+        let windowClass = windowStage.getMainWindowSync();
+        if (deviceInfo.deviceType == '2in1') {
+/*          windowClass.resizeAsync(900,1395).catch((error: number) => {
+            hilog.error(error, 'testTag', 'Failed to resizeAsync. Cause: %{public}s'); // 窗口尺寸失败
+          })*/
+          windowClass.setWindowLimits({
+            maxWidth: Infinity,
+            minWidth: 800,
+            maxHeight: Infinity,
+            minHeight: 600
+          }).catch((err: number) => {
+            hilog.error(err, 'testTag', 'Failed to setWindowLimits. Cause: %{public}s'); // 窗口尺寸失败
+          })
+          try {
+            windowClass.setWindowDecorVisible(false); //设置系统标题栏在窗口中隐藏。
+            windowClass.setWindowTitleButtonVisible(false, false, false); //设置窗口标题栏按钮可见性
+          } catch (error) {
+            hilog.info(error, 'testTag', 'Failed to setWindowDecorVisible. Cause: %{public}s'); //  设置系统标题栏在窗口中隐藏失败
+          }
+        }
+      } catch (error) {
+        // Handle the error.
+      }
+      AppStorage.setOrCreate<window.Window>('paintMainWindow', mainWindow);
+      // 维护最大化状态：AppStorage + paint.maximized（V2 组件读后者）
+      try {
+        const syncMax = (st: window.WindowStatusType): void => {
+          const max = st === window.WindowStatusType.MAXIMIZE || st === window.WindowStatusType.FULL_SCREEN;
+          AppStorage.setOrCreate<boolean>('paintWindowMaximized', max);
+          paint.maximized = max;
+        };
+        syncMax(mainWindow.getWindowStatus());
+        mainWindow.on('windowStatusChange', (st: window.WindowStatusType) => {
+          syncMax(st);
+        });
+      } catch (e) {
+      }
+      try {
+        mainWindow.setWindowBackgroundColor('#D0F3F7FC');
+        mainWindow.setWindowContainerColor('#00FFFFFF', '#808080');
+      } catch (e) {
+      }
+    });
+
+    try {
+      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      } catch (err) {
+      hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  onWindowStageDestroy(): void {
+    // Main window is destroyed, release UI related resources
+    hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageDestroy');
+  }
+
+  onForeground(): void {
+    // Ability has brought to foreground
+    hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onForeground');
+  }
+
+  onBackground(): void {
+    // Ability has back to background
+    hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
+  }
+}

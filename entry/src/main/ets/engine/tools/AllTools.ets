@@ -1,0 +1,26 @@
+/**
+ * 内置工具注册（幂等）：PaintCanvasArea.aboutToAppear 调用
+ * 新工具 = 新文件 + 此处一行 register（OCP 扩展点）
+ */
+import { PaintTool } from '../../model/PaintModel';
+import { ToolRegistry } from './ToolRegistry';
+import { FreehandTool, ShapeTool } from './Freetools';
+import { FillTool, PickerTool } from './ClickTools';
+
+export class AllTools {
+  private static registered: boolean = false;
+
+  static registerBuiltinTools(): void {
+    if (AllTools.registered) {
+      return;
+    }
+    AllTools.registered = true;
+    ToolRegistry.register(PaintTool.Pencil, new FreehandTool('', 1));
+    ToolRegistry.register(PaintTool.Brush, new FreehandTool('brush', 1));
+    ToolRegistry.register(PaintTool.Eraser, new FreehandTool('eraser', 2.6));
+    ToolRegistry.register(PaintTool.Shape, new ShapeTool());
+    ToolRegistry.register(PaintTool.Fill, new FillTool());
+    ToolRegistry.register(PaintTool.Picker, new PickerTool());
+    // Select/Crop/Rotate/Resize/Text/Magnifier：Phase 5/6 落地前为 Nop
+  }
+}

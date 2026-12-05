@@ -1,0 +1,101 @@
+/**
+ * 历史栈 + 命令基类（统一于一个模块，避免循环导入）
+ * - HistoryCommand: 历史条目基类
+ * - PaintCommand:   可撤销命令（apply/revert）
+ * - CommandHistory: 撤销/重做/执行/订阅（@ObservedV2 驱动命令栏按钮态）
+ */
+import { StrokeItem } from '../model/StrokeItem';
+
+/** 历史条目基类（undoStack/redoStack 的元素类型） */
+export abstract class HistoryCommand {
+  label: string = '';
+}
+
+/** 可撤销命令：一切可撤销操作的 OCP 扩展点（新操作 = 新命令类，不改本文件） */
+export abstract class PaintCommand extends HistoryCommand {
+  /** 执行（含重做重放：把效果渲染到画布像素，不得再触发通知） */
+  abstract apply(): void;
+  /** 撤销（笔画类命令只需置 needsReplay，由渲染层全量重放） */
+  abstract revert(): void;
+}
+
+@ObservedV2
+export class CommandHistory {
+  @Trace canUndo: boolean = false;
+  @Trace canRedo: boolean = false;
+  /** 撤销后需全量重放标记（PaintCanvasArea 消费并清零） */
+  needsReplay: boolean = false;
+
+  readonly undoStack: HistoryCommand[] = [];
+  readonly redoStack: HistoryCommand[] = [];
+  private listeners: Array<() => void> = [];
+
+  subscribe(fn: () => void): void {
+    this.listeners.push(fn);
+  }
+
+  notify(): void {
+    for (const fn of this.listeners) {
+      fn();
+    }
+  }
+
+  private markDirty(): void {
+    this.canUndo = this.undoStack.length > 0;
+    this.canRedo = this.redoStack.length > 0;
+  }
+
+  /** 执行命令并入栈（命令先 apply 渲染，再入历史） */
+  execute(cmd: PaintCommand): void {
+    cmd.apply();
+    this.undoStack.push(cmd);
+    this.redoStack.splice(0, this.redoStack.length);
+    this.markDirty();
+    this.notify();
+  }
+
+  /** 活跃笔画直接并入历史（已渲染完成，如自由笔画抬手时） */
+  commitRendered(cmd: PaintCommand): void {
+    this.undoStack.push(cmd);
+    this.redoStack.splice(0, this.redoStack.length);
+    this.markDirty();
+    this.notify();
+  }
+
+  undo(): void {
+    const cmd = this.undoStack.pop();
+    if (cmd === undefined) {
+      return;
+    }
+    (cmd as PaintCommand).revert();
+    this.redoStack.push(cmd);
+    this.markDirty();
+    this.notify();
+  }
+
+  redo(): void {
+    const cmd = this.redoStack.pop();
+    if (cmd === undefined) {
+      return;
+    }
+    (cmd as PaintCommand).apply();
+    this.undoStack.push(cmd);
+    this.markDirty();
+    this.notify();
+  }
+}
+
+export const history: CommandHistory = new CommandHistory();
+
+/** 可重放的渲染上下文：由 PaintCanvasArea 注入当前 ctx 与画布尺寸 */
+export class RenderContext {
+  static instance: RenderContext = new RenderContext();
+  ctx: CanvasRenderingContext2D | null = null;
+  canvasW: number = 1024;
+  canvasH: number = 768;
+}
+
+/** 当前活跃预览笔画（形状拖拽/自由笔画实时绘制；渲染层消费） */
+export class ToolSession {
+  static preview: StrokeItem | null = null;
+}

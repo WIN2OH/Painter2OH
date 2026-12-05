@@ -1,0 +1,119 @@
+/**
+ * 自由绘制工具：铅笔 / 画笔（9 种笔刷）/ 橡皮
+ * 实时绘制走预览层（单路径重绘，半透明叠加均匀）；抬手提交到主画布并入历史。
+ */
+import { ToolEvent, ToolHandler } from './ToolRegistry';
+import { ToolSession, history } from '../PaintCommand';
+import { StrokeItem } from '../../model/StrokeItem';
+import { StrokeCommand } from '../commands/StrokeCommands';
+import { Preview } from '../render/Preview';
+import { paint } from '../../model/PaintModel';
+
+export class FreehandTool extends ToolHandler {
+  /** ''=铅笔基线 | 'brush'=笔刷 | 'eraser'=橡皮 */
+  private style: string;
+  private widthScale: number;
+
+  constructor(style: string, widthScale: number) {
+    super();
+    this.style = style;
+    this.widthScale = widthScale;
+  }
+
+  private strokePx(): number {
+    return (1 + paint.brushSize / 100 * 29) * this.widthScale;
+  }
+
+  private makeStroke(x: number, y: number): StrokeItem {
+    const s = new StrokeItem();
+    s.kind = 'pencil';
+    s.style = this.style;
+    if (this.style === 'eraser') {
+      s.color = '#FFFFFF';
+      s.alpha = 1;
+    } else {
+      s.color = paint.color1;
+      s.alpha = paint.opacity / 100;
+    }
+    if (this.style === 'brush') {
+      s.brushKind = paint.brushKind;
+    }
+    s.width = this.strokePx();
+    s.pts.push(x, y);
+    return s;
+  }
+
+  onDown(ev: ToolEvent): void {
+    ToolSession.preview = this.makeStroke(ev.x, ev.y);
+    Preview.render();
+  }
+
+  onMove(ev: ToolEvent): void {
+    const s = ToolSession.preview;
+    if (s === null) {
+      return;
+    }
+    s.pts.push(ev.x, ev.y);
+    Preview.render();
+  }
+
+  onUp(_ev: ToolEvent): void {
+    const s = ToolSession.preview;
+    if (s === null) {
+      return;
+    }
+    history.execute(new StrokeCommand(s));
+    Preview.clear();
+  }
+
+  /** 单击也产生一个点（Pan distance 未达阈值时无 onMove） */
+  onClick(ev: ToolEvent): void {
+    if (ToolSession.preview === null) {
+      ToolSession.preview = this.makeStroke(ev.x, ev.y);
+      history.execute(new StrokeCommand(ToolSession.preview));
+      Preview.clear();
+    }
+  }
+}
+
+/** 形状拖拽工具：预览层实时预览，抬手提交（轮廓宽/填充模式/填充色来自形状组三下拉） */
+export class ShapeTool extends ToolHandler {
+  onDown(ev: ToolEvent): void {
+    const s = new StrokeItem();
+    s.kind = 'shape';
+    s.isShape = true;
+    s.shape = paint.shape;
+    s.color = paint.color1;
+    s.alpha = paint.opacity / 100;
+    s.outlineWidth = paint.shapeOutlineWidth;
+    s.width = paint.shapeOutlineWidth;
+    s.fillMode = paint.shapeFillMode;
+    s.fillColor = paint.color2;
+    s.fillSize = paint.shapeFillSize;
+    s.x0 = ev.x;
+    s.y0 = ev.y;
+    s.x1 = ev.x;
+    s.y1 = ev.y;
+    ToolSession.preview = s;
+    Preview.render();
+  }
+
+  onMove(ev: ToolEvent): void {
+    const s = ToolSession.preview;
+    if (s === null || !s.isShape) {
+      return;
+    }
+    s.x1 = ev.x;
+    s.y1 = ev.y;
+    Preview.render();
+  }
+
+  onUp(_ev: ToolEvent): void {
+    const s = ToolSession.preview;
+    if (s === null) {
+      return;
+    }
+    history.execute(new StrokeCommand(s));
+    Preview.clear();
+  }
+}
