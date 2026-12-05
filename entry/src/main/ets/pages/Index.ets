@@ -7,6 +7,7 @@ import { PaintCommandBar } from '../view/PaintCommandBar';
 import { PaintRibbon } from '../view/PaintRibbon';
 import { PaintCanvasArea } from '../view/PaintCanvasArea';
 import { PaintStatusBar } from '../view/PaintStatusBar';
+import { deviceInfo } from '@kit.BasicServicesKit';
 
 @Entry
 @Component
@@ -16,7 +17,9 @@ struct Index {
   build() {
     Stack() {
       Column() {
-        PaintTitleBar()
+        if (deviceInfo.deviceType === '2in1'){
+          PaintTitleBar()
+        }
         PaintCommandBar()
         PaintRibbon()
         PaintCanvasArea()
