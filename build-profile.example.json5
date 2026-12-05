@@ -1,0 +1,72 @@
+// build-profile.json5 模板。真正的 build-profile.json5 被 Git 忽略——它保存机器本地的
+// 签名材料(证书路径与加密口令),永远不要提交。
+//
+// 用法:
+//   cp build-profile.example.json5 build-profile.json5
+//   devecocli signature generate   # 填入 signingConfigs 与 products[].signingConfig
+//
+// 构建产物:
+//   devecocli build                    -> default product,仅 HAP(assembleHap)
+//   node tools/build-release.mjs       -> 按已配置的 product 出发布产物并校验
+//
+// 保持两个 product 共用同一份代码:`default` 绑本机调试证书(devecocli build/run、
+// 模拟器安装),`release` 绑发布证书。**禁止把 default 指向发布证书**——发布 profile
+// 不覆盖本机设备,hdc install 会报 "install sign info inconsistent"。
+// 当前尚未配置签名(signingConfigs 为空)时,tools/build-release.mjs 自动回退
+// default product,产物为未签名 HAP,发布说明必须注明需自行签名。
+{
+  "app": {
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "targetSdkVersion": "26.0.0",
+        "compatibleSdkVersion": "26.0.0",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      },
+      {
+        "name": "release",
+        "signingConfig": "release",
+        "targetSdkVersion": "26.0.0",
+        "compatibleSdkVersion": "26.0.0",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug",
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default",
+            "release"
+          ]
+        }
+      ]
+    }
+  ]
+}
