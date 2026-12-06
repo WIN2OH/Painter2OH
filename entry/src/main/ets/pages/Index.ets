@@ -13,6 +13,7 @@ import { paint, PaintTool } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
 import { commitEditingText } from '../engine/tools/TextTool';
 import { openImageDocument } from '../engine/image/ImageDocument';
+import { saveImage } from '../engine/export/ImageSaver';
 import { ACCENT } from '../view/Common';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
@@ -72,13 +73,13 @@ struct Index {
       }
 
       // 图片解码遮罩：打开/导入图片期间拦截全部交互（系统选择器返回后→PixelMap 就绪）
-      if (paint.imageBusy) {
+      if (paint.busy) {
         Column({ space: 12 }) {
           LoadingProgress()
             .width(36)
             .height(36)
             .color(ACCENT)
-          Text(paint.imageBusyText)
+          Text(paint.busyText)
             .fontSize(13)
             .fontColor($r('app.color.paint_text_main'))
         }
@@ -118,6 +119,8 @@ struct Index {
           history.clear();
         } else if (t === 'o') {
           openImageDocument(getContext(this) as common.UIAbilityContext, this.getUIContext());
+        } else if (t === 's') {
+          saveImage(getContext(this) as common.UIAbilityContext, this.getUIContext(), shiftDown);
         }
         return;
       }

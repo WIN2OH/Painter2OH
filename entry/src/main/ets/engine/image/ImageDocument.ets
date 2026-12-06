@@ -2,7 +2,7 @@
  * 图片文档操作：打开图片（替换当前文档）/ 导入到画布（叠加为可撤销命令）。
  *
  * 冻结/崩溃防护（模拟器性能极差）：
- * - 选择器与解码全程异步，解码期间 paint.imageBusy 驱动遮罩，既防重复触发又给用户反馈；
+ * - 选择器与解码全程异步，解码期间 paint.busy 驱动遮罩，既防重复触发又给用户反馈；
  * - 解码长边上限 MAX_IMAGE_DIM，大图先降采样（26MB 级），不允许原图直解；
  * - 打开后缩放「只缩小不放大」：超大图不会生成超大 canvas 纹理（模拟器 GPU 的崩溃源）；
  * - 任何失败都只 toast，不抛到 UI 线程。
@@ -16,6 +16,7 @@ import { history } from '../PaintCommand';
 import { ImageCommand } from '../commands/ImageCommand';
 import { decodeImage, DecodedImage } from './ImageLoader';
 import { isPickerCancel, pickImageUri } from './ImagePicker';
+import { resetSaveTarget } from '../export/ImageSaver';
 
 /** 解码长边上限：2560² RGBA ≈ 26MB，足以覆盖 3120×2080 模拟器截图且不拖垮模拟器 */
 export const MAX_IMAGE_DIM: number = 2560;
@@ -53,6 +54,7 @@ function pickOpenZoom(): void {
 /** 打开：画布换成图片像素尺寸，清空历史，图片作为基础命令（可撤销） */
 function applyDocument(img: DecodedImage): void {
   paint.textEditing = false;
+  resetSaveTarget();
   paint.canvasW = img.width;
   paint.canvasH = img.height;
   pickOpenZoom();
@@ -67,8 +69,8 @@ function applyImport(img: DecodedImage): void {
 }
 
 async function loadAndApply(uri: string, asDocument: boolean): Promise<void> {
-  paint.imageBusyText = asDocument ? '正在打开图片…' : '正在导入图片…';
-  paint.imageBusy = true;
+  paint.busyText = asDocument ? '正在打开图片…' : '正在导入图片…';
+  paint.busy = true;
   try {
     if (asDocument) {
       const img = await decodeImage(uri, MAX_IMAGE_DIM, 0, 0);
@@ -78,7 +80,7 @@ async function loadAndApply(uri: string, asDocument: boolean): Promise<void> {
       applyImport(img);
     }
   } finally {
-    paint.imageBusy = false;
+    paint.busy = false;
   }
 }
 

@@ -3,8 +3,11 @@
  */
 import { paint } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
+import { saveImage } from '../engine/export/ImageSaver';
+import { shareImage } from '../engine/export/ImageSharer';
 import { IconButton, TextMenuButton, VDivider } from './Common';
 import { FileMenuContent, EditMenuContent, ViewMenuContent } from './menubar/CommandMenus';
+import { common } from '@kit.AbilityKit';
 
 @ComponentV2
 export struct PaintCommandBar {
@@ -27,6 +30,17 @@ export struct PaintCommandBar {
       this.fileOpen = false;
       this.editOpen = false;
     }
+  }
+
+  /** 命令栏快捷图标：保存（保存）/ 共享（系统分享面板） */
+  private doSave(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    saveImage(context, this.getUIContext(), false);
+  }
+
+  private doShare(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    shareImage(context, this.getUIContext());
   }
 
   @Builder
@@ -94,8 +108,8 @@ export struct PaintCommandBar {
 
       VDivider({ lineHeight: 22 }).margin({ left: 10, right: 4 })
 
-      IconButton({ icon: $r('app.media.paint_save'), iconSize: 18, btnW: 34, btnH: 32 })
-      IconButton({ icon: $r('app.media.paint_share'), iconSize: 18, btnW: 34, btnH: 32 })
+      IconButton({ icon: $r('app.media.paint_save'), iconSize: 18, btnW: 34, btnH: 32, onTap: () => this.doSave() })
+      IconButton({ icon: $r('app.media.paint_share'), iconSize: 18, btnW: 34, btnH: 32, onTap: () => this.doShare() })
       IconButton({
         icon: $r('app.media.paint_undo'),
         iconSize: 18,

@@ -28,7 +28,7 @@ function strokeSeed(s: StrokeItem): number {
 }
 
 /** 沿路径撒点（蜡笔颗粒/喷枪/油画拖尾共用） */
-function scatterAlong(ctx: CanvasRenderingContext2D, s: StrokeItem,
+function scatterAlong(ctx: CanvasRenderer, s: StrokeItem,
   count: number, spread: number, radius: number, alphaScale: number, seed: number): void {
   const rnd = seededRandom(seed);
   const n = s.pts.length / 2;
@@ -58,7 +58,7 @@ function scatterAlong(ctx: CanvasRenderingContext2D, s: StrokeItem,
  *   mode 1 = 45° 定角方头四边形（书法画笔/书写笔）
  * widthScale: 线宽系数；alphaScale: 透明度系数
  */
-function variableSegments(ctx: CanvasRenderingContext2D, s: StrokeItem,
+function variableSegments(ctx: CanvasRenderer, s: StrokeItem,
   mode: number, widthScale: number, alphaScale: number): void {
   const n = s.pts.length / 2;
   if (n < 2) {
@@ -187,7 +187,7 @@ export class BrushStrokes {
 
 /** 局部基线（避免与 RendererRegistry 循环依赖） */
 class StrokeRenderers0 {
-  static base(ctx: CanvasRenderingContext2D, s: StrokeItem): void {
+  static base(ctx: CanvasRenderer, s: StrokeItem): void {
     ctx.globalAlpha = s.alpha;
     ctx.lineWidth = s.width;
     ctx.lineCap = 'round';

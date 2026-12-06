@@ -99,7 +99,7 @@ export const history: CommandHistory = new CommandHistory();
 /** 可重放的渲染上下文：由 PaintCanvasArea 注入当前 ctx 与画布尺寸 */
 export class RenderContext {
   static instance: RenderContext = new RenderContext();
-  ctx: CanvasRenderingContext2D | null = null;
+  ctx: CanvasRenderer | null = null;
   canvasW: number = 1024;
   canvasH: number = 768;
 }

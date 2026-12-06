@@ -90,9 +90,9 @@ export class PaintState {
   @Trace viewportW: number = 0;
   @Trace viewportH: number = 0;
 
-  /** 图片解码忙碌态（打开/导入：系统选择器返回后到 PixelMap 就绪期间显示全窗遮罩，兼防重复触发） */
-  @Trace imageBusy: boolean = false;
-  @Trace imageBusyText: string = '正在打开图片…';
+  /** 忙碌态（打开/导入/保存/分享：导出或解码期间显示全窗遮罩，兼防重复触发） */
+  @Trace busy: boolean = false;
+  @Trace busyText: string = '正在打开图片…';
 
   /** 文字工具：编辑态（画布点击处出现输入框；提交固化为可撤销 text 命令） */
   @Trace textEditing: boolean = false;

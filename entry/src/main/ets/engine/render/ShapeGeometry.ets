@@ -6,7 +6,7 @@ import { PaintShape } from '../../model/PaintModel';
 
 export class ShapeGeometry {
   /** 在 (x0,y0)-(x1,y1) 包围盒内构建形状路径（不描边；直线/曲线例外，直接 stroke） */
-  static buildPath(ctx: CanvasRenderingContext2D, shape: PaintShape,
+  static buildPath(ctx: CanvasRenderer, shape: PaintShape,
     x0: number, y0: number, x1: number, y1: number): boolean {
     const left = Math.min(x0, x1);
     const right = Math.max(x0, x1);
@@ -121,7 +121,7 @@ export class ShapeGeometry {
     }
   }
 
-  static roundRectPath(ctx: CanvasRenderingContext2D, l: number, t: number, w: number, h: number, r: number): void {
+  static roundRectPath(ctx: CanvasRenderer, l: number, t: number, w: number, h: number, r: number): void {
     const rr = Math.min(r, w / 2, h / 2);
     ctx.moveTo(l + rr, t);
     ctx.lineTo(l + w - rr, t);
@@ -135,7 +135,7 @@ export class ShapeGeometry {
     ctx.closePath();
   }
 
-  static polyPath(ctx: CanvasRenderingContext2D, norm: number[][], left: number, top: number, w: number, h: number): void {
+  static polyPath(ctx: CanvasRenderer, norm: number[][], left: number, top: number, w: number, h: number): void {
     for (let i = 0; i < norm.length; i++) {
       const px = left + norm[i][0] * w;
       const py = top + norm[i][1] * h;
@@ -148,7 +148,7 @@ export class ShapeGeometry {
     ctx.closePath();
   }
 
-  static ngonPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, n: number, start: number): void {
+  static ngonPath(ctx: CanvasRenderer, cx: number, cy: number, r: number, n: number, start: number): void {
     for (let i = 0; i < n; i++) {
       const a = start + i * (Math.PI * 2 / n);
       const px = cx + r * Math.cos(a);
@@ -162,7 +162,7 @@ export class ShapeGeometry {
     ctx.closePath();
   }
 
-  static starPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, n: number, inner: number): void {
+  static starPath(ctx: CanvasRenderer, cx: number, cy: number, r: number, n: number, inner: number): void {
     for (let i = 0; i < n * 2; i++) {
       const a = -Math.PI / 2 + i * (Math.PI / n);
       const rr = i % 2 === 0 ? r : r * inner;
@@ -177,7 +177,7 @@ export class ShapeGeometry {
     ctx.closePath();
   }
 
-  static cloudPath(ctx: CanvasRenderingContext2D, l: number, t: number, w: number, h: number): void {
+  static cloudPath(ctx: CanvasRenderer, l: number, t: number, w: number, h: number): void {
     const px = (u: number): number => l + u * w;
     const py = (v: number): number => t + v * h;
     ctx.moveTo(px(0.20), py(0.80));

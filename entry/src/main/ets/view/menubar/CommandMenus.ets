@@ -7,6 +7,8 @@ import { common } from '@kit.AbilityKit';
 import { paint } from '../../model/PaintModel';
 import { history } from '../../engine/PaintCommand';
 import { importImageToCanvas, openImageDocument } from '../../engine/image/ImageDocument';
+import { resetSaveTarget, saveImage } from '../../engine/export/ImageSaver';
+import { shareImage } from '../../engine/export/ImageSharer';
 import { MenuRow, MenuCheckRow, MenuSep } from './MenuRows';
 
 /** 文件菜单（12 项 + 4 分隔线，顺序与原版一致） */
@@ -16,6 +18,8 @@ export struct FileMenuContent {
 
   private doNew(): void {
     history.clear();
+    resetSaveTarget();
+    paint.title = '无标题 - 画图';
     this.onAction();
   }
 
@@ -38,18 +42,32 @@ export struct FileMenuContent {
     importImageToCanvas(context, this.getUIContext());
   }
 
+  private doSave(saveAs: boolean): void {
+    const ui = this.getUIContext();
+    this.onAction();
+    const context = getContext(this) as common.UIAbilityContext;
+    saveImage(context, ui, saveAs);
+  }
+
+  private doShare(): void {
+    const ui = this.getUIContext();
+    this.onAction();
+    const context = getContext(this) as common.UIAbilityContext;
+    shareImage(context, ui);
+  }
+
   build() {
     Column() {
       MenuRow({ icon: $r('app.media.paint_new'), label: '新建', shortcut: 'Ctrl+N', onTap: () => this.doNew() })
       MenuRow({ icon: $r('app.media.paint_open'), label: '打开', shortcut: 'Ctrl+O', onTap: () => this.doOpen() })
       MenuRow({ icon: $r('app.media.paint_import'), label: '导入到画布', onTap: () => this.doImport() })
       MenuRow({ icon: $r('app.media.paint_open'), label: '最近使用的文件', hasSub: true, disabled: true })
-      MenuRow({ icon: $r('app.media.paint_save'), label: '保存', shortcut: 'Ctrl+S', disabled: true })
-      MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为', hasSub: true, disabled: true })
+      MenuRow({ icon: $r('app.media.paint_save'), label: '保存', shortcut: 'Ctrl+S', onTap: () => this.doSave(false) })
+      MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为', onTap: () => this.doSave(true) })
       MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为项目', shortcut: 'Ctrl+Shift+S', disabled: true })
       MenuSep()
       MenuRow({ icon: $r('app.media.paint_print'), label: '打印', hasSub: true, disabled: true })
-      MenuRow({ icon: $r('app.media.paint_share'), label: '共享', disabled: true })
+      MenuRow({ icon: $r('app.media.paint_share'), label: '共享', onTap: () => this.doShare() })
       MenuSep()
       MenuRow({ icon: $r('app.media.paint_desktop_bg'), label: '设置为桌面背景', hasSub: true, disabled: true })
       MenuSep()

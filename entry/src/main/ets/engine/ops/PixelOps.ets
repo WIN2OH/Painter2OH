@@ -6,7 +6,7 @@
 export class PixelOps {
   /** 扫描线洪水填充：直接改写 ctx 像素（入档/通知由调用方负责）
    *  tolerance 0-100：越大忽略越多颜色差异（像素差之和阈值 = tolerance*10.2，满量程 1020） */
-  static floodFill(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number,
+  static floodFill(ctx: CanvasRenderer, canvasW: number, canvasH: number,
     x: number, y: number, hex: string, tolerance: number): void {
     try {
       const img = ctx.getImageData(0, 0, canvasW, canvasH);
@@ -107,7 +107,7 @@ export class PixelOps {
   }
 
   /** 取画布 (x,y) 逻辑坐标处像素色；失败返回 '' */
-  static pickColor(ctx: CanvasRenderingContext2D, canvasW: number, canvasH: number,
+  static pickColor(ctx: CanvasRenderer, canvasW: number, canvasH: number,
     x: number, y: number): string {
     try {
       const img = ctx.getImageData(0, 0, canvasW, canvasH);

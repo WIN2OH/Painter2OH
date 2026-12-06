@@ -8,7 +8,7 @@ import { BrushKind } from '../../model/PaintModel';
 import { BrushStrokes } from './BrushStrokes';
 import { ShapeGeometry } from './ShapeGeometry';
 
-export type StrokeRenderer = (ctx: CanvasRenderingContext2D, s: StrokeItem) => void;
+export type StrokeRenderer = (ctx: CanvasRenderer, s: StrokeItem) => void;
 
 export class StrokeRenderers {
   private static registry: Map<string, StrokeRenderer> = new Map();
@@ -29,7 +29,7 @@ export class StrokeRenderers {
     return s.kind;
   }
 
-  static render(ctx: CanvasRenderingContext2D, s: StrokeItem): void {
+  static render(ctx: CanvasRenderer, s: StrokeItem): void {
     StrokeRenderers.ensureBuiltins();
     const fn = StrokeRenderers.registry.get(StrokeRenderers.keyOf(s));
     if (fn !== undefined) {
@@ -139,7 +139,7 @@ export class StrokeRenderers {
   }
 
   /** 纹理填充：clip 已生效，在包围盒内沿水平扫描线用笔刷渲染器铺满（复用笔刷引擎） */
-  static textureFill(ctx: CanvasRenderingContext2D, s: StrokeItem): void {
+  static textureFill(ctx: CanvasRenderer, s: StrokeItem): void {
     let kind = BrushKind.Crayon;
     if (s.fillMode === 'marker') {
       kind = BrushKind.Marker;
@@ -167,7 +167,7 @@ export class StrokeRenderers {
   }
 
   /** 单路径描边（铅笔/橡皮及笔刷骨架共用） */
-  static baseStroke(ctx: CanvasRenderingContext2D, s: StrokeItem, alpha: number): void {
+  static baseStroke(ctx: CanvasRenderer, s: StrokeItem, alpha: number): void {
     ctx.globalAlpha = alpha;
     ctx.lineWidth = s.width;
     ctx.lineCap = 'round';
