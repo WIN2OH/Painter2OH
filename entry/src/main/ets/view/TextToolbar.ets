@@ -118,6 +118,7 @@ export struct TextToolbar {
       .bindPopup(this.sizePopup, {
         builder: this.sizeList,
         placement: Placement.Bottom,
+        radius:8,
         popupColor: '#FFFFFF',
         enableArrow: false,
         autoCancel: true,
@@ -190,41 +191,47 @@ export struct TextToolbar {
       VDivider()
 
       // 左对齐
-      SymbolGlyph($r('sys.symbol.text_alignleft'))
-        .fontSize(16)
-        .fontColor([paint.textAlign === 'left' ? ACCENT : '#1B1B1B'])
-        .width(32)
-        .height(32)
-        .borderRadius(4)
-        .backgroundColor(paint.textAlign === 'left' ? SELECT_BG : Color.Transparent)
-        .onClick(() => {
-          paint.textAlign = 'left';
-          refreshTextPreview();
-        })
+      Stack(){
+        SymbolGlyph($r('sys.symbol.text_alignleft'))
+          .fontSize(16)
+          .fontColor([paint.textAlign === 'left' ? ACCENT : '#1B1B1B'])
+          .onClick(() => {
+            paint.textAlign = 'left';
+            refreshTextPreview();
+          })
+      }
+      .borderRadius(4)
+      .width(32)
+      .height(32)
+      .backgroundColor(paint.textAlign === 'left' ? SELECT_BG : Color.Transparent)
       // 居中对齐
-      SymbolGlyph($r('sys.symbol.text_aligncenter'))
-        .fontSize(16)
-        .fontColor([paint.textAlign === 'center' ? ACCENT : '#1B1B1B'])
-        .width(32)
-        .height(32)
-        .borderRadius(4)
-        .backgroundColor(paint.textAlign === 'center' ? SELECT_BG : Color.Transparent)
-        .onClick(() => {
-          paint.textAlign = 'center';
-          refreshTextPreview();
-        })
+      Stack(){
+        SymbolGlyph($r('sys.symbol.text_aligncenter'))
+          .fontSize(16)
+          .fontColor([paint.textAlign === 'center' ? ACCENT : '#1B1B1B'])
+          .onClick(() => {
+            paint.textAlign = 'center';
+            refreshTextPreview();
+          })
+      }
+      .width(32)
+      .height(32)
+      .borderRadius(4)
+      .backgroundColor(paint.textAlign === 'center' ? SELECT_BG : Color.Transparent)
       // 右对齐
-      SymbolGlyph($r('sys.symbol.text_alignright'))
-        .fontSize(16)
-        .fontColor([paint.textAlign === 'right' ? ACCENT : '#1B1B1B'])
-        .width(32)
-        .height(32)
-        .borderRadius(4)
-        .backgroundColor(paint.textAlign === 'right' ? SELECT_BG : Color.Transparent)
-        .onClick(() => {
-          paint.textAlign = 'right';
-          refreshTextPreview();
-        })
+      Stack(){
+        SymbolGlyph($r('sys.symbol.text_alignright'))
+          .fontSize(16)
+          .fontColor([paint.textAlign === 'right' ? ACCENT : '#1B1B1B'])
+          .onClick(() => {
+            paint.textAlign = 'right';
+            refreshTextPreview();
+          })
+      }
+      .width(32)
+      .height(32)
+      .borderRadius(4)
+      .backgroundColor(paint.textAlign === 'right' ? SELECT_BG : Color.Transparent)
 
       VDivider()
 

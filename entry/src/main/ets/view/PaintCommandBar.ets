@@ -50,6 +50,7 @@ export struct PaintCommandBar {
         .bindPopup(this.fileOpen, {
           builder: this.fileMenuContent,
           placement: Placement.Bottom,
+          radius:8,
           popupColor: $r('app.color.paint_surface_white'),
           enableArrow: false,
           autoCancel: true,
@@ -63,6 +64,7 @@ export struct PaintCommandBar {
         .bindPopup(this.editOpen, {
           builder: this.editMenuContent,
           placement: Placement.Bottom,
+          radius:8,
           popupColor: $r('app.color.paint_surface_white'),
           enableArrow: false,
           autoCancel: true,
@@ -76,6 +78,7 @@ export struct PaintCommandBar {
         .bindPopup(this.viewOpen, {
           builder: this.viewMenuContent,
           placement: Placement.Bottom,
+          radius:8,
           popupColor: $r('app.color.paint_surface_white'),
           enableArrow: false,
           autoCancel: true,
