@@ -2,7 +2,8 @@
  * 状态栏：画布尺寸 + 旋转画布 / 缩放百分比 / 缩放滑条 / 缩放按钮
  */
 import { paint } from '../model/PaintModel';
-import { IconButton, BAR_BG } from './Common';
+import { IconButton } from './Common';
+import { HSlider } from './widgets/HSlider';
 
 @ComponentV2
 export struct PaintStatusBar {
@@ -61,14 +62,18 @@ export struct PaintStatusBar {
         }
       })
 
-      Slider({ value: paint.zoom, min: 10, max: 500, step: 5 })
-        .width(130)
-        .selectedColor($r('app.color.paint_accent'))
-        .trackColor($r('app.color.paint_slider_track'))
-        .blockColor($r('app.color.paint_accent'))
-        .onChange((v: number) => {
+      // 缩放滑条（自定义组件，与左侧浮动滑条同一视觉）
+      HSlider({
+        getValue: (): number => paint.zoom,
+        setValue: (v: number): void => {
           paint.zoom = Math.round(v);
-        })
+        },
+        len: 130,
+        minValue: 10,
+        maxValue: 500,
+        step: 5
+      })
+        .margin({ left: 4, right: 4 })
 
       IconButton({
         icon: $r('app.media.paint_zoom_in'),

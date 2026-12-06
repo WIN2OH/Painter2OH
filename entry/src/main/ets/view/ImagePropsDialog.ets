@@ -8,7 +8,8 @@
  * 尺寸换算逻辑在 PaintState.applyImageSize（视图只做输入与转发），DPI 固定取 paint.dpi（默认 120）。
  */
 import { paint, DEFAULT_CANVAS_H, DEFAULT_CANVAS_W } from '../model/PaintModel';
-import { ACCENT, TEXT_MAIN, TEXT_SUB } from './Common';
+import { ACCENT, TEXT_MAIN } from './Common';
+import { RadioOption } from './widgets/RadioDot';
 
 @ComponentV2
 export struct ImagePropsDialog {
@@ -107,27 +108,6 @@ export struct ImagePropsDialog {
     .margin({ top: 16 })
   }
 
-  @Builder
-  private unitRow(label: string, key: string) {
-    Row({ space: 8 }) {
-      Stack() {
-        Circle({ width: 20, height: 20 })
-          .fill(Color.Transparent)
-          .stroke(this.unit === key ? ACCENT : '#8A8A8A')
-          .strokeWidth(1.5)
-        if (this.unit === key) {
-          Circle({ width: 10, height: 10 }).fill(ACCENT)
-        }
-      }
-      .width(20)
-      .height(20)
-      Text(label).fontSize(14).fontColor(TEXT_MAIN)
-    }
-    .width('100%')
-    .height(32)
-    .onClick(() => this.switchUnit(key))
-  }
-
   build() {
     Stack({ alignContent: Alignment.Center }) {
       Column()
@@ -161,9 +141,9 @@ export struct ImagePropsDialog {
           .width('100%')
           .margin({ top: 16, bottom: 16 })
         Column({ space: 8 }) {
-          this.unitRow('英寸', 'in')
-          this.unitRow('厘米', 'cm')
-          this.unitRow('像素', 'px')
+          RadioOption({ label: '英寸', checked: this.unit === 'in', onTap: () => this.switchUnit('in') })
+          RadioOption({ label: '厘米', checked: this.unit === 'cm', onTap: () => this.switchUnit('cm') })
+          RadioOption({ label: '像素', checked: this.unit === 'px', onTap: () => this.switchUnit('px') })
         }
         .width('100%')
 
