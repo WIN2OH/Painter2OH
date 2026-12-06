@@ -66,7 +66,7 @@ export struct PaintCommandBar {
           placement: Placement.Bottom,
           radius:8,
           popupColor: Color.Transparent,
-          backgroundBlurStyle:BlurStyle.Thin,
+          backgroundBlurStyle:BlurStyle.Thick,
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
@@ -81,9 +81,11 @@ export struct PaintCommandBar {
           placement: Placement.Bottom,
           radius:8,
           popupColor: Color.Transparent,
-          backgroundBlurStyle:BlurStyle.Thin,
+          backgroundBlurStyle:BlurStyle.Thick,
           enableArrow: false,
           autoCancel: true,
+          showInSubWindow:true,
+          offset:{x:40,y:0},
           onStateChange: (e: PopupStateChangeParam) => {
             if (!e.isVisible) {
               this.editOpen = false;
@@ -96,9 +98,11 @@ export struct PaintCommandBar {
           placement: Placement.Bottom,
           radius:8,
           popupColor: Color.Transparent,
-          backgroundBlurStyle:BlurStyle.Thin,
+          backgroundBlurStyle:BlurStyle.Thick,
           enableArrow: false,
           autoCancel: true,
+          showInSubWindow:true,
+          offset:{x:80,y:0},
           onStateChange: (e: PopupStateChangeParam) => {
             if (!e.isVisible) {
               this.viewOpen = false;
