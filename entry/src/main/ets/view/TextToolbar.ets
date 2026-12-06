@@ -86,7 +86,8 @@ export struct TextToolbar {
       .bindPopup(this.fontPopup, {
         builder: this.fontList,
         placement: Placement.Bottom,
-        popupColor: '#FFFFFF',
+        popupColor: $r('app.color.window_background'),
+        radius:8,
         enableArrow: false,
         autoCancel: true,
         onStateChange: (e: PopupStateChangeParam) => {
@@ -119,7 +120,7 @@ export struct TextToolbar {
         builder: this.sizeList,
         placement: Placement.Bottom,
         radius:8,
-        popupColor: '#FFFFFF',
+        popupColor: $r('app.color.window_background'),
         enableArrow: false,
         autoCancel: true,
         onStateChange: (e: PopupStateChangeParam) => {

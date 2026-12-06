@@ -51,7 +51,8 @@ export struct PaintCommandBar {
           builder: this.fileMenuContent,
           placement: Placement.Bottom,
           radius:8,
-          popupColor: $r('app.color.paint_surface_white'),
+          popupColor: Color.Transparent,
+          backgroundBlurStyle:BlurStyle.Thin,
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
@@ -65,7 +66,8 @@ export struct PaintCommandBar {
           builder: this.editMenuContent,
           placement: Placement.Bottom,
           radius:8,
-          popupColor: $r('app.color.paint_surface_white'),
+          popupColor: Color.Transparent,
+          backgroundBlurStyle:BlurStyle.Thin,
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
@@ -79,7 +81,8 @@ export struct PaintCommandBar {
           builder: this.viewMenuContent,
           placement: Placement.Bottom,
           radius:8,
-          popupColor: $r('app.color.paint_surface_white'),
+          popupColor: Color.Transparent,
+          backgroundBlurStyle:BlurStyle.Thin,
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
