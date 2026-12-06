@@ -14,7 +14,7 @@ export struct PaintStatusBar {
         .draggable(false)
       Text(`${paint.canvasW} × ${paint.canvasH}像素`)
         .fontSize(12)
-        .fontColor('#444444')
+        .fontColor($r('app.color.paint_text_status'))
         .margin({ left: 7 })
 
       Blank()
@@ -35,7 +35,7 @@ export struct PaintStatusBar {
       Row() {
         Text(`${Math.round(paint.zoom)}%`)
           .fontSize(12)
-          .fontColor('#333333')
+          .fontColor($r('app.color.paint_text_status_secondary'))
         Image($r('app.media.paint_caret'))
           .width(8)
           .height(8)
@@ -45,8 +45,8 @@ export struct PaintStatusBar {
       .height(26)
       .padding({ left: 10, right: 8 })
       .borderRadius(5)
-      .border({ width: 1, color: '#D9D9D9' })
-      .backgroundColor('#FFFFFF')
+      .border({ width: 1, color: $r('app.color.paint_input_border') })
+      .backgroundColor($r('app.color.paint_surface_white'))
       .margin({ left: 8 })
       .alignItems(VerticalAlign.Center)
 
@@ -63,9 +63,9 @@ export struct PaintStatusBar {
 
       Slider({ value: paint.zoom, min: 10, max: 500, step: 5 })
         .width(130)
-        .selectedColor('#0067C0')
-        .trackColor('#CCCCCC')
-        .blockColor('#0067C0')
+        .selectedColor($r('app.color.paint_accent'))
+        .trackColor($r('app.color.paint_slider_track'))
+        .blockColor($r('app.color.paint_accent'))
         .onChange((v: number) => {
           paint.zoom = Math.round(v);
         })
@@ -85,7 +85,7 @@ export struct PaintStatusBar {
     .height(38)
     .padding({ left: 14, right: 14 })
     .backgroundColor(Color.Transparent)
-    .border({ width: { top: 1 }, color: '#E8E8E8' })
+    .border({ width: { top: 1 }, color: $r('app.color.paint_status_border') })
     .alignItems(VerticalAlign.Center)
   }
 }

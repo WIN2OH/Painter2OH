@@ -7,6 +7,138 @@
     {
       "name": "window_background",
       "value": "#F3F3F3"
+    },
+    {
+      "name": "paint_accent",
+      "value": "#0067C0"
+    },
+    {
+      "name": "paint_hover_bg",
+      "value": "#E9E9E9"
+    },
+    {
+      "name": "paint_select_bg",
+      "value": "#CFE4F8"
+    },
+    {
+      "name": "paint_select_bg_alt",
+      "value": "#E8F1FB"
+    },
+    {
+      "name": "paint_text_main",
+      "value": "#1B1B1B"
+    },
+    {
+      "name": "paint_text_secondary",
+      "value": "#5D5D5D"
+    },
+    {
+      "name": "paint_text_status",
+      "value": "#444444"
+    },
+    {
+      "name": "paint_text_status_secondary",
+      "value": "#333333"
+    },
+    {
+      "name": "paint_text_title",
+      "value": "#1B1B1B"
+    },
+    {
+      "name": "paint_text_caption_hover",
+      "value": "#000000"
+    },
+    {
+      "name": "paint_close_hover",
+      "value": "#C42B1C"
+    },
+    {
+      "name": "paint_close_hover_glyph",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "paint_caption_scrim",
+      "value": "#1A000000"
+    },
+    {
+      "name": "paint_divider",
+      "value": "#E3E3E3"
+    },
+    {
+      "name": "paint_status_border",
+      "value": "#E8E8E8"
+    },
+    {
+      "name": "paint_input_border",
+      "value": "#D9D9D9"
+    },
+    {
+      "name": "paint_slider_track",
+      "value": "#CCCCCC"
+    },
+    {
+      "name": "paint_slider_track_float",
+      "value": "#8A8A8A"
+    },
+    {
+      "name": "paint_canvas_bg",
+      "value": "#F1F1F1"
+    },
+    {
+      "name": "paint_bar_bg",
+      "value": "#FAFAFC"
+    },
+    {
+      "name": "paint_title_bg",
+      "value": "#F3F7FC"
+    },
+    {
+      "name": "paint_window_bg",
+      "value": "#F3F7FC"
+    },
+    {
+      "name": "paint_surface_white",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "paint_slider_card_bg",
+      "value": "#F8F8F8"
+    },
+    {
+      "name": "paint_slider_card_shadow",
+      "value": "#16000000"
+    },
+    {
+      "name": "paint_canvas_shadow",
+      "value": "#20000000"
+    },
+    {
+      "name": "paint_canvas_border",
+      "value": "#14000000"
+    },
+    {
+      "name": "paint_canvas_fill",
+      "value": "#262626"
+    },
+    {
+      "name": "paint_color_border",
+      "value": "#33000000"
+    },
+    {
+      "name": "paint_color_well_empty",
+      "value": "#28000000"
+    },
+    {
+      "name": "paint_fullscreen_scrim",
+      "value": "#66000000"
+    },
+    {
+      "name": "paint_window_container",
+      "value": "#00FFFFFF"
+    },
+    {
+      "name": "paint_window_container_border",
+      "value": "#808080"
     }
   ]
 }

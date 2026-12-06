@@ -1,0 +1,158 @@
+/**
+ * 命令栏三个下拉菜单内容（文件 / 编辑 / 查看），几何与项序对齐原版 dump（UI_Dump\文件菜单.txt 等）
+ * 可用项接真实逻辑；未实现项 disabled 置灰（与原版"设置为桌面背景"同语义）。
+ * onAction：任一可用项点击后由 PaintCommandBar 关闭主菜单。
+ */
+import { common } from '@kit.AbilityKit';
+import { paint } from '../../model/PaintModel';
+import { history } from '../../engine/PaintCommand';
+import { MenuRow, MenuCheckRow, MenuSep } from './MenuRows';
+
+/** 文件菜单（12 项 + 4 分隔线，顺序与原版一致） */
+@ComponentV2
+export struct FileMenuContent {
+  @Param onAction: () => void = () => {};
+
+  private doNew(): void {
+    history.clear();
+    this.onAction();
+  }
+
+  private doExit(): void {
+    this.onAction();
+    const context = getContext(this) as common.UIAbilityContext;
+    context.terminateSelf();
+  }
+
+  build() {
+    Column() {
+      MenuRow({ icon: $r('app.media.paint_new'), label: '新建', shortcut: 'Ctrl+N', onTap: () => this.doNew() })
+      MenuRow({ icon: $r('app.media.paint_open'), label: '打开', shortcut: 'Ctrl+O', disabled: true })
+      MenuRow({ icon: $r('app.media.paint_import'), label: '导入到画布', hasSub: true, disabled: true })
+      MenuRow({ icon: $r('app.media.paint_open'), label: '最近使用的文件', hasSub: true, disabled: true })
+      MenuRow({ icon: $r('app.media.paint_save'), label: '保存', shortcut: 'Ctrl+S', disabled: true })
+      MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为', hasSub: true, disabled: true })
+      MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为项目', shortcut: 'Ctrl+Shift+S', disabled: true })
+      MenuSep()
+      MenuRow({ icon: $r('app.media.paint_print'), label: '打印', hasSub: true, disabled: true })
+      MenuRow({ icon: $r('app.media.paint_share'), label: '共享', disabled: true })
+      MenuSep()
+      MenuRow({ icon: $r('app.media.paint_desktop_bg'), label: '设置为桌面背景', hasSub: true, disabled: true })
+      MenuSep()
+      MenuRow({ icon: $r('app.media.paint_image_props'), label: '图像属性', shortcut: 'Ctrl+E', disabled: true })
+      MenuSep()
+      MenuRow({ icon: $r('app.media.paint_exit'), label: '退出', onTap: () => this.doExit() })
+    }
+    .width(220)
+    .padding(4)
+  }
+}
+
+/** 编辑菜单（剪贴板 Phase 6 交付，当前全部置灰） */
+@ComponentV2
+export struct EditMenuContent {
+  @Param onAction: () => void = () => {};
+
+  build() {
+    Column() {
+      MenuRow({ icon: $r('app.media.paint_cut'), label: '剪切', shortcut: 'Ctrl+X', disabled: true })
+      MenuRow({ icon: $r('app.media.paint_copy'), label: '复制', shortcut: 'Ctrl+C', disabled: true })
+      MenuRow({ icon: $r('app.media.paint_paste'), label: '粘贴', shortcut: 'Ctrl+V', disabled: true })
+      MenuRow({ icon: $r('app.media.paint_copy_visible'), label: '复制可见层', shortcut: 'Ctrl+Shift+C', disabled: true })
+    }
+    .width(220)
+    .padding(4)
+  }
+}
+
+/** 查看菜单"缩放"子菜单内容（放大/缩小/100%/适应窗口） */
+@ComponentV2
+export struct ZoomSubContent {
+  @Param onAction: () => void = () => {};
+
+  private pick(fn: () => void): void {
+    fn();
+    this.onAction();
+  }
+
+  build() {
+    Column() {
+      MenuRow({ label: '放大', onTap: () => this.pick(() => paint.zoomBy(25)) })
+      MenuRow({ label: '缩小', onTap: () => this.pick(() => paint.zoomBy(-25)) })
+      MenuRow({ label: '100%', onTap: () => this.pick(() => { paint.zoom = 100; }) })
+      MenuRow({ label: '适应窗口', onTap: () => this.pick(() => paint.zoomFit()) })
+    }
+    .width(180)
+    .padding(4)
+  }
+}
+
+/** 查看菜单"缩放"行：点击弹出右侧子菜单 */
+@ComponentV2
+struct ZoomRow {
+  @Param onAction: () => void = () => {};
+  @Local private subOpen: boolean = false;
+
+  @Builder
+  private zoomSub() {
+    ZoomSubContent({ onAction: () => { this.subOpen = false; this.onAction(); } })
+  }
+
+  build() {
+    MenuRow({
+      icon: $r('app.media.paint_zoom'),
+      label: '缩放',
+      hasSub: true,
+      onTap: () => {
+        this.subOpen = !this.subOpen;
+      }
+    })
+      .bindPopup(this.subOpen, {
+        builder: this.zoomSub,
+        placement: Placement.Right,
+        popupColor: $r('app.color.paint_surface_white'),
+        enableArrow: false,
+        autoCancel: true,
+        onStateChange: (e: PopupStateChangeParam) => {
+          if (!e.isVisible) {
+            this.subOpen = false;
+          }
+        }
+      })
+  }
+}
+
+/** 查看菜单（8 项，顺序与原版一致） */
+@ComponentV2
+export struct ViewMenuContent {
+  @Param onAction: () => void = () => {};
+
+  build() {
+    Column() {
+      ZoomRow({ onAction: () => this.onAction() })
+      MenuCheckRow({ label: '标尺', shortcut: 'Ctrl+R', disabled: true })
+      MenuCheckRow({ label: '网格线', shortcut: 'Ctrl+G', disabled: true })
+      MenuCheckRow({
+        label: '状态栏',
+        checked: paint.showStatusBar,
+        onTap: () => {
+          paint.showStatusBar = !paint.showStatusBar;
+          this.onAction();
+        }
+      })
+      MenuCheckRow({ label: '始终显示工具栏', disabled: true })
+      MenuCheckRow({ label: '自动隐藏工具栏', disabled: true })
+      MenuCheckRow({
+        label: '全屏',
+        shortcut: 'F11',
+        onTap: () => {
+          paint.fullscreen = true;
+          this.onAction();
+        }
+      })
+      MenuRow({ icon: $r('app.media.paint_thumbnail'), label: '缩略图', disabled: true })
+    }
+    .width(220)
+    .padding(4)
+  }
+}

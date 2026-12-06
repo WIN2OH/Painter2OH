@@ -58,7 +58,7 @@ export struct PaintCanvasArea {
   @Builder
   private handleNode(posX: number, posY: number) {
     Rect({ width: 7, height: 7 })
-      .fill('#262626')
+      .fill($r('app.color.paint_canvas_fill'))
       .position({ x: posX, y: posY })
   }
 
@@ -71,7 +71,7 @@ export struct PaintCanvasArea {
           Canvas(this.ctx)
             .width(paint.canvasW * paint.zoom / 100)
             .height(paint.canvasH * paint.zoom / 100)
-            .backgroundColor('#FFFFFF')
+            .backgroundColor($r('app.color.paint_surface_white'))
             .onAreaChange(() => this.replayAll())
           // 预览层（活跃笔画：自由绘制/形状拖拽；透明）
           Canvas(this.previewCtx)
@@ -90,8 +90,8 @@ export struct PaintCanvasArea {
         }
         .width(paint.canvasW * paint.zoom / 100)
         .height(paint.canvasH * paint.zoom / 100)
-        .shadow({ radius: 7, color: '#20000000', offsetY: 1 })
-        .border({ width: 1, color: '#14000000' })
+        .shadow({ radius: 7, color: $r('app.color.paint_canvas_shadow'), offsetY: 1 })
+        .border({ width: 1, color: $r('app.color.paint_canvas_border') })
         .onAppear(() => this.replayAll())
         .onClick((e: ClickEvent) => {
           ToolRegistry.current().onClick(this.logical(e.x, e.y));
@@ -115,6 +115,11 @@ export struct PaintCanvasArea {
       .scrollBar(BarState.Off)
       .align(Alignment.Center)
       .edgeEffect(EdgeEffect.None)
+      .onAreaChange((_oldValue: Area, newValue: Area) => {
+        // 视口尺寸上报（查看菜单"适应窗口"缩放用）
+        paint.viewportW = Number(newValue.width);
+        paint.viewportH = Number(newValue.height);
+      })
 
       // 左侧浮动滑条（大小≡ / 不透明度水滴）
       Row({ space: 10 }) {
@@ -134,9 +139,9 @@ export struct PaintCanvasArea {
           })
         }
         .padding({ top: 12, bottom: 14 })
-        .backgroundColor('#F8F8F8')
+        .backgroundColor($r('app.color.paint_slider_card_bg'))
         .borderRadius(16)
-        .shadow({ radius: 6, color: '#16000000', offsetY: 1 })
+        .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
 
         Column() {
           Image($r('app.media.paint_opacity_icon'))
@@ -154,9 +159,9 @@ export struct PaintCanvasArea {
           })
         }
         .padding({ top: 12, bottom: 14 })
-        .backgroundColor('#F8F8F8')
+        .backgroundColor($r('app.color.paint_slider_card_bg'))
         .borderRadius(16)
-        .shadow({ radius: 6, color: '#16000000', offsetY: 1 })
+        .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
       }
       .height('100%')
       .alignItems(VerticalAlign.Center)

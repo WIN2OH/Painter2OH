@@ -80,6 +80,27 @@ export class PaintState {
   @Trace shapeFillMode: string = 'none';
   /** 形状纹理填充笔触宽度：1 | 3 | 5 | 8（原版 Size 下拉，仅纹理填充生效） */
   @Trace shapeFillSize: number = 3;
+  /** 查看菜单开关：状态栏显示 */
+  @Trace showStatusBar: boolean = true;
+  /** 查看菜单开关：全屏（隐藏标题栏/命令栏/功能区/状态栏，只留画布） */
+  @Trace fullscreen: boolean = false;
+  /** 画布区视口尺寸（vp，PaintCanvasArea onAreaChange 上报；"适应窗口"缩放用） */
+  @Trace viewportW: number = 0;
+  @Trace viewportH: number = 0;
+
+  /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
+  zoomBy(delta: number): void {
+    this.zoom = Math.max(10, Math.min(500, Math.round((this.zoom + delta) / 5) * 5));
+  }
+
+  /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..500） */
+  zoomFit(): void {
+    if (this.viewportW <= 0 || this.viewportH <= 0) {
+      return;
+    }
+    const k = Math.min(this.viewportW / this.canvasW, this.viewportH / this.canvasH) * 100;
+    this.zoom = Math.max(10, Math.min(500, Math.floor(k / 5) * 5));
+  }
 }
 
 export const paint: PaintState = new PaintState();

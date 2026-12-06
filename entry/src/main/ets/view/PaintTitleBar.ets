@@ -15,7 +15,7 @@ export struct PaintTitleBar {
         .margin({ left: 14 })
       Text(paint.title)
         .fontSize(12)
-        .fontColor('#1B1B1B')
+        .fontColor($r('app.color.paint_text_title'))
         .margin({ left: 9 })
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })

@@ -39,7 +39,7 @@ export struct OutlineFlyoutRow {
     .width(237)
     .height(42)
     .borderRadius(4)
-    .backgroundColor(this.selected ? '#E8F1FB' : (this.hov ? HOVER_BG : Color.Transparent))
+    .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;
@@ -75,7 +75,7 @@ export struct FillFlyoutRow {
     .width(237)
     .height(42)
     .borderRadius(4)
-    .backgroundColor(this.selected ? '#E8F1FB' : (this.hov ? HOVER_BG : Color.Transparent))
+    .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;
@@ -111,7 +111,7 @@ export struct SizeFlyoutRow {
     .width(237)
     .height(42)
     .borderRadius(4)
-    .backgroundColor(this.selected ? '#E8F1FB' : (this.hov ? HOVER_BG : Color.Transparent))
+    .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;
@@ -258,7 +258,7 @@ export struct ShapesGroup {
             .bindPopup(this.outlinePopup, {
               builder: this.outlineFlyoutContent,
               placement: Placement.Bottom,
-              popupColor: '#FFFFFF',
+              popupColor: $r('app.color.paint_surface_white'),
               enableArrow: false,
               autoCancel: true,
               onStateChange: (e: PopupStateChangeParam) => {
@@ -278,7 +278,7 @@ export struct ShapesGroup {
             .bindPopup(this.fillPopup, {
               builder: this.fillFlyoutContent,
               placement: Placement.Bottom,
-              popupColor: '#FFFFFF',
+              popupColor: $r('app.color.paint_surface_white'),
               enableArrow: false,
               autoCancel: true,
               onStateChange: (e: PopupStateChangeParam) => {
@@ -305,7 +305,7 @@ export struct ShapesGroup {
           .bindPopup(this.sizePopup, {
             builder: this.sizeFlyoutContent,
             placement: Placement.Bottom,
-            popupColor: '#FFFFFF',
+            popupColor: $r('app.color.paint_surface_white'),
             enableArrow: false,
             autoCancel: true,
             onStateChange: (e: PopupStateChangeParam) => {

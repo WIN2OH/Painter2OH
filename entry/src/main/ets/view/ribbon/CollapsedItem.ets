@@ -23,7 +23,7 @@ export struct CollapsedItem {
     .width(52)
     .padding({ top: 10, bottom: 12 })
     .borderRadius(5)
-    .backgroundColor(this.hov ? '#E9E9E9' : Color.Transparent)
+    .backgroundColor(this.hov ? $r('app.color.paint_hover_bg') : Color.Transparent)
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;

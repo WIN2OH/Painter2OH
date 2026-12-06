@@ -1,17 +1,90 @@
 /**
- * 命令栏：文件 / 编辑 / 查看 + 保存 / 复制图像 / 撤销 / 重做 … 反馈 / 设置
+ * 命令栏：文件 / 编辑 / 查看（bindPopup 下拉菜单）+ 保存 / 共享 / 撤销 / 重做 … 反馈 / 设置
  */
 import { paint } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
-import { IconButton, TextMenuButton, VDivider, BAR_BG } from './Common';
+import { IconButton, TextMenuButton, VDivider } from './Common';
+import { FileMenuContent, EditMenuContent, ViewMenuContent } from './menubar/CommandMenus';
 
 @ComponentV2
 export struct PaintCommandBar {
+  @Local private fileOpen: boolean = false;
+  @Local private editOpen: boolean = false;
+  @Local private viewOpen: boolean = false;
+
+  /** 三菜单互斥：打开一个关闭其余 */
+  private toggle(which: string): void {
+    if (which === 'file') {
+      this.fileOpen = !this.fileOpen;
+      this.editOpen = false;
+      this.viewOpen = false;
+    } else if (which === 'edit') {
+      this.editOpen = !this.editOpen;
+      this.fileOpen = false;
+      this.viewOpen = false;
+    } else {
+      this.viewOpen = !this.viewOpen;
+      this.fileOpen = false;
+      this.editOpen = false;
+    }
+  }
+
+  @Builder
+  private fileMenuContent() {
+    FileMenuContent({ onAction: () => { this.fileOpen = false; } })
+  }
+
+  @Builder
+  private editMenuContent() {
+    EditMenuContent({ onAction: () => { this.editOpen = false; } })
+  }
+
+  @Builder
+  private viewMenuContent() {
+    ViewMenuContent({ onAction: () => { this.viewOpen = false; } })
+  }
+
   build() {
     Row() {
-      TextMenuButton({ label: '文件' })
-      TextMenuButton({ label: '编辑' })
-      TextMenuButton({ label: '查看' })
+      TextMenuButton({ label: '文件', onTap: () => this.toggle('file') })
+        .bindPopup(this.fileOpen, {
+          builder: this.fileMenuContent,
+          placement: Placement.Bottom,
+          popupColor: $r('app.color.paint_surface_white'),
+          enableArrow: false,
+          autoCancel: true,
+          onStateChange: (e: PopupStateChangeParam) => {
+            if (!e.isVisible) {
+              this.fileOpen = false;
+            }
+          }
+        })
+      TextMenuButton({ label: '编辑', onTap: () => this.toggle('edit') })
+        .bindPopup(this.editOpen, {
+          builder: this.editMenuContent,
+          placement: Placement.Bottom,
+          popupColor: $r('app.color.paint_surface_white'),
+          enableArrow: false,
+          autoCancel: true,
+          onStateChange: (e: PopupStateChangeParam) => {
+            if (!e.isVisible) {
+              this.editOpen = false;
+            }
+          }
+        })
+      TextMenuButton({ label: '查看', onTap: () => this.toggle('view') })
+        .bindPopup(this.viewOpen, {
+          builder: this.viewMenuContent,
+          placement: Placement.Bottom,
+          popupColor: $r('app.color.paint_surface_white'),
+          enableArrow: false,
+          autoCancel: true,
+          onStateChange: (e: PopupStateChangeParam) => {
+            if (!e.isVisible) {
+              this.viewOpen = false;
+            }
+          }
+        })
 
       VDivider({ lineHeight: 22 }).margin({ left: 10, right: 4 })
 

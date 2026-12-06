@@ -8,8 +8,8 @@ export struct VSlider {
   getValue: () => number = () => 0;
   setValue: (v: number) => void = (v: number) => {};
   len: number = 300;
-  fillColor: string = ACCENT;
-  trackColor: string = '#8A8A8A';
+  fillColor: ResourceColor = ACCENT;
+  trackColor: ResourceColor = $r('app.color.paint_slider_track');
   private readonly THUMB: number = 20;  // 白色滑块盘直径
   private readonly DOT: number = 10;    // 盘内强调色圆点直径
   private readonly RAIL: number = 4;    // 轨道宽度
@@ -46,7 +46,7 @@ export struct VSlider {
       Circle()
         .width(this.THUMB)
         .height(this.THUMB)
-        .fill('#FFFFFF')
+        .fill($r('app.color.paint_surface_white'))
         .position({
           x: (this.CARD_W - this.THUMB) / 2,
           y: this.thumbCY() - this.THUMB / 2

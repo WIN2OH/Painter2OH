@@ -35,7 +35,7 @@ export struct BrushFlyoutRow {
     .width(237)
     .height(42)
     .borderRadius(4)
-    .backgroundColor(this.selected ? '#E8F1FB' : (this.hov ? HOVER_BG : Color.Transparent))
+    .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;
@@ -91,7 +91,7 @@ export struct BrushGroup {
         .bindPopup(this.brushPopup, {
           builder: this.brushFlyoutContent,
           placement: Placement.Bottom,
-          popupColor: '#FFFFFF',
+          popupColor: $r('app.color.paint_surface_white'),
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
@@ -124,7 +124,7 @@ export struct BrushGroup {
         .bindPopup(this.brushPopup, {
           builder: this.brushFlyoutContent,
           placement: Placement.Bottom,
-          popupColor: '#FFFFFF',
+          popupColor: $r('app.color.paint_surface_white'),
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {

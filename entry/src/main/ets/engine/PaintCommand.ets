@@ -83,6 +83,15 @@ export class CommandHistory {
     this.markDirty();
     this.notify();
   }
+
+  /** 新建文档：清空全部历史（不可撤销/重做），触发全量重放清空画布 */
+  clear(): void {
+    this.undoStack.splice(0, this.undoStack.length);
+    this.redoStack.splice(0, this.redoStack.length);
+    this.needsReplay = true;
+    this.markDirty();
+    this.notify();
+  }
 }
 
 export const history: CommandHistory = new CommandHistory();

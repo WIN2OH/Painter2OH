@@ -6,15 +6,23 @@ import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { paint } from '../model/PaintModel';
 
-export const ACCENT = '#0067C0';
-export const HOVER_BG = '#E9E9E9';
-export const SELECT_BG = '#CFE4F8';
-export const TEXT_MAIN = '#1B1B1B';
-export const TEXT_SUB = '#5D5D5D';
-export const DIVIDER = '#E3E3E3';
-export const BAR_BG = '#FAFAFC';
-export const TITLE_BG = '#F3F7FC';
-export const CANVAS_BG = '#F1F1F1';
+/**
+ * 主题色一律走 resources/base/element/color.json（$r 引用），
+ * 便于统一换肤与多设备适配；不要再写硬编码色值。
+ * 注意：$r 返回 Resource（属 ResourceColor），可直接喂给
+ * backgroundColor/fontColor/border.color/fill 等；Canvas 2D ctx
+ * （strokeStyle/fillStyle）只认 string，绘图内容色仍用字面量。
+ */
+export const ACCENT = $r('app.color.paint_accent');
+export const HOVER_BG = $r('app.color.paint_hover_bg');
+export const SELECT_BG = $r('app.color.paint_select_bg');
+export const TEXT_MAIN = $r('app.color.paint_text_main');
+export const TEXT_SUB = $r('app.color.paint_text_secondary');
+export const DIVIDER = $r('app.color.paint_divider');
+export const BAR_BG = $r('app.color.paint_bar_bg');
+export const TITLE_BG = $r('app.color.paint_title_bg');
+export const CANVAS_BG = $r('app.color.paint_canvas_bg');
+export const SURFACE = $r('app.color.paint_surface_white');
 
 /** 方形图标按钮（悬停高亮；选中态 = 白底 + 1px 强调色描边，与原版一致） */
 @ComponentV2
@@ -41,7 +49,7 @@ export struct IconButton {
     .width(this.btnW)
     .height(this.btnH)
     .borderRadius(this.radius)
-    .backgroundColor(this.selected ? '#FFFFFF' : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
+    .backgroundColor(this.selected ? SURFACE : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
     .border({
       width: this.selected ? 1 : 0,
       color: this.selected ? ACCENT : Color.Transparent
@@ -89,7 +97,7 @@ export struct DropButton {
     .width(this.btnW)
     .height(this.btnH)
     .borderRadius(5)
-    .backgroundColor(this.selected ? '#FFFFFF' : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
+    .backgroundColor(this.selected ? SURFACE : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
     .border({
       width: this.selected ? 1 : 0,
       color: this.selected ? ACCENT : Color.Transparent
@@ -215,11 +223,11 @@ export struct WindowCaptionButton {
     return paint.maximized ? $r('sys.symbol.rectangle_on_rectangle') : $r('sys.symbol.square');
   }
 
-  private iconColor(): string {
+  private iconColor(): ResourceColor {
     if (this.kind === 'close' && this.hov) {
-      return '#FFFFFF';
+      return $r('app.color.paint_close_hover_glyph');
     }
-    return this.hov ? '#000000' : '#1B1B1B';
+    return this.hov ? $r('app.color.paint_text_caption_hover') : $r('app.color.paint_text_main');
   }
 
   build() {
@@ -232,7 +240,7 @@ export struct WindowCaptionButton {
     }
     .width(44)
     .height(40)
-    .backgroundColor(this.kind === 'close' && this.hov ? '#C42B1C' : (this.hov ? '#0000001A' : Color.Transparent))
+    .backgroundColor(this.kind === 'close' && this.hov ? $r('app.color.paint_close_hover') : (this.hov ? $r('app.color.paint_caption_scrim') : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;
