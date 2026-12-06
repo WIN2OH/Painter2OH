@@ -9,6 +9,7 @@ import { PaintRibbon } from '../view/PaintRibbon';
 import { PaintCanvasArea } from '../view/PaintCanvasArea';
 import { PaintStatusBar } from '../view/PaintStatusBar';
 import { TextToolbar } from '../view/TextToolbar';
+import { ImagePropsDialog } from '../view/ImagePropsDialog';
 import { paint, PaintTool } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
 import { commitEditingText } from '../engine/tools/TextTool';
@@ -72,7 +73,12 @@ struct Index {
         })
       }
 
-      // 图片解码遮罩：打开/导入图片期间拦截全部交互（系统选择器返回后→PixelMap 就绪）
+      // 图像属性对话框（文件 → 图像属性 / Ctrl+E）
+      if (paint.imagePropsOpen) {
+        ImagePropsDialog()
+      }
+
+      // 图片解码遮罩：打开/导入/保存/分享期间拦截全部交互
       if (paint.busy) {
         Column({ space: 12 }) {
           LoadingProgress()
@@ -121,12 +127,17 @@ struct Index {
           openImageDocument(getContext(this) as common.UIAbilityContext, this.getUIContext());
         } else if (t === 's') {
           saveImage(getContext(this) as common.UIAbilityContext, this.getUIContext(), shiftDown);
+        } else if (t === 'e') {
+          paint.imagePropsOpen = true;
         }
         return;
       }
       // 正式快捷键（与菜单一致）：Ctrl+Z 撤销 / Ctrl+Y·Ctrl+Shift+Z 重做 / Ctrl+N 新建 / F11(2094) 全屏切换 / Esc(66) 退全屏
       // keyCode 判断（keyText 形式不稳定）；字母键 keyText 已 toLowerCase
-      if (e.keyCode === 2094) {
+      if (e.keyCode === 66 && paint.imagePropsOpen) {
+        // Esc：先关图像属性对话框
+        paint.imagePropsOpen = false;
+      } else if (e.keyCode === 2094) {
         paint.fullscreen = !paint.fullscreen;
       } else if (e.keyCode === 66 && paint.fullscreen) {
         paint.fullscreen = false;

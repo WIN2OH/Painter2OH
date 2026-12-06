@@ -17,6 +17,7 @@ export struct FileMenuContent {
   @Param onAction: () => void = () => {};
 
   private doNew(): void {
+    paint.resetDocument();
     history.clear();
     resetSaveTarget();
     paint.title = '无标题 - 画图';
@@ -71,7 +72,11 @@ export struct FileMenuContent {
       MenuSep()
       MenuRow({ icon: $r('app.media.paint_desktop_bg'), label: '设置为桌面背景', hasSub: true, disabled: true })
       MenuSep()
-      MenuRow({ icon: $r('app.media.paint_image_props'), label: '图像属性', shortcut: 'Ctrl+E', disabled: true })
+      MenuRow({ icon: $r('app.media.paint_image_props'), label: '图像属性', shortcut: 'Ctrl+E',
+        onTap: () => {
+          paint.imagePropsOpen = true;
+          this.onAction();
+        } })
       MenuSep()
       MenuRow({ icon: $r('app.media.paint_exit'), label: '退出', onTap: () => this.doExit() })
     }

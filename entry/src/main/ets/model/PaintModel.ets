@@ -55,6 +55,10 @@ export enum PaintShape {
   Lightning
 }
 
+/** 新文档默认画布尺寸（像素） */
+export const DEFAULT_CANVAS_W: number = 1152;
+export const DEFAULT_CANVAS_H: number = 648;
+
 /** 全局应用状态（V2 可观察单例） */
 @ObservedV2
 export class PaintState {
@@ -72,8 +76,8 @@ export class PaintState {
   /** 油漆桶填充宽容度 0-100（越大忽略越多颜色差异；像素差异容忍 = tolerance*10.2/1020 全量程） */
   @Trace fillTolerance: number = 10;
   @Trace zoom: number = 100;
-  @Trace canvasW: number = 1024;
-  @Trace canvasH: number = 768;
+  @Trace canvasW: number = DEFAULT_CANVAS_W;
+  @Trace canvasH: number = DEFAULT_CANVAS_H;
   @Trace maximized: boolean = false;
   @Trace title: string = '无标题 - 画图';
   /** 形状轮廓宽度：0=无轮廓 | 1 | 3 | 5 | 8（原版 Outline 下拉） */
@@ -93,6 +97,10 @@ export class PaintState {
   /** 忙碌态（打开/导入/保存/分享：导出或解码期间显示全窗遮罩，兼防重复触发） */
   @Trace busy: boolean = false;
   @Trace busyText: string = '正在打开图片…';
+
+  /** 图像属性：分辨率（DPI，非像素单位换算用）与对话框开关 */
+  @Trace dpi: number = 120;
+  @Trace imagePropsOpen: boolean = false;
 
   /** 文字工具：编辑态（画布点击处出现输入框；提交固化为可撤销 text 命令） */
   @Trace textEditing: boolean = false;
@@ -116,9 +124,35 @@ export class PaintState {
   /** Ribbon 底缘 y（vp，PaintRibbon onAreaChange 上报；文本格式条浮层定位用） */
   @Trace ribbonBottom: number = 0;
 
+  /** 新建文档：恢复默认画布尺寸/缩放/DPI（内容清理由 history.clear 负责） */
+  resetDocument(): void {
+    this.canvasW = DEFAULT_CANVAS_W;
+    this.canvasH = DEFAULT_CANVAS_H;
+    this.zoom = 100;
+    this.dpi = 120;
+    this.textEditing = false;
+  }
+
+  /** 应用图像属性尺寸（w/h 为当前单位；unit: 'px' | 'in' | 'cm'；换算用 DPI） */
+  applyImageSize(w: number, h: number, unit: string, dpi: number): void {
+    const d = dpi > 0 && !isNaN(dpi) ? dpi : 120;
+    let pw = w;
+    let ph = h;
+    if (unit === 'in') {
+      pw = w * d;
+      ph = h * d;
+    } else if (unit === 'cm') {
+      pw = w * d / 2.54;
+      ph = h * d / 2.54;
+    }
+    const clamp = (v: number): number => Math.max(1, Math.min(10000, Math.round(v)));
+    this.canvasW = clamp(pw);
+    this.canvasH = clamp(ph);
+    this.dpi = d;
+  }
+
   /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
-  zoomBy(delta: number): void {
-    this.zoom = Math.max(10, Math.min(500, Math.round((this.zoom + delta) / 5) * 5));
+  zoomBy(delta: number): void {    this.zoom = Math.max(10, Math.min(500, Math.round((this.zoom + delta) / 5) * 5));
   }
 
   /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..500） */
