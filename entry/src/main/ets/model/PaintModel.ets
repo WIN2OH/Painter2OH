@@ -69,6 +69,8 @@ export class PaintState {
   @Trace brushSize: number = 38;
   /** 右侧蓝色竖滑条：不透明度 0-100 */
   @Trace opacity: number = 70;
+  /** 油漆桶填充宽容度 0-100（越大忽略越多颜色差异；像素差异容忍 = tolerance*10.2/1020 全量程） */
+  @Trace fillTolerance: number = 10;
   @Trace zoom: number = 100;
   @Trace canvasW: number = 1024;
   @Trace canvasH: number = 768;
@@ -87,6 +89,32 @@ export class PaintState {
   /** 画布区视口尺寸（vp，PaintCanvasArea onAreaChange 上报；"适应窗口"缩放用） */
   @Trace viewportW: number = 0;
   @Trace viewportH: number = 0;
+
+  /** 图片解码忙碌态（打开/导入：系统选择器返回后到 PixelMap 就绪期间显示全窗遮罩，兼防重复触发） */
+  @Trace imageBusy: boolean = false;
+  @Trace imageBusyText: string = '正在打开图片…';
+
+  /** 文字工具：编辑态（画布点击处出现输入框；提交固化为可撤销 text 命令） */
+  @Trace textEditing: boolean = false;
+  /** 编辑锚点（画布逻辑坐标，框左上角） */
+  @Trace textX: number = 0;
+  @Trace textY: number = 0;
+  /** 编辑中文字内容 */
+  @Trace textStr: string = '';
+  /** 文字格式（原版文本格式条：字体/字号/加粗/斜体/下划线/删除线/对齐/背景填充） */
+  @Trace fontFamily: string = 'HarmonyOS Sans SC';
+  @Trace fontSize: number = 24;
+  @Trace bold: boolean = false;
+  @Trace italic: boolean = false;
+  @Trace underline: boolean = false;
+  @Trace strikethrough: boolean = false;
+  /** 'left' | 'center' | 'right' */
+  @Trace textAlign: string = 'left';
+  /** 背景填充（色块用颜色2） */
+  @Trace textBgFill: boolean = false;
+
+  /** Ribbon 底缘 y（vp，PaintRibbon onAreaChange 上报；文本格式条浮层定位用） */
+  @Trace ribbonBottom: number = 0;
 
   /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
   zoomBy(delta: number): void {
@@ -207,3 +235,10 @@ export const SHAPE_FILL_ITEMS: ShapeFillItem[] = [
 ];
 /** 形状大小下拉项（原版 Size：1px/3px/5px/8px，纹理填充笔触宽） */
 export const SHAPE_FILL_SIZES: number[] = [1, 3, 5, 8];
+
+/** 文字框宽（逻辑 px，编辑框与提交渲染的对齐基准） */
+export const TEXT_BOX_W: number = 240;
+/** 字号下拉项（原版字号 ComboBox） */
+export const FONT_SIZES: number[] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
+/** 字体下拉项（鸿蒙可用字体族；Canvas font 不识别的名自动回退默认） */
+export const FONT_FAMILIES: string[] = ['HarmonyOS Sans SC', 'HarmonyOS Sans', 'serif', 'monospace', 'sans-serif'];

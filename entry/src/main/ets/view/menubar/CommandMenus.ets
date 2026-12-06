@@ -6,6 +6,7 @@
 import { common } from '@kit.AbilityKit';
 import { paint } from '../../model/PaintModel';
 import { history } from '../../engine/PaintCommand';
+import { importImageToCanvas, openImageDocument } from '../../engine/image/ImageDocument';
 import { MenuRow, MenuCheckRow, MenuSep } from './MenuRows';
 
 /** 文件菜单（12 项 + 4 分隔线，顺序与原版一致） */
@@ -24,11 +25,24 @@ export struct FileMenuContent {
     context.terminateSelf();
   }
 
+  /** 关闭菜单后拉起系统图片选择器（先关面板，避免系统选择页盖在弹窗上） */
+  private doOpen(): void {
+    this.onAction();
+    const context = getContext(this) as common.UIAbilityContext;
+    openImageDocument(context, this.getUIContext());
+  }
+
+  private doImport(): void {
+    this.onAction();
+    const context = getContext(this) as common.UIAbilityContext;
+    importImageToCanvas(context, this.getUIContext());
+  }
+
   build() {
     Column() {
       MenuRow({ icon: $r('app.media.paint_new'), label: '新建', shortcut: 'Ctrl+N', onTap: () => this.doNew() })
-      MenuRow({ icon: $r('app.media.paint_open'), label: '打开', shortcut: 'Ctrl+O', disabled: true })
-      MenuRow({ icon: $r('app.media.paint_import'), label: '导入到画布', hasSub: true, disabled: true })
+      MenuRow({ icon: $r('app.media.paint_open'), label: '打开', shortcut: 'Ctrl+O', onTap: () => this.doOpen() })
+      MenuRow({ icon: $r('app.media.paint_import'), label: '导入到画布', onTap: () => this.doImport() })
       MenuRow({ icon: $r('app.media.paint_open'), label: '最近使用的文件', hasSub: true, disabled: true })
       MenuRow({ icon: $r('app.media.paint_save'), label: '保存', shortcut: 'Ctrl+S', disabled: true })
       MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为', hasSub: true, disabled: true })

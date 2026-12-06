@@ -8,9 +8,14 @@ import { PaintCommandBar } from '../view/PaintCommandBar';
 import { PaintRibbon } from '../view/PaintRibbon';
 import { PaintCanvasArea } from '../view/PaintCanvasArea';
 import { PaintStatusBar } from '../view/PaintStatusBar';
-import { paint } from '../model/PaintModel';
+import { TextToolbar } from '../view/TextToolbar';
+import { paint, PaintTool } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
+import { commitEditingText } from '../engine/tools/TextTool';
+import { openImageDocument } from '../engine/image/ImageDocument';
+import { ACCENT } from '../view/Common';
 import { deviceInfo } from '@kit.BasicServicesKit';
+import { common } from '@kit.AbilityKit';
 
 @Entry
 @Component
@@ -36,6 +41,13 @@ struct Index {
       .width('100%')
       .height('100%')
 
+      // 文本格式条浮层（文字工具激活时，Ribbon 底缘下方；原版为 Popup 浮层不占布局）
+      if (!paint.fullscreen && paint.tool === PaintTool.Text) {
+        TextToolbar()
+          .position({ x: '50%', y: paint.ribbonBottom + 8 })
+          .translate({ x: '-50%' })
+      }
+
       // 全屏还原按钮（顶部中央浮动，仅全屏时显示）
       if (paint.fullscreen) {
         Row() {
@@ -57,6 +69,24 @@ struct Index {
         .onClick(() => {
           paint.fullscreen = false;
         })
+      }
+
+      // 图片解码遮罩：打开/导入图片期间拦截全部交互（系统选择器返回后→PixelMap 就绪）
+      if (paint.imageBusy) {
+        Column({ space: 12 }) {
+          LoadingProgress()
+            .width(36)
+            .height(36)
+            .color(ACCENT)
+          Text(paint.imageBusyText)
+            .fontSize(13)
+            .fontColor($r('app.color.paint_text_main'))
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor('#33000000')
+        .hitTestBehavior(HitTestMode.Block)
       }
     }
     .width('100%')
@@ -86,6 +116,8 @@ struct Index {
           history.redo();
         } else if (t === 'n') {
           history.clear();
+        } else if (t === 'o') {
+          openImageDocument(getContext(this) as common.UIAbilityContext, this.getUIContext());
         }
         return;
       }
@@ -95,6 +127,9 @@ struct Index {
         paint.fullscreen = !paint.fullscreen;
       } else if (e.keyCode === 66 && paint.fullscreen) {
         paint.fullscreen = false;
+      } else if (e.keyCode === 66 && paint.textEditing) {
+        // Esc：提交编辑中的文字（原版行为）
+        commitEditingText();
       }
     })
   }

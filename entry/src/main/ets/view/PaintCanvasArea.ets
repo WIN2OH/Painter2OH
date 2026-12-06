@@ -3,14 +3,15 @@
  * 职责仅剩：布局、坐标换算、手势转发 ToolRegistry、全量重放（撤销/缩放/尺寸变化）。
  * 绘制逻辑全部在 engine/（工具、渲染注册表、命令）。
  */
-import { paint } from '../model/PaintModel';
+import { paint, PaintTool, TEXT_BOX_W } from '../model/PaintModel';
 import { history, RenderContext, PaintCommand } from '../engine/PaintCommand';
 import { ToolRegistry, ToolEvent } from '../engine/tools/ToolRegistry';
 import { AllTools } from '../engine/tools/AllTools';
+import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
 import { StrokeRenderers } from '../engine/render/RendererRegistry';
 import { Preview } from '../engine/render/Preview';
 import { VSlider } from './widgets/VSlider';
-import { CANVAS_BG } from './Common';
+import { CANVAS_BG, ACCENT } from './Common';
 
 @ComponentV2
 export struct PaintCanvasArea {
@@ -55,6 +56,17 @@ export struct PaintCanvasArea {
     return new ToolEvent(lx / k, ly / k);
   }
 
+  /** 点击是否落在文字编辑框内（逻辑坐标；框内点击交给 TextArea 定位光标） */
+  private insideEditBox(lx: number, ly: number): boolean {
+    if (!paint.textEditing || paint.tool !== PaintTool.Text) {
+      return false;
+    }
+    const lines = paint.textStr.split('\n').length;
+    const h = lines * paint.fontSize * 1.25 + 12;
+    return lx >= paint.textX && lx <= paint.textX + TEXT_BOX_W
+      && ly >= paint.textY && ly <= paint.textY + h;
+  }
+
   @Builder
   private handleNode(posX: number, posY: number) {
     Rect({ width: 7, height: 7 })
@@ -87,6 +99,32 @@ export struct PaintCanvasArea {
           this.handleNode(0, paint.canvasH * paint.zoom / 100 - 7)
           this.handleNode(paint.canvasW * paint.zoom / 200 - 3.5, paint.canvasH * paint.zoom / 100 - 7)
           this.handleNode(paint.canvasW * paint.zoom / 100 - 7, paint.canvasH * paint.zoom / 100 - 7)
+          // 文字编辑框（原版：虚线边框 + 闪烁光标；格式实时跟随文本格式条）
+          // 文字本体由预览层渲染（与提交渲染器同一路径，两态逐像素一致）；
+          // TextArea 仅承载输入与光标：文字透明、背景透明、px2fp 强制像素字号（免受系统字体缩放影响）。
+          if (paint.textEditing && paint.tool === PaintTool.Text) {
+            TextArea({ text: paint.textStr, placeholder: '' })
+              .key(`te_${paint.textX}_${paint.textY}`)
+              .width(TEXT_BOX_W * this.scaleFactor())
+              .fontSize(px2fp(paint.fontSize * this.scaleFactor()))
+              .lineHeight(px2fp(paint.fontSize * this.scaleFactor() * 1.25))
+              .fontFamily(paint.fontFamily)
+              .fontWeight(paint.bold ? 700 : 400)
+              .fontStyle(paint.italic ? FontStyle.Italic : FontStyle.Normal)
+              .fontColor(Color.Transparent)
+              .textAlign(paint.textAlign === 'center' ? TextAlign.Center : paint.textAlign === 'right' ? TextAlign.End : TextAlign.Start)
+              .caretColor(ACCENT)
+              .backgroundColor(Color.Transparent)
+              .borderRadius(0)
+              .border({ width: 1, color: ACCENT, style: BorderStyle.Dashed })
+              .constraintSize({ minHeight: paint.fontSize * this.scaleFactor() * 1.25 + 12 })
+              .padding(0)
+              .position({ x: paint.textX * this.scaleFactor(), y: paint.textY * this.scaleFactor() })
+              .onChange((v: string) => {
+                paint.textStr = v;
+                refreshTextPreview();
+              })
+          }
         }
         .width(paint.canvasW * paint.zoom / 100)
         .height(paint.canvasH * paint.zoom / 100)
@@ -94,7 +132,15 @@ export struct PaintCanvasArea {
         .border({ width: 1, color: $r('app.color.paint_canvas_border') })
         .onAppear(() => this.replayAll())
         .onClick((e: ClickEvent) => {
-          ToolRegistry.current().onClick(this.logical(e.x, e.y));
+          const ev = this.logical(e.x, e.y);
+          // 文字编辑中：框内点击交给 TextArea（光标定位）；框外点击提交并在新落点开框
+          if (this.insideEditBox(ev.x, ev.y)) {
+            return;
+          }
+          if (paint.textEditing) {
+            commitEditingText();
+          }
+          ToolRegistry.current().onClick(ev);
         })
         // priorityGesture：画布拖拽优先于外层 Scroll 滚动（垂直拖拽曾被 Scroll 抢走导致画不出）
         .priorityGesture(
@@ -121,51 +167,81 @@ export struct PaintCanvasArea {
         paint.viewportH = Number(newValue.height);
       })
 
-      // 左侧浮动滑条（大小≡ / 不透明度水滴）
-      Row({ space: 10 }) {
-        Column() {
-          Image($r('app.media.paint_size_button_icon'))
-            .width(16)
-            .height(16)
-            .draggable(false)
-            .margin({ bottom: 8 })
-            .opacity(0.75)
-          VSlider({
-            getValue: (): number => paint.brushSize,
-            setValue: (v: number): void => {
-              paint.brushSize = Math.round(v);
-            },
-            len: 316
-          })
+      // 左侧浮动滑条（原版：铅笔/画笔=大小+不透明度；橡皮=仅大小；油漆桶=填充宽容度；其余工具无滑条）
+      if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush
+        || paint.tool === PaintTool.Eraser || paint.tool === PaintTool.Fill) {
+        Row({ space: 10 }) {
+        // 大小滑条（铅笔/画笔/橡皮）
+        if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush || paint.tool === PaintTool.Eraser) {
+          Column() {
+            Image($r('app.media.paint_size_button_icon'))
+              .width(16)
+              .height(16)
+              .draggable(false)
+              .margin({ bottom: 8 })
+              .opacity(0.75)
+            VSlider({
+              getValue: (): number => paint.brushSize,
+              setValue: (v: number): void => {
+                paint.brushSize = Math.round(v);
+              },
+              len: 316
+            })
+          }
+          .padding({ top: 12, bottom: 14 })
+          .backgroundColor($r('app.color.paint_slider_card_bg'))
+          .borderRadius(16)
+          .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
-        .padding({ top: 12, bottom: 14 })
-        .backgroundColor($r('app.color.paint_slider_card_bg'))
-        .borderRadius(16)
-        .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
-
-        Column() {
-          Image($r('app.media.paint_opacity_icon'))
-            .width(16)
-            .height(16)
-            .draggable(false)
-            .margin({ bottom: 8 })
-            .opacity(0.75)
-          VSlider({
-            getValue: (): number => paint.opacity,
-            setValue: (v: number): void => {
-              paint.opacity = Math.round(v);
-            },
-            len: 316
-          })
+        // 不透明度滑条（仅铅笔/画笔）
+        if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush) {
+          Column() {
+            Image($r('app.media.paint_opacity_icon'))
+              .width(16)
+              .height(16)
+              .draggable(false)
+              .margin({ bottom: 8 })
+              .opacity(0.75)
+            VSlider({
+              getValue: (): number => paint.opacity,
+              setValue: (v: number): void => {
+                paint.opacity = Math.round(v);
+              },
+              len: 316
+            })
+          }
+          .padding({ top: 12, bottom: 14 })
+          .backgroundColor($r('app.color.paint_slider_card_bg'))
+          .borderRadius(16)
+          .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
-        .padding({ top: 12, bottom: 14 })
-        .backgroundColor($r('app.color.paint_slider_card_bg'))
-        .borderRadius(16)
-        .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
+        // 填充宽容度滑条（仅油漆桶；越大忽略越多颜色差异）
+        if (paint.tool === PaintTool.Fill) {
+          Column() {
+            Image($r('app.media.paint_fill_tool'))
+              .width(16)
+              .height(16)
+              .draggable(false)
+              .margin({ bottom: 8 })
+              .opacity(0.75)
+            VSlider({
+              getValue: (): number => paint.fillTolerance,
+              setValue: (v: number): void => {
+                paint.fillTolerance = Math.round(v);
+              },
+              len: 316
+            })
+          }
+          .padding({ top: 12, bottom: 14 })
+          .backgroundColor($r('app.color.paint_slider_card_bg'))
+          .borderRadius(16)
+          .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
+        }
       }
       .height('100%')
       .alignItems(VerticalAlign.Center)
       .padding({ left: 12 })
+      }
     }
     .width('100%')
     .height('100%')

@@ -9,7 +9,7 @@ import { paint } from '../../model/PaintModel';
 
 export class FillTool extends ToolHandler {
   onClick(ev: ToolEvent): void {
-    history.execute(new FillCommand(ev.x, ev.y, paint.color1));
+    history.execute(new FillCommand(ev.x, ev.y, paint.color1, paint.fillTolerance));
   }
 }
 

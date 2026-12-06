@@ -39,4 +39,17 @@ export class StrokeItem {
   /** 文字内容与字号 */
   text: string = '';
   fontSize: number = 24;
+  /** 文字格式（原版文本格式条） */
+  fontFamily: string = 'HarmonyOS Sans SC';
+  bold: boolean = false;
+  italic: boolean = false;
+  underline: boolean = false;
+  strikethrough: boolean = false;
+  /** 'left' | 'center' | 'right'（以 boxW 为基准宽） */
+  align: string = 'left';
+  /** 背景填充（色块用 bgColor，逐行铺 boxW 宽） */
+  bgFill: boolean = false;
+  bgColor: string = '#FFFFFF';
+  /** 文字框宽（对齐基准，逻辑 px） */
+  boxW: number = 240;
 }

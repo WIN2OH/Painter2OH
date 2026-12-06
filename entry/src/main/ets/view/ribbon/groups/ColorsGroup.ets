@@ -4,6 +4,7 @@
 import { paint, PALETTE_ROW1, PALETTE_ROW2, PALETTE_ROW3 } from '../../../model/PaintModel';
 import { DropButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
+import { refreshTextPreview } from '../../../engine/tools/TextTool';
 
 @ComponentV2
 export struct ColorsGroup {
@@ -76,6 +77,7 @@ export struct ColorsGroup {
                   } else {
                     paint.color2 = c;
                   }
+                  refreshTextPreview();
                 })
               })
             }
@@ -97,6 +99,7 @@ export struct ColorsGroup {
                   } else {
                     paint.color2 = c;
                   }
+                  refreshTextPreview();
                 })
               })
             }

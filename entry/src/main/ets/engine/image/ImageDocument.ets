@@ -1,0 +1,129 @@
+/**
+ * 图片文档操作：打开图片（替换当前文档）/ 导入到画布（叠加为可撤销命令）。
+ *
+ * 冻结/崩溃防护（模拟器性能极差）：
+ * - 选择器与解码全程异步，解码期间 paint.imageBusy 驱动遮罩，既防重复触发又给用户反馈；
+ * - 解码长边上限 MAX_IMAGE_DIM，大图先降采样（26MB 级），不允许原图直解；
+ * - 打开后缩放「只缩小不放大」：超大图不会生成超大 canvas 纹理（模拟器 GPU 的崩溃源）；
+ * - 任何失败都只 toast，不抛到 UI 线程。
+ */
+import { common } from '@kit.AbilityKit';
+import { UIContext } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { paint } from '../../model/PaintModel';
+import { history } from '../PaintCommand';
+import { ImageCommand } from '../commands/ImageCommand';
+import { decodeImage, DecodedImage } from './ImageLoader';
+import { isPickerCancel, pickImageUri } from './ImagePicker';
+
+/** 解码长边上限：2560² RGBA ≈ 26MB，足以覆盖 3120×2080 模拟器截图且不拖垮模拟器 */
+export const MAX_IMAGE_DIM: number = 2560;
+
+/** 串行锁：选择器/解码进行中忽略再次触发 */
+let picking: boolean = false;
+
+function toast(uiContext: UIContext, message: string): void {
+  try {
+    uiContext.getPromptAction().showToast({ message: message, duration: 2500 });
+  } catch (e) {
+  }
+}
+
+function errorText(e: Object): string {
+  const err = e as BusinessError;
+  if (err !== null && err !== undefined && err.message) {
+    return err.message;
+  }
+  return String(e);
+}
+
+/** 打开图片后缩放：适配视口但不超过 100%（不放大），5 的倍数吸附 */
+function pickOpenZoom(): void {
+  const vw = paint.viewportW;
+  const vh = paint.viewportH;
+  if (vw <= 0 || vh <= 0) {
+    paint.zoom = 100;
+    return;
+  }
+  const k = Math.min(vw / paint.canvasW, vh / paint.canvasH) * 100;
+  paint.zoom = Math.max(10, Math.min(100, Math.floor(k / 5) * 5));
+}
+
+/** 打开：画布换成图片像素尺寸，清空历史，图片作为基础命令（可撤销） */
+function applyDocument(img: DecodedImage): void {
+  paint.textEditing = false;
+  paint.canvasW = img.width;
+  paint.canvasH = img.height;
+  pickOpenZoom();
+  history.clear();
+  history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
+  paint.title = `${img.name} - 画图`;
+}
+
+/** 导入：按画布尺寸预缩放，叠加到左上角（可撤销；canvas 尺寸不变） */
+function applyImport(img: DecodedImage): void {
+  history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
+}
+
+async function loadAndApply(uri: string, asDocument: boolean): Promise<void> {
+  paint.imageBusyText = asDocument ? '正在打开图片…' : '正在导入图片…';
+  paint.imageBusy = true;
+  try {
+    if (asDocument) {
+      const img = await decodeImage(uri, MAX_IMAGE_DIM, 0, 0);
+      applyDocument(img);
+    } else {
+      const img = await decodeImage(uri, MAX_IMAGE_DIM, paint.canvasW, paint.canvasH);
+      applyImport(img);
+    }
+  } finally {
+    paint.imageBusy = false;
+  }
+}
+
+/** 文件菜单「打开」：选择图片并作为新文档打开 */
+export async function openImageDocument(context: common.Context, uiContext: UIContext): Promise<void> {
+  if (picking) {
+    return;
+  }
+  picking = true;
+  try {
+    const uri = await pickImageUri(context);
+    if (uri.length === 0) {
+      return;
+    }
+    await loadAndApply(uri, true);
+  } catch (e) {
+    const be = e as BusinessError;
+    hilog.error(0x0000, 'testTag', 'open failed code=%{public}d msg=%{public}s',
+      be !== null && be !== undefined ? be.code : -999,
+      be !== null && be !== undefined ? be.message : String(e));
+    if (!isPickerCancel(e)) {
+      toast(uiContext, `打开图片失败：${errorText(e)}`);
+    }
+  } finally {
+    picking = false;
+  }
+}
+
+/** 文件菜单「导入到画布」：选择图片并叠加到当前画布 */
+export async function importImageToCanvas(context: common.Context, uiContext: UIContext): Promise<void> {
+  if (picking) {
+    return;
+  }
+  picking = true;
+  try {
+    const uri = await pickImageUri(context);
+    if (uri.length === 0) {
+      return;
+    }
+    await loadAndApply(uri, false);
+  } catch (e) {
+    if (!isPickerCancel(e)) {
+      toast(uiContext, `导入图片失败：${errorText(e)}`);
+    }
+  } finally {
+    picking = false;
+  }
+}

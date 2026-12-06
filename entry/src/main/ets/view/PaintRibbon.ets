@@ -64,6 +64,8 @@ export struct PaintRibbon {
     .width('100%')
     .height(112)
     .onAreaChange((_old: Area, nw: Area) => {
+      // Ribbon 底缘（文本格式条浮层定位用；y 参照系经 Phase 3 验证可靠）
+      paint.ribbonBottom = Number(nw.globalPosition.y) + Number(nw.height);
       // 分级折叠（与原版一致：组从完整态变为下拉单项，全部左对齐）
       const w = Number(nw.width);
       if (w >= 1080) {

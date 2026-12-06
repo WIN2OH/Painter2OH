@@ -88,15 +88,51 @@ export class StrokeRenderers {
       ctx.globalAlpha = 1;
     });
 
-    // 文字（多行 fillText）
+    // 文字（多行 fillText；对齐以 boxW 为基准宽；背景填充逐行色块；下划线/删除线手绘）
     StrokeRenderers.register('text', (ctx, s) => {
-      ctx.globalAlpha = s.alpha;
-      ctx.fillStyle = s.color;
-      ctx.font = `${s.fontSize}px sans-serif`;
+      const style = (s.bold ? 'bold ' : '') + (s.italic ? 'italic ' : '');
+      ctx.font = `${style}${s.fontSize}px ${s.fontFamily}`;
       ctx.textBaseline = 'top';
+      ctx.globalAlpha = s.alpha;
       const lines = s.text.split('\n');
+      const lineH = s.fontSize * 1.25;
+      const widths: number[] = [];
       for (let i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], s.x0, s.y0 + i * s.fontSize * 1.25);
+        widths.push(ctx.measureText(lines[i]).width);
+      }
+      // 行左缘（对齐）
+      const lineX = (i: number): number => {
+        if (s.align === 'center') {
+          return s.x0 + (s.boxW - widths[i]) / 2;
+        }
+        if (s.align === 'right') {
+          return s.x0 + s.boxW - widths[i];
+        }
+        return s.x0;
+      };
+      // 背景填充（颜色2，逐行铺满框宽）
+      if (s.bgFill) {
+        ctx.fillStyle = s.bgColor;
+        for (let i = 0; i < lines.length; i++) {
+          ctx.fillRect(s.x0, s.y0 + i * lineH, s.boxW, lineH);
+        }
+      }
+      // 文字
+      ctx.fillStyle = s.color;
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], lineX(i), s.y0 + i * lineH);
+      }
+      // 下划线 / 删除线
+      if (s.underline || s.strikethrough) {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = Math.max(1, s.fontSize / 14);
+        ctx.beginPath();
+        for (let i = 0; i < lines.length; i++) {
+          const y = s.y0 + i * lineH + (s.underline ? s.fontSize * 1.02 : s.fontSize * 0.38);
+          ctx.moveTo(lineX(i), y);
+          ctx.lineTo(lineX(i) + widths[i], y);
+        }
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
     });

@@ -6,6 +6,7 @@ import { PaintTool } from '../../model/PaintModel';
 import { ToolRegistry } from './ToolRegistry';
 import { FreehandTool, ShapeTool } from './Freetools';
 import { FillTool, PickerTool } from './ClickTools';
+import { TextTool } from './TextTool';
 
 export class AllTools {
   private static registered: boolean = false;
@@ -21,6 +22,7 @@ export class AllTools {
     ToolRegistry.register(PaintTool.Shape, new ShapeTool());
     ToolRegistry.register(PaintTool.Fill, new FillTool());
     ToolRegistry.register(PaintTool.Picker, new PickerTool());
-    // Select/Crop/Rotate/Resize/Text/Magnifier：Phase 5/6 落地前为 Nop
+    ToolRegistry.register(PaintTool.Text, new TextTool());
+    // Select/Crop/Rotate/Resize/Magnifier：Phase 6 落地前为 Nop
   }
 }
