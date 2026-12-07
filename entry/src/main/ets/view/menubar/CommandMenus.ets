@@ -26,6 +26,11 @@ export struct FileMenuContent {
 
   private doExit(): void {
     this.onAction();
+    // 有未保存修改：先弹保存提示，保存/放弃后再退出
+    if (paint.modified) {
+      paint.exitPromptOpen = true;
+      return;
+    }
     const context = getContext(this) as common.UIAbilityContext;
     context.terminateSelf();
   }

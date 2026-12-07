@@ -60,6 +60,8 @@ function applyDocument(img: DecodedImage): void {
   pickOpenZoom();
   history.clear();
   history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
+  // 打开图片属于「新文档」，不算未保存修改
+  paint.modified = false;
   paint.title = `${img.name} - 画图`;
 }
 

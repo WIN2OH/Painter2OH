@@ -102,6 +102,11 @@ export class PaintState {
   @Trace dpi: number = 120;
   @Trace imagePropsOpen: boolean = false;
 
+  /** 文档是否有未保存修改（退出/关闭前提示保存） */
+  @Trace modified: boolean = false;
+  /** 退出保存提示对话框开关 */
+  @Trace exitPromptOpen: boolean = false;
+
   /** 文字工具：编辑态（画布点击处出现输入框；提交固化为可撤销 text 命令） */
   @Trace textEditing: boolean = false;
   /** 编辑锚点（画布逻辑坐标，框左上角） */

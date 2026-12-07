@@ -5,6 +5,7 @@
  * - CommandHistory: 撤销/重做/执行/订阅（@ObservedV2 驱动命令栏按钮态）
  */
 import { StrokeItem } from '../model/StrokeItem';
+import { paint } from '../model/PaintModel';
 
 /** 历史条目基类（undoStack/redoStack 的元素类型） */
 export abstract class HistoryCommand {
@@ -50,6 +51,7 @@ export class CommandHistory {
     cmd.apply();
     this.undoStack.push(cmd);
     this.redoStack.splice(0, this.redoStack.length);
+    paint.modified = true;
     this.markDirty();
     this.notify();
   }
@@ -58,6 +60,7 @@ export class CommandHistory {
   commitRendered(cmd: PaintCommand): void {
     this.undoStack.push(cmd);
     this.redoStack.splice(0, this.redoStack.length);
+    paint.modified = true;
     this.markDirty();
     this.notify();
   }
@@ -69,6 +72,7 @@ export class CommandHistory {
     }
     (cmd as PaintCommand).revert();
     this.redoStack.push(cmd);
+    paint.modified = true;
     this.markDirty();
     this.notify();
   }
@@ -80,6 +84,7 @@ export class CommandHistory {
     }
     (cmd as PaintCommand).apply();
     this.undoStack.push(cmd);
+    paint.modified = true;
     this.markDirty();
     this.notify();
   }
@@ -89,6 +94,7 @@ export class CommandHistory {
     this.undoStack.splice(0, this.undoStack.length);
     this.redoStack.splice(0, this.redoStack.length);
     this.needsReplay = true;
+    paint.modified = false;
     this.markDirty();
     this.notify();
   }

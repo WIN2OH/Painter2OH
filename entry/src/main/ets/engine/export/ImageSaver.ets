@@ -60,16 +60,18 @@ async function saveTo(uri: string, fileName: string, buffer: ArrayBuffer, ui: UI
   savedUri = uri;
   savedName = fileName;
   paint.title = `${fileName} - 画图`;
+  paint.modified = false;
   toast(ui, `已保存 ${fileName}`);
 }
 
 /**
  * 保存当前文档。
  * @param saveAs true = 另存为（强制弹框）；false = 保存（有目标则覆盖）
+ * @returns true = 已写入文件；false = 用户取消或保存失败
  */
-export async function saveImage(context: common.UIAbilityContext, ui: UIContext, saveAs: boolean): Promise<void> {
+export async function saveImage(context: common.UIAbilityContext, ui: UIContext, saveAs: boolean): Promise<boolean> {
   if (saving) {
-    return;
+    return false;
   }
   saving = true;
   paint.busyText = '正在保存图片…';
@@ -82,7 +84,7 @@ export async function saveImage(context: common.UIAbilityContext, ui: UIContext,
     if (!saveAs && savedUri.length > 0) {
       try {
         await saveTo(savedUri, savedName, buffer, ui);
-        return;
+        return true;
       } catch (e) {
         hilog.warn(0x0000, 'testTag', 'overwrite failed, fallback to save dialog');
         resetSaveTarget();
@@ -94,17 +96,19 @@ export async function saveImage(context: common.UIAbilityContext, ui: UIContext,
       uri = await pickSaveUri(context, fileName);
     } catch (e) {
       if (isPickerCancel(e)) {
-        return;
+        return false;
       }
       throw new Error(errorText(e));
     }
     if (uri.length === 0) {
-      return;
+      return false;
     }
     await saveTo(uri, nameFromUri(uri), buffer, ui);
+    return true;
   } catch (e) {
     hilog.error(0x0000, 'testTag', 'save failed %{public}s', errorText(e));
     toast(ui, `保存失败：${errorText(e)}`);
+    return false;
   } finally {
     paint.busy = false;
     saving = false;
