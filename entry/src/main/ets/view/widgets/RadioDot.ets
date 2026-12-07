@@ -14,7 +14,7 @@ export struct RadioDot {
     Stack() {
       Circle({ width: this.diameter, height: this.diameter })
         .fill(this.checked ? ACCENT : $r('app.color.paint_surface_white'))
-        .stroke(this.checked ? ACCENT : '#8A8A8A')
+        .stroke(this.checked ? ACCENT : $r('app.color.paint_radio_border'))
         .strokeWidth(this.checked ? 0 : 1.5)
       if (this.checked) {
         // 内孔：直径约一半 → 形成原版的粗蓝环

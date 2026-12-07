@@ -92,7 +92,7 @@ struct Index {
         .width('100%')
         .height('100%')
         .justifyContent(FlexAlign.Center)
-        .backgroundColor('#33000000')
+        .backgroundColor($r('app.color.paint_busy_scrim'))
         .hitTestBehavior(HitTestMode.Block)
       }
     }

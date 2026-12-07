@@ -71,7 +71,7 @@ export default class EntryAbility extends UIAbility {
       } catch (e) {
       }
       try {
-        mainWindow.setWindowBackgroundColor('#D0F3F7FC');
+        mainWindow.setWindowBackgroundColor('#D0F3F3F3');
         mainWindow.setWindowContainerColor('#00FFFFFF', '#808080');
       } catch (e) {
       }

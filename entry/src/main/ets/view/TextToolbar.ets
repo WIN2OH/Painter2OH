@@ -4,7 +4,7 @@
  * 卸载（切走文字工具 / 进全屏）时提交编辑中的文字（原版行为）。
  */
 import { paint, FONT_FAMILIES, FONT_SIZES } from '../model/PaintModel';
-import { ACCENT, HOVER_BG, SELECT_BG, VDivider } from './Common';
+import { ACCENT, HOVER_BG, SELECT_BG, TEXT_MAIN, VDivider } from './Common';
 import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
 
 @ComponentV2
@@ -22,7 +22,7 @@ export struct TextToolbar {
       ForEach(FONT_FAMILIES, (name: string) => {
         Text(name)
           .fontSize(13)
-          .fontColor(paint.fontFamily === name ? ACCENT : '#1B1B1B')
+          .fontColor(paint.fontFamily === name ? ACCENT : TEXT_MAIN)
           .width(180)
           .height(32)
           .textAlign(TextAlign.Start)
@@ -45,7 +45,7 @@ export struct TextToolbar {
       ForEach(FONT_SIZES, (n: number) => {
         Text(n.toString())
           .fontSize(13)
-          .fontColor(paint.fontSize === n ? ACCENT : '#1B1B1B')
+          .fontColor(paint.fontSize === n ? ACCENT : TEXT_MAIN)
           .width(64)
           .height(32)
           .textAlign(TextAlign.Center)
@@ -67,7 +67,7 @@ export struct TextToolbar {
       Row({ space: 4 }) {
         Text(paint.fontFamily)
           .fontSize(13)
-          .fontColor('#1B1B1B')
+          .fontColor(TEXT_MAIN)
           .maxLines(1)
         SymbolGlyph($r('sys.symbol.chevron_down'))
           .fontSize(10)
@@ -78,7 +78,7 @@ export struct TextToolbar {
       .justifyContent(FlexAlign.SpaceBetween)
       .padding({ left: 10, right: 8 })
       .borderRadius(4)
-      .backgroundColor(this.fontPopup ? HOVER_BG : '#33E9E9E9')
+      .backgroundColor(this.fontPopup ? HOVER_BG : $r('app.color.paint_control_fill_tertiary'))
       .onClick(() => {
         this.fontPopup = !this.fontPopup;
         this.sizePopup = false;
@@ -101,7 +101,7 @@ export struct TextToolbar {
       Row({ space: 4 }) {
         Text(paint.fontSize.toString())
           .fontSize(13)
-          .fontColor('#1B1B1B')
+          .fontColor(TEXT_MAIN)
         SymbolGlyph($r('sys.symbol.chevron_down'))
           .fontSize(10)
           .fontColor([ACCENT])
@@ -111,7 +111,7 @@ export struct TextToolbar {
       .justifyContent(FlexAlign.SpaceBetween)
       .padding({ left: 10, right: 8 })
       .borderRadius(4)
-      .backgroundColor(this.sizePopup ? HOVER_BG : '#33E9E9E9')
+      .backgroundColor(this.sizePopup ? HOVER_BG : $r('app.color.paint_control_fill_tertiary'))
       .onClick(() => {
         this.sizePopup = !this.sizePopup;
         this.fontPopup = false;
@@ -136,7 +136,7 @@ export struct TextToolbar {
       Text('B')
         .fontSize(15)
         .fontWeight(paint.bold ? 700 : 400)
-        .fontColor(paint.bold ? ACCENT : '#1B1B1B')
+        .fontColor(paint.bold ? ACCENT : TEXT_MAIN)
         .width(32)
         .height(32)
         .textAlign(TextAlign.Center)
@@ -150,7 +150,7 @@ export struct TextToolbar {
       Text('I')
         .fontSize(15)
         .fontStyle(paint.italic ? FontStyle.Italic : FontStyle.Normal)
-        .fontColor(paint.italic ? ACCENT : '#1B1B1B')
+        .fontColor(paint.italic ? ACCENT : TEXT_MAIN)
         .width(32)
         .height(32)
         .textAlign(TextAlign.Center)
@@ -164,7 +164,7 @@ export struct TextToolbar {
       Text('U')
         .fontSize(15)
         .decoration({ type: paint.underline ? TextDecorationType.Underline : TextDecorationType.None })
-        .fontColor(paint.underline ? ACCENT : '#1B1B1B')
+        .fontColor(paint.underline ? ACCENT : TEXT_MAIN)
         .width(32)
         .height(32)
         .textAlign(TextAlign.Center)
@@ -178,7 +178,7 @@ export struct TextToolbar {
       Text('S')
         .fontSize(15)
         .decoration({ type: paint.strikethrough ? TextDecorationType.LineThrough : TextDecorationType.None })
-        .fontColor(paint.strikethrough ? ACCENT : '#1B1B1B')
+        .fontColor(paint.strikethrough ? ACCENT : TEXT_MAIN)
         .width(32)
         .height(32)
         .textAlign(TextAlign.Center)
@@ -195,7 +195,7 @@ export struct TextToolbar {
       Stack(){
         SymbolGlyph($r('sys.symbol.text_alignleft'))
           .fontSize(16)
-          .fontColor([paint.textAlign === 'left' ? ACCENT : '#1B1B1B'])
+          .fontColor([paint.textAlign === 'left' ? ACCENT : TEXT_MAIN])
           .onClick(() => {
             paint.textAlign = 'left';
             refreshTextPreview();
@@ -209,7 +209,7 @@ export struct TextToolbar {
       Stack(){
         SymbolGlyph($r('sys.symbol.text_aligncenter'))
           .fontSize(16)
-          .fontColor([paint.textAlign === 'center' ? ACCENT : '#1B1B1B'])
+          .fontColor([paint.textAlign === 'center' ? ACCENT : TEXT_MAIN])
           .onClick(() => {
             paint.textAlign = 'center';
             refreshTextPreview();
@@ -223,7 +223,7 @@ export struct TextToolbar {
       Stack(){
         SymbolGlyph($r('sys.symbol.text_alignright'))
           .fontSize(16)
-          .fontColor([paint.textAlign === 'right' ? ACCENT : '#1B1B1B'])
+          .fontColor([paint.textAlign === 'right' ? ACCENT : TEXT_MAIN])
           .onClick(() => {
             paint.textAlign = 'right';
             refreshTextPreview();
@@ -249,7 +249,7 @@ export struct TextToolbar {
           })
         Text('背景填充')
           .fontSize(13)
-          .fontColor('#1B1B1B')
+          .fontColor(TEXT_MAIN)
       }
       .width(120)
       .height(32)
@@ -258,8 +258,8 @@ export struct TextToolbar {
     .height(48)
     .padding({ left: 8, right: 8 })
     .borderRadius(8)
-    .backgroundColor('#F2FFFFFF')
-    .shadow({ radius: 14, color: '#33000000', offsetY: 3 })
+    .backgroundColor($r('app.color.paint_surface_white'))
+    .shadow({ radius: 14, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
   }
 }
 

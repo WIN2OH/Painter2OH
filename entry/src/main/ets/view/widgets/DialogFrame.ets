@@ -60,7 +60,7 @@ export struct DialogFrame {
       .backgroundColor($r('app.color.paint_surface_white'))
       .borderRadius(8)
       .clip(true)
-      .shadow({ radius: 24, color: '#40000000', offsetY: 6 })
+      .shadow({ radius: 24, color: $r('app.color.paint_dialog_shadow'), offsetY: 6 })
     }
     .width('100%')
     .height('100%')
