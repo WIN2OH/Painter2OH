@@ -154,6 +154,8 @@ export class PaintState {
     this.canvasW = clamp(pw);
     this.canvasH = clamp(ph);
     this.dpi = d;
+    // 改画布尺寸属于文档修改（退出/关闭前提示保存）
+    this.modified = true;
   }
 
   /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
