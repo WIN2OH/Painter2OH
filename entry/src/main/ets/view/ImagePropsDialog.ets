@@ -116,91 +116,96 @@ export struct ImagePropsDialog {
         .backgroundColor('#33000000')
         .hitTestBehavior(HitTestMode.Block)
       Column() {
-        Text('映像属性')
-          .fontSize(20)
-          .fontWeight(600)
-          .fontColor(TEXT_MAIN)
+        Column() {
+          Text('映像属性')
+            .fontSize(20)
+            .fontWeight(600)
+            .fontColor(TEXT_MAIN)
+            .width('100%')
+            .margin({ bottom: 28 })
+  
+          Text('文件属性')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(TEXT_MAIN)
+            .width('100%')
+          this.readOnlyRow('上次保存日期:', '不可用')
+          this.readOnlyRow('占用空间:', '不可用')
+          this.readOnlyRow('分辨率:', `${this.activeDpi()} DPI`)
+  
+          Divider().color($r('app.color.paint_divider')).margin({ top: 16 })
+  
+          Text('单位')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(TEXT_MAIN)
+            .width('100%')
+            .margin({ top: 16, bottom: 16 })
+          Column({ space: 8 }) {
+            RadioOption({ label: '英寸', checked: this.unit === 'in', onTap: () => this.switchUnit('in') })
+            RadioOption({ label: '厘米', checked: this.unit === 'cm', onTap: () => this.switchUnit('cm') })
+            RadioOption({ label: '像素', checked: this.unit === 'px', onTap: () => this.switchUnit('px') })
+          }
           .width('100%')
-          .margin({ bottom: 28 })
-
-        Text('文件属性')
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(TEXT_MAIN)
-          .width('100%')
-        this.readOnlyRow('上次保存日期:', '不可用')
-        this.readOnlyRow('占用空间:', '不可用')
-        this.readOnlyRow('分辨率:', `${this.activeDpi()} DPI`)
-
-        Divider().color($r('app.color.paint_divider')).margin({ top: 16 })
-
-        Text('单位')
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(TEXT_MAIN)
-          .width('100%')
-          .margin({ top: 16, bottom: 16 })
-        Column({ space: 8 }) {
-          RadioOption({ label: '英寸', checked: this.unit === 'in', onTap: () => this.switchUnit('in') })
-          RadioOption({ label: '厘米', checked: this.unit === 'cm', onTap: () => this.switchUnit('cm') })
-          RadioOption({ label: '像素', checked: this.unit === 'px', onTap: () => this.switchUnit('px') })
-        }
-        .width('100%')
-
-        Divider().color($r('app.color.paint_divider')).margin({ top: 16 })
-
-        Text('图像大小')
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(TEXT_MAIN)
+  
+          Divider().color($r('app.color.paint_divider')).margin({ top: 16 })
+  
+          Text('图像大小')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(TEXT_MAIN)
+            .width('100%')
+            .margin({ top: 16 })
+  
+          Row({ space: 16 }) {
+            Column({ space: 4 }) {
+              Text('宽度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
+              TextInput({ text: this.widthStr })
+                .width('100%')
+                .height(33)
+                .fontSize(14)
+                .fontColor(TEXT_MAIN)
+                .backgroundColor($r('app.color.paint_surface_white'))
+                .border({ width: 1, color: $r('app.color.paint_input_border') })
+                .borderRadius(4)
+                .padding({ left: 8, right: 8 })
+                .onChange((v: string) => { this.widthStr = v; })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+            Column({ space: 4 }) {
+              Text('高度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
+              TextInput({ text: this.heightStr })
+                .width('100%')
+                .height(33)
+                .fontSize(14)
+                .fontColor(TEXT_MAIN)
+                .backgroundColor($r('app.color.paint_surface_white'))
+                .border({ width: 1, color: $r('app.color.paint_input_border') })
+                .borderRadius(4)
+                .padding({ left: 8, right: 8 })
+                .onChange((v: string) => { this.heightStr = v; })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+            Button('默认')
+              .width(98)
+              .height(32)
+              .fontSize(14)
+              .fontColor(TEXT_MAIN)
+              .backgroundColor($r('app.color.paint_surface_white'))
+              .border({ width: 1, color: $r('app.color.paint_input_border') })
+              .borderRadius(4)
+              .margin({ top: 18 })
+              .onClick(() => this.resetDefault())
+          }
           .width('100%')
           .margin({ top: 16 })
-
-        Row({ space: 16 }) {
-          Column({ space: 4 }) {
-            Text('宽度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
-            TextInput({ text: this.widthStr })
-              .width('100%')
-              .height(33)
-              .fontSize(14)
-              .fontColor(TEXT_MAIN)
-              .backgroundColor($r('app.color.paint_surface_white'))
-              .border({ width: 1, color: $r('app.color.paint_input_border') })
-              .borderRadius(4)
-              .padding({ left: 8, right: 8 })
-              .onChange((v: string) => { this.widthStr = v; })
-          }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start)
-          Column({ space: 4 }) {
-            Text('高度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
-            TextInput({ text: this.heightStr })
-              .width('100%')
-              .height(33)
-              .fontSize(14)
-              .fontColor(TEXT_MAIN)
-              .backgroundColor($r('app.color.paint_surface_white'))
-              .border({ width: 1, color: $r('app.color.paint_input_border') })
-              .borderRadius(4)
-              .padding({ left: 8, right: 8 })
-              .onChange((v: string) => { this.heightStr = v; })
-          }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start)
-          Button('默认')
-            .width(98)
-            .height(32)
-            .fontSize(14)
-            .fontColor(TEXT_MAIN)
-            .backgroundColor($r('app.color.paint_surface_white'))
-            .border({ width: 1, color: $r('app.color.paint_input_border') })
-            .borderRadius(4)
-            .margin({ top: 18 })
-            .onClick(() => this.resetDefault())
+          .alignItems(VerticalAlign.Top)
+  
         }
         .width('100%')
-        .margin({ top: 16 })
-        .alignItems(VerticalAlign.Top)
+        .padding({ left: 25, right: 25, top: 25, bottom: 16 })
 
         Row({ space: 8 }) {
           Button('确定')
@@ -222,12 +227,14 @@ export struct ImagePropsDialog {
             .onClick(() => { paint.imagePropsOpen = false; })
         }
         .width('100%')
-        .margin({ top: 32 })
+        .padding({ left: 24, right: 24, top: 20, bottom: 20 })
+        .backgroundColor($r('app.color.paint_dialog_footer_bg'))
+        .border({ width: { top: 1 }, color: $r('app.color.paint_divider') })
       }
       .width(this.cardWidth())
-      .padding(25)
       .backgroundColor($r('app.color.paint_surface_white'))
       .borderRadius(8)
+      .clip(true)
       .shadow({ radius: 24, color: '#40000000', offsetY: 6 })
     }
     .width('100%')

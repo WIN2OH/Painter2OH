@@ -89,6 +89,10 @@
       "value": "#FAFAFC"
     },
     {
+      "name": "paint_dialog_footer_bg",
+      "value": "#F3F3F3"
+    },
+    {
       "name": "paint_title_bg",
       "value": "#F3F7FC"
     },
