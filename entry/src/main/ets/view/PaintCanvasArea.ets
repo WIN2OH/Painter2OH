@@ -28,8 +28,9 @@ export struct PaintCanvasArea {
   /** 当前滚动偏移（vp），由 Scroller 同步 */
   @Local private offX: number = 0;
   @Local private offY: number = 0;
-  /** 上一次缩放值：用于在缩放变化后把画布重新居中 */
-  private lastZoom: number = paint.zoom;
+  /** 上一次画布内容尺寸（vp）：缩放或图像尺寸变化后把画布重新居中 */
+  private lastContentW: number = paint.canvasW * paint.zoom / 100;
+  private lastContentH: number = paint.canvasH * paint.zoom / 100;
 
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
@@ -131,20 +132,23 @@ export struct PaintCanvasArea {
   }
 
   /**
-   * 缩放变化后重新居中：可滚动方向让画布中心对准滚动视口中心，
-   * 未溢出的方向偏移归零（Scroll 的 align(Center) 负责居中）。
-   * 对齐原版默认「居中缩放」而非从左上角展开。
+   * 画布内容尺寸变化（缩放 / 图像属性改尺寸）后重新居中：
+   * 可滚动方向让画布中心对准滚动视口中心，未溢出的方向偏移归零（Scroll 的 align(Center) 负责居中）。
+   * 对齐原版默认「居中」而非从左上角展开。
    */
-  private recenterAfterZoom(): void {
-    if (paint.zoom === this.lastZoom) {
+  private recenterAfterResize(): void {
+    const cw = this.contentW();
+    const ch = this.contentH();
+    if (cw === this.lastContentW && ch === this.lastContentH) {
       return;
     }
-    this.lastZoom = paint.zoom;
+    this.lastContentW = cw;
+    this.lastContentH = ch;
     const vw = this.hBarViewport();
     const vh = this.vBarViewport();
-    const x = Math.max(0, (this.contentW() - vw) / 2);
-    const y = Math.max(0, (this.contentH() - vh) / 2);
-    // 缩放后画布尺寸在下一帧才完成布局，延迟到布局结束再滚动，否则会被旧内容范围钳制为 0
+    const x = Math.max(0, (cw - vw) / 2);
+    const y = Math.max(0, (ch - vh) / 2);
+    // 尺寸变化后画布在下一帧才完成布局，延迟到布局结束再滚动，否则会被旧内容范围钳制为 0
     setTimeout(() => {
       this.scrollTo(x, y);
     }, 50);
@@ -176,7 +180,7 @@ export struct PaintCanvasArea {
             .backgroundColor($r('app.color.paint_surface_white'))
             .onAreaChange(() => {
               this.replayAll();
-              this.recenterAfterZoom();
+              this.recenterAfterResize();
             })
           // 预览层（活跃笔画：自由绘制/形状拖拽；透明）
           Canvas(this.previewCtx)
@@ -225,7 +229,7 @@ export struct PaintCanvasArea {
         .border({ width: 1, color: $r('app.color.paint_canvas_border') })
         .onAppear(() => this.replayAll())
         .onAreaChange(() => {
-          this.recenterAfterZoom();
+          this.recenterAfterResize();
         })
         .onClick((e: ClickEvent) => {
           const ev = this.logical(e.x, e.y);
