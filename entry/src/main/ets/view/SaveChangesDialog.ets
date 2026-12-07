@@ -36,7 +36,7 @@ export struct SaveChangesDialog {
 
   @Builder
   private dialogContent() {
-    Text(`是否将更改保存到“${documentBaseName()}”？`)
+    Text(`"${documentBaseName()}"中有未保存的更改。`)
       .fontSize(14)
       .fontColor(TEXT_MAIN)
       .width('100%')
@@ -81,7 +81,8 @@ export struct SaveChangesDialog {
 
   build() {
     DialogFrame({
-      title: '画图',
+      title: '是否要保存?',
+      cardWidth: 320,
       contentBuilder: (): void => {
         this.dialogContent()
       },
