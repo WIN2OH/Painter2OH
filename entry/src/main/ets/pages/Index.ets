@@ -10,6 +10,7 @@ import { PaintCanvasArea } from '../view/PaintCanvasArea';
 import { PaintStatusBar } from '../view/PaintStatusBar';
 import { TextToolbar } from '../view/TextToolbar';
 import { ImagePropsDialog } from '../view/ImagePropsDialog';
+import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { paint, PaintTool } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
@@ -79,6 +80,11 @@ struct Index {
         ImagePropsDialog()
       }
 
+      // 编辑颜色对话框（颜色组 → 编辑颜色）
+      if (paint.editColorsOpen) {
+        EditColorsDialog()
+      }
+
       // 退出保存提示（文件 → 退出 / 标题栏关闭，有未保存修改时）
       if (paint.exitPromptOpen) {
         SaveChangesDialog()
@@ -142,6 +148,8 @@ struct Index {
       // keyCode 判断（keyText 形式不稳定）；字母键 keyText 已 toLowerCase
       if (e.keyCode === 66 && paint.exitPromptOpen) {
         paint.exitPromptOpen = false;
+      } else if (e.keyCode === 66 && paint.editColorsOpen) {
+        paint.editColorsOpen = false;
       } else if (e.keyCode === 66 && paint.imagePropsOpen) {
         // Esc：先关图像属性对话框
         paint.imagePropsOpen = false;

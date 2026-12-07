@@ -102,6 +102,11 @@ export class PaintState {
   @Trace dpi: number = 120;
   @Trace imagePropsOpen: boolean = false;
 
+  /** 编辑颜色对话框开关（颜色组「编辑颜色」按钮） */
+  @Trace editColorsOpen: boolean = false;
+  /** 自定义颜色（编辑颜色对话框「自定义颜色」区，最多 24 个；空串=空槽） */
+  @Trace customColors: string[] = [];
+
   /** 文档是否有未保存修改（退出/关闭前提示保存） */
   @Trace modified: boolean = false;
   /** 退出保存提示对话框开关 */
@@ -158,8 +163,18 @@ export class PaintState {
     this.modified = true;
   }
 
+  /** 把颜色应用到当前活动颜色（颜色1 / 颜色2） */
+  setActiveColor(hex: string): void {
+    if (this.activeColor === 2) {
+      this.color2 = hex;
+    } else {
+      this.color1 = hex;
+    }
+  }
+
   /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
-  zoomBy(delta: number): void {    this.zoom = Math.max(10, Math.min(500, Math.round((this.zoom + delta) / 5) * 5));
+  zoomBy(delta: number): void {
+    this.zoom = Math.max(10, Math.min(500, Math.round((this.zoom + delta) / 5) * 5));
   }
 
   /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..500） */
@@ -182,6 +197,24 @@ export const PALETTE_ROW2: string[] =
 /** 第 3 行：空槽（点击后成为当前编辑色的自定义色位） */
 export const PALETTE_ROW3: string[] =
   ['', '', '', '', '', '', '', '', '', ''];
+
+/** 「编辑颜色」对话框的「基本颜色」48 色（4 行 × 12 列，取自原版 EditColors 对话框 dump） */
+export const BASIC_COLORS: string[][] = [
+  ['#F08784', '#EB3324', '#774342', '#8E403A', '#3A0603', '#9FFCFD',
+    '#73FBFD', '#3282F6', '#0023F5', '#00129A', '#16417C', '#000C7B'],
+  ['#FFFE91', '#FFFD55', '#F09B59', '#F08650', '#784315', '#817F26',
+    '#7E84F7', '#732BF5', '#3580BB', '#00023D', '#58135E', '#3A083E'],
+  ['#A1FB8E', '#A1FA4F', '#75F94D', '#75FA61', '#75FA8D', '#818049',
+    '#EF88BE', '#EE8AF8', '#EA3FF7', '#EA3680', '#7F82BB', '#75163F'],
+  ['#377D22', '#377E47', '#367E7F', '#507F80', '#183E0C', '#173F3F',
+    '#741B7C', '#39107B', '#000000', '#808080', '#C0C0C0', '#FFFFFF']
+];
+
+/** 自定义颜色槽位总数（6 列 × 4 行） */
+export const CUSTOM_COLOR_SLOTS: number = 24;
+
+/** 自定义颜色网格列数 */
+export const CUSTOM_COLOR_COLS: number = 6;
 
 /** 形状网格（7 列，与 Win11 画图一致） */
 export class ShapeItem {

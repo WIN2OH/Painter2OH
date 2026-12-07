@@ -2,7 +2,7 @@
  * 颜色组：折叠(L4+)时单项下拉；展开为颜色1/2 + 三行调色板 + 编辑颜色
  */
 import { paint, PALETTE_ROW1, PALETTE_ROW2, PALETTE_ROW3 } from '../../../model/PaintModel';
-import { DropButton, GroupCaption } from '../../Common';
+import { GroupCaption, IconButton } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { refreshTextPreview } from '../../../engine/tools/TextTool';
 
@@ -126,12 +126,15 @@ export struct ColorsGroup {
             }
           }
 
-          // 编辑颜色
-          DropButton({
-            icon: $r('app.media.paint_colors'),
-            iconSize: 22,
-            btnW: 36,
-            btnH: 44
+          // 编辑颜色（原版图标 = ColorPicker.scale-200：色轮 + 加号）
+          IconButton({
+            icon: $r('app.media.paint_edit_colors'),
+            iconSize: 26,
+            btnW: 40,
+            btnH: 40,
+            onTap: () => {
+              paint.editColorsOpen = true;
+            }
           })
         }
         .alignItems(VerticalAlign.Center)

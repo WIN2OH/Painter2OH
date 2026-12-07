@@ -12,6 +12,8 @@ import { TEXT_MAIN } from '../Common';
 export struct DialogFrame {
   title: string = '';
   cardWidth: number = 544;
+  /** 整体缩放（小窗口时按比例缩小以完整显示，默认 1 不缩放） */
+  contentScale: number = 1;
   @BuilderParam contentBuilder: () => void = this.emptyContent;
   @BuilderParam footerBuilder: () => void = this.emptyFooter;
 
@@ -24,6 +26,10 @@ export struct DialogFrame {
   }
 
   private frameWidth(): number {
+    // contentScale<1 时按原始宽度布局再整体缩放，故不再按视口截断宽度
+    if (this.contentScale < 1) {
+      return this.cardWidth;
+    }
     const vw = paint.viewportW > 0 ? paint.viewportW : this.cardWidth;
     return Math.min(this.cardWidth, Math.max(320, vw - 24));
   }
@@ -60,6 +66,7 @@ export struct DialogFrame {
       .backgroundColor($r('app.color.paint_surface_white'))
       .borderRadius(8)
       .clip(true)
+      .scale({ x: this.contentScale, y: this.contentScale })
       .shadow({ radius: 24, color: $r('app.color.paint_dialog_shadow'), offsetY: 6 })
     }
     .width('100%')
