@@ -5,6 +5,7 @@
  */
 import { paint, FONT_FAMILIES, FONT_SIZES } from '../model/PaintModel';
 import { ACCENT, HOVER_BG, SELECT_BG, TEXT_MAIN, VDivider } from './Common';
+import { PaintCheckbox } from './widgets/Checkbox';
 import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
 
 @ComponentV2
@@ -236,23 +237,15 @@ export struct TextToolbar {
 
       VDivider()
 
-      // 背景填充（色块用颜色2）
-      Row({ space: 6 }) {
-        Checkbox()
-          .width(16)
-          .height(16)
-          .selectedColor(ACCENT)
-          .select(paint.textBgFill)
-          .onChange((v: boolean) => {
-            paint.textBgFill = v;
-            refreshTextPreview();
-          })
-        Text('背景填充')
-          .fontSize(13)
-          .fontColor(TEXT_MAIN)
-      }
-      .width(120)
-      .height(32)
+      // 背景填充（填充色用颜色2）
+      PaintCheckbox({
+        checked: paint.textBgFill,
+        label: '背景填充',
+        onToggle: (v: boolean) => {
+          paint.textBgFill = v;
+          refreshTextPreview();
+        }
+      })
     }
     .clip(true)
     .height(48)
