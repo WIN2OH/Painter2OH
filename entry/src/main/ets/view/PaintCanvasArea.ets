@@ -11,6 +11,7 @@ import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool'
 import { StrokeRenderers } from '../engine/render/RendererRegistry';
 import { Preview } from '../engine/render/Preview';
 import { VSlider } from './widgets/VSlider';
+import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
 import { CANVAS_BG, ACCENT } from './Common';
 
 @ComponentV2
@@ -19,6 +20,14 @@ export struct PaintCanvasArea {
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private previewSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private previewCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.previewSettings);
+  /** 画布滚动控制器（与自定义滚动条共享同一滚动位置） */
+  private scroller: Scroller = new Scroller();
+  /** 画布区整体尺寸（含滚动条，vp） */
+  @Local private areaW: number = 0;
+  @Local private areaH: number = 0;
+  /** 当前滚动偏移（vp），由 Scroller 同步 */
+  @Local private offX: number = 0;
+  @Local private offY: number = 0;
 
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
@@ -67,6 +76,58 @@ export struct PaintCanvasArea {
       && ly >= paint.textY && ly <= paint.textY + h;
   }
 
+  /** 画布内容尺寸（vp，随缩放变化） */
+  private contentW(): number {
+    return paint.canvasW * paint.zoom / 100;
+  }
+
+  private contentH(): number {
+    return paint.canvasH * paint.zoom / 100;
+  }
+
+  /** 纵向滚动条：内容高度超过可用高度（扣除横向滚动条占用）时常驻显示 */
+  private hasVBar(): boolean {
+    if (this.areaW <= 0 || this.areaH <= 0) {
+      return false;
+    }
+    const needH = this.contentW() > this.areaW;
+    return this.contentH() > this.areaH - (needH ? SCROLL_BAR_SIZE : 0);
+  }
+
+  /** 横向滚动条：内容宽度超过可用宽度（扣除纵向滚动条占用）时常驻显示 */
+  private hasHBar(): boolean {
+    if (this.areaW <= 0 || this.areaH <= 0) {
+      return false;
+    }
+    const needV = this.contentH() > this.areaH;
+    return this.contentW() > this.areaW - (needV ? SCROLL_BAR_SIZE : 0);
+  }
+
+  private vBarViewport(): number {
+    return Math.max(0, this.areaH - (this.hasHBar() ? SCROLL_BAR_SIZE : 0));
+  }
+
+  private hBarViewport(): number {
+    return Math.max(0, this.areaW - (this.hasVBar() ? SCROLL_BAR_SIZE : 0));
+  }
+
+  /** 从 Scroller 同步绝对偏移（滚轮/滑块/程序滚动统一入口） */
+  private syncOffset(): void {
+    const o: OffsetResult = this.scroller.currentOffset();
+    if (this.offX !== o.xOffset) {
+      this.offX = o.xOffset;
+    }
+    if (this.offY !== o.yOffset) {
+      this.offY = o.yOffset;
+    }
+  }
+
+  private scrollTo(x: number, y: number): void {
+    this.scroller.scrollTo({ xOffset: x, yOffset: y, animation: false });
+    this.offX = x;
+    this.offY = y;
+  }
+
   @Builder
   private handleNode(posX: number, posY: number) {
     Rect({ width: 7, height: 7 })
@@ -76,8 +137,11 @@ export struct PaintCanvasArea {
 
   build() {
     Stack({ alignContent: Alignment.Start }) {
-      // 画布滚动区
-      Scroll() {
+      // 画布 + 自定义滚动条：滚动条占 12vp，不遮挡画布内容
+      Column() {
+        Row() {
+          // 画布滚动区
+          Scroll(this.scroller) {
         Stack() {
           // 主画布（已提交命令的像素）
           Canvas(this.ctx)
@@ -156,16 +220,61 @@ export struct PaintCanvasArea {
             })
         )
       }
-      .width('100%')
+      .layoutWeight(1)
       .height('100%')
+      // 原生滚动条关闭，由自定义滚动条驱动同一 Scroller（原版为 12vp 经典滚动条）
       .scrollBar(BarState.Off)
+      .scrollable(ScrollDirection.FREE)
       .align(Alignment.Center)
       .edgeEffect(EdgeEffect.None)
+      .onDidScroll(() => this.syncOffset())
       .onAreaChange((_oldValue: Area, newValue: Area) => {
         // 视口尺寸上报（查看菜单"适应窗口"缩放用）
         paint.viewportW = Number(newValue.width);
         paint.viewportH = Number(newValue.height);
+        this.syncOffset();
       })
+
+      // 纵向滚动条：内容超出时紧贴滚动区右侧常驻显示
+      if (this.hasVBar()) {
+        VScrollBar({
+          viewport: this.vBarViewport(),
+          content: this.contentH(),
+          scrollOffset: this.offY,
+          onScrollTo: (v: number): void => this.scrollTo(this.offX, v)
+        })
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+
+    // 横向滚动条：内容超出时紧贴滚动区底部常驻显示（右下角补一块轨道色）
+    if (this.hasHBar()) {
+      Row() {
+        HScrollBar({
+          viewport: this.hBarViewport(),
+          content: this.contentW(),
+          scrollOffset: this.offX,
+          onScrollTo: (v: number): void => this.scrollTo(v, this.offY)
+        })
+        if (this.hasVBar()) {
+          Row()
+            .width(SCROLL_BAR_SIZE)
+            .height(SCROLL_BAR_SIZE)
+            .backgroundColor($r('app.color.paint_bar_bg'))
+        }
+      }
+      .width('100%')
+      .height(SCROLL_BAR_SIZE)
+    }
+  }
+  .width('100%')
+  .height('100%')
+  .onAreaChange((_oldValue: Area, newValue: Area) => {
+    this.areaW = Number(newValue.width);
+    this.areaH = Number(newValue.height);
+    this.syncOffset();
+  })
 
       // 左侧浮动滑条（原版：铅笔/画笔=大小+不透明度；橡皮=仅大小；油漆桶=填充宽容度；其余工具无滑条）
       if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush
@@ -190,6 +299,7 @@ export struct PaintCanvasArea {
           }
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
+          .backgroundBlurStyle(BlurStyle.Thick)
           .borderRadius(16)
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
@@ -212,6 +322,7 @@ export struct PaintCanvasArea {
           }
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
+          .backgroundBlurStyle(BlurStyle.Thick)
           .borderRadius(16)
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
@@ -234,6 +345,7 @@ export struct PaintCanvasArea {
           }
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
+          .backgroundBlurStyle(BlurStyle.Thick)
           .borderRadius(16)
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
