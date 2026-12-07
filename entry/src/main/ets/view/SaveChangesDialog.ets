@@ -7,8 +7,9 @@ import { common } from '@kit.AbilityKit';
 import { paint } from '../model/PaintModel';
 import { documentBaseName } from '../engine/export/DocName';
 import { saveImage } from '../engine/export/ImageSaver';
-import { ACCENT, TEXT_MAIN } from './Common';
+import { TEXT_MAIN } from './Common';
 import { DialogFrame } from './widgets/DialogFrame';
+import { PaintButton } from './widgets/PaintButton';
 
 @ComponentV2
 export struct SaveChangesDialog {
@@ -45,38 +46,28 @@ export struct SaveChangesDialog {
 
   @Builder
   private dialogFooter() {
-    Button('保存')
-      .layoutWeight(1)
-      .height(32)
-      .fontSize(14)
-      .fontColor(Color.White)
-      .backgroundColor(ACCENT)
-      .borderRadius(4)
-      .onClick(() => {
+    PaintButton({
+      label: '保存',
+      primary: true,
+      weight: 1,
+      onTap: () => {
         this.saveThenExit();
-      })
-    Button('不保存')
-      .layoutWeight(1)
-      .height(32)
-      .fontSize(14)
-      .fontColor(TEXT_MAIN)
-      .backgroundColor($r('app.color.paint_surface_white'))
-      .border({ width: 1, color: $r('app.color.paint_input_border') })
-      .borderRadius(4)
-      .onClick(() => {
+      }
+    })
+    PaintButton({
+      label: '不保存',
+      weight: 1,
+      onTap: () => {
         this.exitNow();
-      })
-    Button('取消')
-      .layoutWeight(1)
-      .height(32)
-      .fontSize(14)
-      .fontColor(TEXT_MAIN)
-      .backgroundColor($r('app.color.paint_surface_white'))
-      .border({ width: 1, color: $r('app.color.paint_input_border') })
-      .borderRadius(4)
-      .onClick(() => {
+      }
+    })
+    PaintButton({
+      label: '取消',
+      weight: 1,
+      onTap: () => {
         paint.exitPromptOpen = false;
-      })
+      }
+    })
   }
 
   build() {

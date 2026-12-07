@@ -8,9 +8,10 @@
  * 尺寸换算逻辑在 PaintState.applyImageSize（视图只做输入与转发），DPI 固定取 paint.dpi（默认 120）。
  */
 import { paint, DEFAULT_CANVAS_H, DEFAULT_CANVAS_W } from '../model/PaintModel';
-import { ACCENT, TEXT_MAIN } from './Common';
+import { TEXT_MAIN } from './Common';
 import { RadioOption } from './widgets/RadioDot';
 import { DialogFrame } from './widgets/DialogFrame';
+import { PaintButton } from './widgets/PaintButton';
 
 @Component
 export struct ImagePropsDialog {
@@ -160,16 +161,10 @@ export struct ImagePropsDialog {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-      Button('默认')
-        .width(98)
-        .height(32)
-        .fontSize(14)
-        .fontColor(TEXT_MAIN)
-        .backgroundColor($r('app.color.paint_surface_white'))
-        .border({ width: 1, color: $r('app.color.paint_input_border') })
-        .borderRadius(4)
-        .margin({ top: 18 })
-        .onClick(() => this.resetDefault())
+      Column() {
+        PaintButton({ label: '默认', btnWidth: 98, btnHeight: 32, onTap: () => this.resetDefault() })
+      }
+      .margin({ top: 18 })
     }
     .width('100%')
     .margin({ top: 16 })
@@ -179,23 +174,8 @@ export struct ImagePropsDialog {
   /** 底栏按钮区 */
   @Builder
   private dialogFooter() {
-    Button('确定')
-      .layoutWeight(1)
-      .height(32)
-      .fontSize(14)
-      .fontColor(Color.White)
-      .backgroundColor(ACCENT)
-      .borderRadius(4)
-      .onClick(() => this.apply())
-    Button('取消')
-      .layoutWeight(1)
-      .height(32)
-      .fontSize(14)
-      .fontColor(TEXT_MAIN)
-      .backgroundColor($r('app.color.paint_surface_white'))
-      .border({ width: 1, color: $r('app.color.paint_input_border') })
-      .borderRadius(4)
-      .onClick(() => { paint.imagePropsOpen = false; })
+    PaintButton({ label: '确定', primary: true, weight: 1, onTap: () => this.apply() })
+    PaintButton({ label: '取消', weight: 1, onTap: () => { paint.imagePropsOpen = false; } })
   }
 
   build() {

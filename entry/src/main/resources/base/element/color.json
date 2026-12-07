@@ -1,5 +1,13 @@
 {
   "color": [
+        {
+      "name": "fluent_control_fill_disabled",
+      "value": "#4DF9F9F9"
+    },
+    {
+      "name": "fluent_accent_fill_disabled",
+      "value": "#37000000"
+    },
     {
       "name": "fluent_accent_fill_default",
       "value": "#0067C0"
@@ -290,3 +298,4 @@
     }
   ]
 }
+
