@@ -28,6 +28,8 @@ export struct PaintCanvasArea {
   /** 当前滚动偏移（vp），由 Scroller 同步 */
   @Local private offX: number = 0;
   @Local private offY: number = 0;
+  /** 上一次缩放值：用于在缩放变化后把画布重新居中 */
+  private lastZoom: number = paint.zoom;
 
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
@@ -128,6 +130,30 @@ export struct PaintCanvasArea {
     this.offY = y;
   }
 
+  /**
+   * 缩放变化后重新居中：可滚动方向让画布中心对准滚动视口中心，
+   * 未溢出的方向偏移归零（Scroll 的 align(Center) 负责居中）。
+   * 对齐原版默认「居中缩放」而非从左上角展开。
+   */
+  private recenterAfterZoom(): void {
+    if (paint.zoom === this.lastZoom) {
+      return;
+    }
+    this.lastZoom = paint.zoom;
+    const vw = this.hBarViewport();
+    const vh = this.vBarViewport();
+    const x = Math.max(0, (this.contentW() - vw) / 2);
+    const y = Math.max(0, (this.contentH() - vh) / 2);
+    // 缩放后画布尺寸在下一帧才完成布局，延迟到布局结束再滚动，否则会被旧内容范围钳制为 0
+    setTimeout(() => {
+      this.scrollTo(x, y);
+    }, 50);
+    // 部分情况下 Scroll 在内容尺寸二次布局后会回到 0，再补一次居中
+    setTimeout(() => {
+      this.scrollTo(x, y);
+    }, 300);
+  }
+
   @Builder
   private handleNode(posX: number, posY: number) {
     Rect({ width: 7, height: 7 })
@@ -148,7 +174,10 @@ export struct PaintCanvasArea {
             .width(paint.canvasW * paint.zoom / 100)
             .height(paint.canvasH * paint.zoom / 100)
             .backgroundColor($r('app.color.paint_surface_white'))
-            .onAreaChange(() => this.replayAll())
+            .onAreaChange(() => {
+              this.replayAll();
+              this.recenterAfterZoom();
+            })
           // 预览层（活跃笔画：自由绘制/形状拖拽；透明）
           Canvas(this.previewCtx)
             .width(paint.canvasW * paint.zoom / 100)
@@ -195,6 +224,9 @@ export struct PaintCanvasArea {
         .shadow({ radius: 7, color: $r('app.color.paint_canvas_shadow'), offsetY: 1 })
         .border({ width: 1, color: $r('app.color.paint_canvas_border') })
         .onAppear(() => this.replayAll())
+        .onAreaChange(() => {
+          this.recenterAfterZoom();
+        })
         .onClick((e: ClickEvent) => {
           const ev = this.logical(e.x, e.y);
           // 文字编辑中：框内点击交给 TextArea（光标定位）；框外点击提交并在新落点开框
