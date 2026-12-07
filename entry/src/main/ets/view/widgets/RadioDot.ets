@@ -5,10 +5,10 @@
 import { ACCENT } from '../Common';
 
 /** 纯圆点：checked 控制样式 */
-@ComponentV2
+@Component
 export struct RadioDot {
-  @Param checked: boolean = false;
-  @Param diameter: number = 20;
+  checked: boolean = false;
+  diameter: number = 20;
 
   build() {
     Stack() {
@@ -28,11 +28,11 @@ export struct RadioDot {
 }
 
 /** 单选项：圆点 + 文字，整行可点 */
-@ComponentV2
+@Component
 export struct RadioOption {
-  @Param label: string = '';
-  @Param checked: boolean = false;
-  @Param onTap: () => void = () => {};
+  label: string = '';
+  checked: boolean = false;
+  onTap: () => void = () => {};
 
   build() {
     Row({ space: 8 }) {
