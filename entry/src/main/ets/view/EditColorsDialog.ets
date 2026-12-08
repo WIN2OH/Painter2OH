@@ -491,15 +491,7 @@ export struct EditColorsDialog {
           .padding({ left: 11, right: 10 })
           .borderRadius(4)
           .backgroundColor($r('app.color.paint_surface_white'))
-          .border({
-            width: { left: 1, right: 1, top: 1, bottom: 1 },
-            color: {
-              left: $r('app.color.fluent_control_stroke_default'),
-              right: $r('app.color.fluent_control_stroke_default'),
-              top: $r('app.color.fluent_control_stroke_default'),
-              bottom: $r('app.color.fluent_control_strong_stroke')
-            }
-          })
+          .border({ width: 1, color: $r('app.color.paint_input_border') })
           .onClick(() => {
             this.modeOpen = !this.modeOpen;
           })
