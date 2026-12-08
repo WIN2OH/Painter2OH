@@ -15,6 +15,9 @@ import { TEXT_MAIN } from './Common';
 import { DialogFrame } from './widgets/DialogFrame';
 import { PaintButton } from './widgets/PaintButton';
 import { PaintTextBox } from './widgets/TextBox';
+import { PaintComboBox } from './widgets/ComboBox';
+
+const COLOR_MODES: string[] = ['RGB', 'HSV'];
 
 const SPECTRUM_W: number = 256;
 const SPECTRUM_H: number = 256;
@@ -399,34 +402,6 @@ export struct EditColorsDialog {
   }
 
   @Builder
-  private modeItem(label: string, idx: number) {
-    Row() {
-      Text(label).fontSize(14).fontColor(TEXT_MAIN)
-    }
-    .width('100%')
-    .height(32)
-    .padding({ left: 11 })
-    .backgroundColor(this.colorMode === idx ? '#14000000' : Color.Transparent)
-    .onClick(() => {
-      this.colorMode = idx;
-      this.modeOpen = false;
-    })
-  }
-
-  @Builder
-  private modeMenuContent() {
-    Column() {
-      this.modeItem('RGB', 0)
-      this.modeItem('HSV', 1)
-    }
-    .width(120)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(4)
-    .border({ width: 1, color: $r('app.color.paint_input_border') })
-    .shadow({ radius: 12, color: '#33000000', offsetY: 2 })
-  }
-
-  @Builder
   private colorField() {
     Row() {
       // 色相/饱和度光谱
@@ -474,40 +449,24 @@ export struct EditColorsDialog {
           }
         })
 
-        // 模式下拉（RGB / HSV）
-        Stack() {
-          Row() {
-            Text(this.colorMode === 0 ? 'RGB' : 'HSV')
-              .fontSize(14)
-              .fontColor(TEXT_MAIN)
-            Blank()
-            Image($r('app.media.paint_caret'))
-              .width(8)
-              .height(8)
-              .opacity(0.8)
-          }
-          .width('100%')
-          .height('100%')
-          .padding({ left: 11, right: 10 })
-          .borderRadius(4)
-          .backgroundColor($r('app.color.paint_surface_white'))
-          .border({ width: 1, color: $r('app.color.paint_input_border') })
-          .onClick(() => {
-            this.modeOpen = !this.modeOpen;
-          })
-        }
-        .width(120)
-        .height(32)
-        .bindPopup(this.modeOpen, {
-          builder: this.modeMenuContent,
-          placement: Placement.Bottom,
-          popupColor: '#FFFFFF',
-          enableArrow: false,
-          autoCancel: true,
-          onStateChange: (e: PopupStateChangeParam) => {
-            if (!e.isVisible) {
-              this.modeOpen = false;
-            }
+        // 模式下拉（RGB / HSV，普通组合框）
+        PaintComboBox({
+          value: this.colorMode === 0 ? 'RGB' : 'HSV',
+          items: COLOR_MODES,
+          selectedValue: this.colorMode === 0 ? 'RGB' : 'HSV',
+          boxWidth: 120,
+          boxHeight: 32,
+          textSize: 14,
+          padLeft: 11,
+          menuWidth: 120,
+          menuPadding: 0,
+          menuItemPadLeft: 11,
+          menuGray: false,
+          menuAccentSelected: false,
+          open: this.modeOpen,
+          onOpenChange: (v: boolean) => { this.modeOpen = v; },
+          onPick: (item: string) => {
+            this.colorMode = item === 'RGB' ? 0 : 1;
           }
         })
 

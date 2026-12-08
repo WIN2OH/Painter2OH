@@ -46,10 +46,12 @@ struct Index {
       .height('100%')
 
       // 文本格式条浮层（文字工具激活时，Ribbon 底缘下方；原版为 Popup 浮层不占布局）
+      // 仅用 position(y)，x 由根 Stack 居中（不用 translate；否则 bindPopup 锚点会偏移）
       if (!paint.fullscreen && paint.tool === PaintTool.Text) {
-        TextToolbar()
-          .position({ x: '50%', y: paint.ribbonBottom + 8 })
-          .translate({ x: '-50%' })
+        Row() {
+          TextToolbar()
+        }
+        .position({ y: paint.ribbonBottom + 8 })
       }
 
       // 全屏还原按钮（顶部中央浮动，仅全屏时显示）

@@ -4,129 +4,75 @@
  * 卸载（切走文字工具 / 进全屏）时提交编辑中的文字（原版行为）。
  */
 import { paint, FONT_FAMILIES, FONT_SIZES } from '../model/PaintModel';
-import { ACCENT, HOVER_BG, SELECT_BG, TEXT_MAIN, VDivider } from './Common';
+import { ACCENT, SELECT_BG, TEXT_MAIN, VDivider } from './Common';
 import { PaintCheckbox } from './widgets/Checkbox';
+import { PaintComboBox } from './widgets/ComboBox';
 import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
+
+const FONT_SIZE_LABELS: string[] = FONT_SIZES.map((n: number) => n.toString());
 
 @ComponentV2
 export struct TextToolbar {
-  @Local fontPopup: boolean = false;
-  @Local sizePopup: boolean = false;
+  /** 当前打开的下拉：-1 无 / 0 字体系列 / 1 字号（互斥） */
+  @Local activeCombo: number = -1;
 
   aboutToDisappear(): void {
     commitEditingText();
   }
 
-  @Builder
-  private fontList() {
-    Column() {
-      ForEach(FONT_FAMILIES, (name: string) => {
-        Text(name)
-          .fontSize(13)
-          .fontColor(paint.fontFamily === name ? ACCENT : TEXT_MAIN)
-          .width(180)
-          .height(32)
-          .textAlign(TextAlign.Start)
-          .padding({ left: 10 })
-          .backgroundColor(paint.fontFamily === name ? SELECT_BG : Color.Transparent)
-          .onClick(() => {
-            paint.fontFamily = name;
-            this.fontPopup = false;
-            refreshTextPreview();
-          })
-      }, (name: string) => name)
-    }
-    .width(184)
-    .padding(4)
-  }
-
-  @Builder
-  private sizeList() {
-    Column() {
-      ForEach(FONT_SIZES, (n: number) => {
-        Text(n.toString())
-          .fontSize(13)
-          .fontColor(paint.fontSize === n ? ACCENT : TEXT_MAIN)
-          .width(64)
-          .height(32)
-          .textAlign(TextAlign.Center)
-          .backgroundColor(paint.fontSize === n ? SELECT_BG : Color.Transparent)
-          .onClick(() => {
-            paint.fontSize = n;
-            this.sizePopup = false;
-            refreshTextPreview();
-          })
-      }, (n: number) => n.toString())
-    }
-    .width(72)
-    .padding(4)
-  }
-
   build() {
     Row({ space: 8 }) {
-      // 字体系列下拉
-      Row({ space: 4 }) {
-        Text(paint.fontFamily)
-          .fontSize(13)
-          .fontColor(TEXT_MAIN)
-          .maxLines(1)
-        SymbolGlyph($r('sys.symbol.chevron_down'))
-          .fontSize(10)
-          .fontColor([ACCENT])
-      }
-      .width(190)
-      .height(32)
-      .justifyContent(FlexAlign.SpaceBetween)
-      .padding({ left: 10, right: 8 })
-      .borderRadius(4)
-      .backgroundColor(this.fontPopup ? HOVER_BG : $r('app.color.paint_control_fill_tertiary'))
-      .onClick(() => {
-        this.fontPopup = !this.fontPopup;
-        this.sizePopup = false;
-      })
-      .bindPopup(this.fontPopup, {
-        builder: this.fontList,
-        placement: Placement.Bottom,
-        popupColor: $r('app.color.window_background'),
-        radius:8,
-        enableArrow: false,
-        autoCancel: true,
-        onStateChange: (e: PopupStateChangeParam) => {
-          if (!e.isVisible) {
-            this.fontPopup = false;
-          }
+      // 字体系列下拉（普通组合框）
+      PaintComboBox({
+        value: paint.fontFamily,
+        items: FONT_FAMILIES,
+        selectedValue: paint.fontFamily,
+        boxWidth: 190,
+        boxHeight: 32,
+        textSize: 13,
+        padLeft: 10,
+        menuWidth: 184,
+        menuPadding: 4,
+        menuItemPadLeft: 10,
+        menuGray: true,
+        menuAccentSelected: true,
+        open: this.activeCombo === 0,
+        onOpenChange: (v: boolean) => { this.activeCombo = v ? 0 : -1; },
+        onPick: (name: string) => {
+          paint.fontFamily = name;
+          refreshTextPreview();
         }
       })
 
-      // 字号下拉
-      Row({ space: 4 }) {
-        Text(paint.fontSize.toString())
-          .fontSize(13)
-          .fontColor(TEXT_MAIN)
-        SymbolGlyph($r('sys.symbol.chevron_down'))
-          .fontSize(10)
-          .fontColor([ACCENT])
-      }
-      .width(72)
-      .height(32)
-      .justifyContent(FlexAlign.SpaceBetween)
-      .padding({ left: 10, right: 8 })
-      .borderRadius(4)
-      .backgroundColor(this.sizePopup ? HOVER_BG : $r('app.color.paint_control_fill_tertiary'))
-      .onClick(() => {
-        this.sizePopup = !this.sizePopup;
-        this.fontPopup = false;
-      })
-      .bindPopup(this.sizePopup, {
-        builder: this.sizeList,
-        placement: Placement.Bottom,
-        radius:8,
-        popupColor: $r('app.color.window_background'),
-        enableArrow: false,
-        autoCancel: true,
-        onStateChange: (e: PopupStateChangeParam) => {
-          if (!e.isVisible) {
-            this.sizePopup = false;
+      // 字号下拉（可编辑组合框：点文字进入编辑，点右侧箭头展开）
+      PaintComboBox({
+        value: paint.fontSize.toString(),
+        items: FONT_SIZE_LABELS,
+        selectedValue: paint.fontSize.toString(),
+        editable: true,
+        numeric: true,
+        boxWidth: 72,
+        boxHeight: 32,
+        textSize: 13,
+        padLeft: 10,
+        menuWidth: 72,
+        menuPadding: 4,
+        menuItemCenter: true,
+        menuItemPadLeft: 0,
+        menuMaxHeight: 320,
+        menuGray: true,
+        menuAccentSelected: true,
+        open: this.activeCombo === 1,
+        onOpenChange: (v: boolean) => { this.activeCombo = v ? 1 : -1; },
+        onPick: (s: string) => {
+          paint.fontSize = Number(s);
+          refreshTextPreview();
+        },
+        onTextChange: (s: string) => {
+          const n = Number(s);
+          if (!isNaN(n) && n > 0) {
+            paint.fontSize = Math.min(500, Math.floor(n));
+            refreshTextPreview();
           }
         }
       })
