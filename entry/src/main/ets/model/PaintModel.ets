@@ -185,17 +185,6 @@ export class PaintState {
     this.paletteWriteIdx = (idx + 1) % next.length;
   }
 
-  /** 直接写入调色板自定义行某一槽（点击空槽时使用） */
-  writePaletteCustom(idx: number, color: string): void {
-    if (idx < 0 || idx >= this.customPalette.length) {
-      return;
-    }
-    const next: string[] = this.customPalette.slice(0);
-    next[idx] = color;
-    this.customPalette = next;
-    this.paletteWriteIdx = (idx + 1) % next.length;
-  }
-
   /** 把颜色应用到当前活动颜色（颜色1 / 颜色2） */
   setActiveColor(hex: string): void {
     if (this.activeColor === 2) {

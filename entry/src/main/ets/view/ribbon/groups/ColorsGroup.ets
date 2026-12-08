@@ -104,17 +104,27 @@ export struct ColorsGroup {
               })
             }
             Row({ space: 3 }) {
-              // 第 3 行 = 调色板自定义行（与「编辑颜色」对话框添加的颜色联动；空槽点击吸附当前色）
+              // 第 3 行 = 调色板自定义行（与「编辑颜色」对话框添加的颜色联动）
+              // 空槽：透明底 + 细描边圈（不填充白色），点击不写入当前色
               ForEach(paint.customPalette, (c: string, idx: number) => {
                 Stack() {
-                  Circle()
-                    .width(19)
-                    .height(19)
-                    .fill($r('app.color.paint_color_well_empty'))
-                  Circle()
-                    .width(17)
-                    .height(17)
-                    .fill(c !== '' ? c : $r('app.color.paint_surface_white'))
+                  if (c !== '') {
+                    Circle()
+                      .width(19)
+                      .height(19)
+                      .fill($r('app.color.paint_color_well_empty'))
+                    Circle()
+                      .width(17)
+                      .height(17)
+                      .fill(c)
+                  } else {
+                    Circle()
+                      .width(19)
+                      .height(19)
+                      .fill(Color.Transparent)
+                      .stroke('#29000000')
+                      .strokeWidth(1)
+                  }
                 }
                 .onClick(() => {
                   if (c !== '') {
@@ -124,9 +134,6 @@ export struct ColorsGroup {
                       paint.color2 = c;
                     }
                     refreshTextPreview();
-                  } else {
-                    const cur = paint.activeColor === 1 ? paint.color1 : paint.color2;
-                    paint.writePaletteCustom(idx, cur);
                   }
                 })
               }, (c: string, idx: number) => idx.toString() + '_' + c)
