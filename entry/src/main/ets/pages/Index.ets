@@ -49,9 +49,16 @@ struct Index {
       // 仅用 position(y)，x 由根 Stack 居中（不用 translate；否则 bindPopup 锚点会偏移）
       if (!paint.fullscreen && paint.tool === PaintTool.Text) {
         Row() {
+          Blank()
+            .hitTestBehavior(HitTestMode.Transparent)
           TextToolbar()
+          Blank()
+            .hitTestBehavior(HitTestMode.Transparent)
         }
+        .width('100%')
+        .align(Alignment.Center)
         .position({ y: paint.ribbonBottom + 8 })
+        .hitTestBehavior(HitTestMode.Transparent)
       }
 
       // 全屏还原按钮（顶部中央浮动，仅全屏时显示）

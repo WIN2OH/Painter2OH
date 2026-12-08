@@ -57,7 +57,7 @@ export struct TextToolbar {
         padLeft: 10,
         menuWidth: 72,
         menuPadding: 4,
-        menuItemCenter: true,
+        menuItemCenter: false,
         menuItemPadLeft: 0,
         menuMaxHeight: 320,
         menuGray: true,
