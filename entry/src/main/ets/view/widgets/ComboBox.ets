@@ -113,7 +113,7 @@ export struct PaintComboBox {
           }
           .width(this.menuItemWidth())
           .height(this.menuMaxHeight)
-          .scrollBar(BarState.Auto)
+          .scrollBar(BarState.On)
           .edgeEffect(EdgeEffect.Spring)
         } else {
           this.menuRows()
@@ -133,7 +133,7 @@ export struct PaintComboBox {
           }
           .width(this.menuItemWidth())
           .height(this.menuMaxHeight)
-          .scrollBar(BarState.Auto)
+          .scrollBar(BarState.On)
           .edgeEffect(EdgeEffect.Spring)
         } else {
           this.menuRows()
