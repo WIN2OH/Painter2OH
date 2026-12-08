@@ -459,10 +459,8 @@ export struct EditColorsDialog {
           textSize: 14,
           padLeft: 11,
           menuWidth: 120,
-          menuPadding: 0,
-          menuItemPadLeft: 11,
+          menuPadding: 5,
           menuGray: false,
-          menuAccentSelected: false,
           open: this.modeOpen,
           onOpenChange: (v: boolean) => { this.modeOpen = v; },
           onPick: (item: string) => {

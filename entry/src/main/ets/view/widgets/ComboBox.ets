@@ -6,10 +6,12 @@
  *   - hover：填充 #80F9F9F9；按下 / 展开：填充 #4DF9F9F9（直接复用 PaintButton 的 hover/按下配色）；
  *   - 可编辑 + 聚焦：填充 #FFFFFF，上/左/右 1px #0F000000，底边 2px #0067C0 下划线（对齐编辑态 dump）；
  *   - 尺寸由调用方给（字体 190×32 / 字号 72×32 / 颜色模式 120×32），右侧固定 26vp 下拉箭头区；
- *   - 菜单由 items 自动生成：选中项文字强调色 + `paint_select_bg`，或菜单式 #14000000 淡底。
+ *   - 菜单由 items 自动生成（行高 37 / 内边距 5）：选中项 = `#09000000` 淡底 + 左侧 3×16 强调色胶囊
+ *     （对齐 UI_Dump\选中的菜单项目.txt 的 ComboBoxItem Selector），文字保持 `#E4000000`；
+ *   - `menuMaxHeight>0` 时菜单限高滚动（字号 370vp = 10 行，常显 4vp 滚动条）。
  * `open` 由父级持有（V2 @Param + onOpenChange 回传），便于同一工具条内多个下拉互斥。
  */
-import { ACCENT, SELECT_BG, TEXT_MAIN } from '../Common';
+import { ACCENT, TEXT_MAIN } from '../Common';
 
 const CARET_W: number = 26;
 
@@ -28,16 +30,12 @@ export struct PaintComboBox {
   @Param padLeft: number = 11;
   /** 菜单几何 / 样式（默认按颜色模式菜单，工具栏另传） */
   @Param menuWidth: number = 120;
-  @Param menuPadding: number = 0;
-  @Param menuItemHeight: number = 32;
-  @Param menuItemPadLeft: number = 11;
-  @Param menuItemCenter: boolean = false;
+  @Param menuPadding: number = 5;
+  @Param menuItemHeight: number = 37;
   /** >0 时限高并可滚动（原版字号浮层即如此）；0 = 不限高 */
   @Param menuMaxHeight: number = 0;
   /** true = 窗口灰底无描边（文字格式条旧样式）；false = 白底 + 描边 + 阴影 */
   @Param menuGray: boolean = false;
-  /** 选中项：true = 强调色文字 + SELECT_BG；false = 普通文字 + 淡灰底 */
-  @Param menuAccentSelected: boolean = false;
   @Param open: boolean = false;
   @Param onOpenChange: (open: boolean) => void = () => {};
   @Param onPick: (item: string) => void = () => {};
@@ -81,19 +79,24 @@ export struct PaintComboBox {
   private menuRows() {
     ForEach(this.items, (item: string) => {
       Row() {
+        // WinUI ComboBox 选中指示条：3×16 强调色胶囊，左缩进 1、与文字间距 8
+        Column()
+          .width(3)
+          .height(16)
+          .borderRadius(2)
+          .backgroundColor(this.selectedValue === item ? ACCENT : Color.Transparent)
+          .margin({ left: 1, right: 8 })
         Text(item)
           .fontSize(this.textSize)
-          .fontColor(this.menuAccentSelected && this.selectedValue === item ? ACCENT : TEXT_MAIN)
-          .width('100%')
+          .fontColor(TEXT_MAIN)
+          .layoutWeight(1)
           .maxLines(1)
-          .textAlign(this.menuItemCenter ? TextAlign.Center : TextAlign.Start)
       }
       .width(this.menuItemWidth())
       .height(this.menuItemHeight)
-      .padding({ left: this.menuItemCenter ? 0 : this.menuItemPadLeft, right: 4 })
-      .backgroundColor(this.selectedValue === item
-        ? (this.menuAccentSelected ? SELECT_BG : $r('app.color.paint_menu_selected_bg'))
-        : Color.Transparent)
+      .padding({ right: 4 })
+      .borderRadius(4)
+      .backgroundColor(this.selectedValue === item ? $r('app.color.paint_hover_bg') : Color.Transparent)
       .onClick(() => {
         this.onOpenChange(false);
         this.onPick(item);
@@ -114,6 +117,7 @@ export struct PaintComboBox {
           .width(this.menuItemWidth())
           .height(this.menuMaxHeight)
           .scrollBar(BarState.On)
+          .scrollBarWidth(4)
           .edgeEffect(EdgeEffect.Spring)
         } else {
           this.menuRows()
@@ -122,7 +126,7 @@ export struct PaintComboBox {
       .width(this.menuWidth)
       .padding(this.menuPadding)
       .borderRadius(8)
-      .backgroundColor($r('app.color.window_background'))
+      .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
     } else {
       Column() {
         if (this.menuMaxHeight > 0) {
@@ -134,6 +138,7 @@ export struct PaintComboBox {
           .width(this.menuItemWidth())
           .height(this.menuMaxHeight)
           .scrollBar(BarState.On)
+          .scrollBarWidth(4)
           .edgeEffect(EdgeEffect.Spring)
         } else {
           this.menuRows()
@@ -229,7 +234,7 @@ export struct PaintComboBox {
     .bindPopup(this.open, {
       builder: this.menuContent,
       placement: Placement.Bottom,
-      popupColor: this.menuGray ? $r('app.color.window_background') : $r('app.color.paint_surface_white'),
+      popupColor: this.menuGray ? $r('app.color.fluent_solid_bg_tertiary') : $r('app.color.paint_surface_white'),
       radius: this.menuGray ? 8 : 4,
       enableArrow: false,
       autoCancel: true,
