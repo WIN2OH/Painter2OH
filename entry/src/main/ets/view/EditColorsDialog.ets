@@ -14,6 +14,7 @@ import { refreshTextPreview } from '../engine/tools/TextTool';
 import { TEXT_MAIN } from './Common';
 import { DialogFrame } from './widgets/DialogFrame';
 import { PaintButton } from './widgets/PaintButton';
+import { PaintTextBox } from './widgets/TextBox';
 
 const SPECTRUM_W: number = 256;
 const SPECTRUM_H: number = 256;
@@ -343,17 +344,12 @@ export struct EditColorsDialog {
   @Builder
   private numRow(label: string, kind: string) {
     Row({ space: 8 }) {
-      TextInput({ text: this.fieldValue(kind) })
-        .width(120)
-        .height(33)
-        .fontSize(14)
-        .fontColor(TEXT_MAIN)
-        .backgroundColor($r('app.color.paint_surface_white'))
-        .border({ width: 1, color: $r('app.color.paint_input_border') })
-        .borderRadius(4)
-        .padding({ left: 10, right: 10 })
-        .type(InputType.Number)
-        .onChange((v: string) => {
+      PaintTextBox({
+        text: this.fieldValue(kind),
+        boxWidth: 120,
+        boxHeight: 33,
+        numeric: true,
+        onTextChange: (v: string) => {
           if (kind === 'r') {
             this.rStr = v;
             this.commitRgbFields();
@@ -373,7 +369,8 @@ export struct EditColorsDialog {
             this.vStr = v;
             this.commitHsvFields();
           }
-        })
+        }
+      })
       Text(label)
         .fontSize(14)
         .fontColor(TEXT_MAIN)
@@ -467,19 +464,15 @@ export struct EditColorsDialog {
 
       // 右侧输入区
       Column({ space: 12 }) {
-        TextInput({ text: this.hexStr })
-          .width(120)
-          .height(33)
-          .fontSize(14)
-          .fontColor(TEXT_MAIN)
-          .backgroundColor($r('app.color.paint_surface_white'))
-          .border({ width: 1, color: $r('app.color.paint_input_border') })
-          .borderRadius(4)
-          .padding({ left: 10, right: 10 })
-          .onChange((v: string) => {
+        PaintTextBox({
+          text: this.hexStr,
+          boxWidth: 120,
+          boxHeight: 33,
+          onTextChange: (v: string) => {
             this.hexStr = v;
             this.commitHexField();
-          })
+          }
+        })
 
         // 模式下拉（RGB / HSV）
         Stack() {
@@ -496,9 +489,17 @@ export struct EditColorsDialog {
           .width('100%')
           .height('100%')
           .padding({ left: 11, right: 10 })
-          .border({ width: 1, color: $r('app.color.paint_input_border') })
           .borderRadius(4)
           .backgroundColor($r('app.color.paint_surface_white'))
+          .border({
+            width: { left: 1, right: 1, top: 1, bottom: 1 },
+            color: {
+              left: $r('app.color.fluent_control_stroke_default'),
+              right: $r('app.color.fluent_control_stroke_default'),
+              top: $r('app.color.fluent_control_stroke_default'),
+              bottom: $r('app.color.fluent_control_strong_stroke')
+            }
+          })
           .onClick(() => {
             this.modeOpen = !this.modeOpen;
           })

@@ -12,6 +12,7 @@ import { TEXT_MAIN } from './Common';
 import { RadioOption } from './widgets/RadioDot';
 import { DialogFrame } from './widgets/DialogFrame';
 import { PaintButton } from './widgets/PaintButton';
+import { PaintTextBox } from './widgets/TextBox';
 
 @Component
 export struct ImagePropsDialog {
@@ -133,31 +134,23 @@ export struct ImagePropsDialog {
     Row({ space: 16 }) {
       Column({ space: 4 }) {
         Text('宽度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
-        TextInput({ text: this.widthStr })
-          .width('100%')
-          .height(33)
-          .fontSize(14)
-          .fontColor(TEXT_MAIN)
-          .backgroundColor($r('app.color.paint_surface_white'))
-          .border({ width: 1, color: $r('app.color.paint_input_border') })
-          .borderRadius(4)
-          .padding({ left: 8, right: 8 })
-          .onChange((v: string) => { this.widthStr = v; })
+        PaintTextBox({
+          text: this.widthStr,
+          boxWidth: '100%',
+          boxHeight: 33,
+          onTextChange: (v: string) => { this.widthStr = v; }
+        })
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       Column({ space: 4 }) {
         Text('高度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
-        TextInput({ text: this.heightStr })
-          .width('100%')
-          .height(33)
-          .fontSize(14)
-          .fontColor(TEXT_MAIN)
-          .backgroundColor($r('app.color.paint_surface_white'))
-          .border({ width: 1, color: $r('app.color.paint_input_border') })
-          .borderRadius(4)
-          .padding({ left: 8, right: 8 })
-          .onChange((v: string) => { this.heightStr = v; })
+        PaintTextBox({
+          text: this.heightStr,
+          boxWidth: '100%',
+          boxHeight: 33,
+          onTextChange: (v: string) => { this.heightStr = v; }
+        })
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
