@@ -27,21 +27,24 @@ export struct PaintRibbon {
     Scroll() {
       Row() {
         SelectGroup({ collapsed: this.collapsed })
-        VDivider()
+        VDivider({ marginH: 6 })
         ImageGroup({ collapsed: this.collapsed })
-        VDivider()
+        VDivider({ marginH: 6 })
         ToolsGroup({ collapsed: this.collapsed })
-        VDivider()
+        VDivider({ marginH: 6 })
         BrushGroup({ collapsed: this.collapsed })
-        VDivider()
+        VDivider({ marginH: 6 })
         ShapesGroup({ collapsed: this.collapsed })
         if (this.collapsed < 3) {
-          VDivider()
+          VDivider({ marginH: 6 })
         }
         ColorsGroup({ collapsed: this.collapsed })
+        if (this.collapsed < 5) {
+          VDivider({ marginH: 6 })
+        }
         CopilotGroup({ collapsed: this.collapsed })
         if (this.collapsed < 5) {
-          VDivider()
+          VDivider({ marginH: 6 })
         }
         LayersGroup({ collapsed: this.collapsed })
       }
@@ -84,3 +87,4 @@ export struct PaintRibbon {
     })
   }
 }
+

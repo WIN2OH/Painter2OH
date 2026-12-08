@@ -173,13 +173,15 @@ export struct GroupCaption {
 @ComponentV2
 export struct VDivider {
   @Param lineHeight: number = 74;
+  /** 左右外边距（Ribbon 组间分隔线用 6，其余用默认 7） */
+  @Param marginH: number = 7;
 
   build() {
     Column()
       .width(1)
       .height(this.lineHeight)
       .backgroundColor(DIVIDER)
-      .margin({ left: 7, right: 7 })
+      .margin({ left: this.marginH, right: this.marginH })
   }
 }
 
