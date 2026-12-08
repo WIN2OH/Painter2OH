@@ -21,7 +21,7 @@ const SLIDER_W: number = 33;
 const SLIDER_H: number = 256;
 const CARD_W: number = 668;
 /** 卡片原始设计高度（含标题/内容/底栏），用于小窗缩放估算 */
-const CARD_H: number = 640;
+const CARD_H: number = 630;
 /** 自定义颜色网格的行/列索引常量 */
 const CUSTOM_ROW_IDX: number[] = [0, 1, 2, 3];
 const CUSTOM_COL_IDX: number[] = [0, 1, 2, 3, 4, 5];
@@ -42,6 +42,8 @@ export struct EditColorsDialog {
   @Local private colorMode: number = 0;
   @Local private modeOpen: boolean = false;
   @Local private custom: string[] = [];
+  /** 当前选中的自定义颜色槽（0..23） */
+  @Local private customSlot: number = 0;
 
   private specSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private specCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.specSettings);
@@ -65,8 +67,16 @@ export struct EditColorsDialog {
     this.hStr = String(hsv.h);
     this.sStr = String(hsv.s);
     this.vStr = String(hsv.v);
-    const cc: string[] = paint.customColors;
-    this.custom = cc.length > 0 ? cc.slice(0) : [];
+    const src: string[] = paint.customColors;
+    const slots: string[] = [];
+    for (let i = 0; i < CUSTOM_COLOR_SLOTS; i++) {
+      slots.push(i < src.length ? src[i] : '');
+    }
+    this.custom = slots;
+    this.customSlot = this.firstEmptyFrom(0);
+    if (this.customSlot < 0) {
+      this.customSlot = 0;
+    }
   }
 
   // ===== 颜色派生同步 =====
@@ -151,14 +161,45 @@ export struct EditColorsDialog {
     this.syncFromRgb(rgb.r, rgb.g, rgb.b, true, true);
   }
 
-  private addCustom(): void {
-    if (this.custom.length >= CUSTOM_COLOR_SLOTS) {
-      return;
+  /** 从 start 起循环查找第一个空槽；没有则返回 -1 */
+  private firstEmptyFrom(start: number): number {
+    const n = this.custom.length;
+    if (n === 0) {
+      return -1;
     }
+    for (let k = 0; k < n; k++) {
+      const idx = (start + k) % n;
+      if (this.custom[idx] === '') {
+        return idx;
+      }
+    }
+    return -1;
+  }
+
+  /** 选中自定义颜色槽：空槽只选中；有颜色的槽同时取色 */
+  private selectCustom(idx: number): void {
+    this.customSlot = idx;
+    const c: string = this.custom[idx];
+    if (c !== '') {
+      this.pickColor(c);
+    }
+  }
+
+  private addCustom(): void {
+    const color: string = this.currentHex();
+    const target: number = Math.max(0, Math.min(CUSTOM_COLOR_SLOTS - 1, this.customSlot));
     const next: string[] = this.custom.slice(0);
-    next.push(this.hexStr);
+    next[target] = color;
     this.custom = next;
     paint.customColors = next.slice(0);
+    // 同步到调色板最下方一行（满后从最左边循环覆盖）
+    paint.addCustomToPalette(color);
+    // 添加后自动选中下一个空槽；全满则从下一个槽开始循环覆盖
+    let ns: number = this.firstEmptyFrom((target + 1) % CUSTOM_COLOR_SLOTS);
+    if (ns < 0) {
+      ns = (target + 1) % CUSTOM_COLOR_SLOTS;
+    }
+    this.customSlot = ns;
   }
 
   private currentHex(): string {
@@ -222,18 +263,16 @@ export struct EditColorsDialog {
     ctx.strokeStyle = 'rgba(0,0,0,0.16)';
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
-    // 选择圆点
+    // 选择圆点：单条实线圈，按圈下背景色亮度自动取黑/白，保证可读性
     const px = clampNum((this.h / 359) * W, 8, W - 8);
     const py = clampNum((1 - this.s / 100) * H, 8, H - 8);
+    const bg: ColorRGB = hsvToRgb(this.h, this.s, 100);
+    const lum = (0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b) / 255;
+    const ringColor = lum > 0.55 ? '#000000' : '#FFFFFF';
     ctx.beginPath();
-    ctx.arc(px, py, 8, 0, Math.PI * 2);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(px, py, 7, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#FFFFFF';
+    ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = ringColor;
     ctx.stroke();
   }
 
@@ -250,25 +289,28 @@ export struct EditColorsDialog {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, top);
     grad.addColorStop(1, '#000000');
+    // 明度色条：原版为 12px 圆角渐变条（白→当前色→黑），滑块是嵌在条内的圆环（白环+深色圆心）
+    const barW = 12;
+    const barX = cx - barW / 2;
     ctx.fillStyle = grad;
-    this.roundRectPath(ctx, cx - 2, 0, 4, H, 2);
+    this.roundRectPath(ctx, barX, 0, barW, H, barW / 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
     ctx.lineWidth = 1;
-    this.roundRectPath(ctx, cx - 2.5, 0.5, 5, H - 1, 2.5);
+    this.roundRectPath(ctx, barX + 0.5, 0.5, barW - 1, H - 1, (barW - 1) / 2);
     ctx.stroke();
-    // 滑块
+    // 滑块：白色圆环 + 内嵌深色圆点（直径 18 / 10，对齐 dump）
     const ty = 9 + (1 - this.v / 100) * (H - 18);
     ctx.beginPath();
     ctx.arc(cx, ty, 9, 0, Math.PI * 2);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx, ty, 2.6, 0, Math.PI * 2);
-    ctx.fillStyle = '#3A3A3A';
+    ctx.arc(cx, ty, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#1B1B1B';
     ctx.fill();
   }
 
@@ -289,10 +331,13 @@ export struct EditColorsDialog {
   // ===== 布局 =====
   private computeScale(): number {
     const vw = paint.viewportW > 0 ? paint.viewportW : 1280;
-    const vh = (paint.viewportH > 0 ? paint.viewportH : 800) + 190;
+    // 画布视口只是窗口一部分：补上标题栏/命令栏/功能区/状态栏高度（约 310vp）再估算窗口高度
+    const vh = paint.viewportH > 0 ? paint.viewportH + 310 : 900;
     const sx = (vw - 24) / CARD_W;
-    const sy = (vh - 40) / CARD_H;
-    return Math.max(0.3, Math.min(1, Math.min(sx, sy)));
+    const sy = (vh - 30) / CARD_H;
+    const s = Math.min(1, Math.min(sx, sy));
+    // 接近 1 时不再缩放（缩放下点击坐标会偏移）
+    return s > 0.92 ? 1 : Math.max(0.3, s);
   }
 
   @Builder
@@ -405,8 +450,8 @@ export struct EditColorsDialog {
         .width(44)
         .height(SPECTRUM_H)
         .backgroundColor(this.currentHex())
-        .borderRadius(2)
-        .border({ width: 1, color: '#33000000' })
+        .borderRadius(4)
+        .border({ width: 1, color: '#1A000000' })
         .margin({ right: 16 })
 
       // 明度竖滑条
@@ -489,7 +534,7 @@ export struct EditColorsDialog {
     }
     .width('100%')
     .alignItems(VerticalAlign.Top)
-    .padding({ top: 4 })
+    .padding({ top: 4, bottom: 52 })
   }
 
   @Builder
@@ -508,33 +553,33 @@ export struct EditColorsDialog {
   }
 
   @Builder
-  private emptySwatch() {
+  private customSlotCell(idx: number) {
     Stack() {
-      Circle()
-        .width(22)
-        .height(22)
-        .fill(Color.Transparent)
-        .stroke('#B3B3B3')
-        .strokeWidth(1)
-        .strokeDashArray([3, 3])
+      if (this.custom[idx] !== '') {
+        Circle()
+          .width(22)
+          .height(22)
+          .fill(this.custom[idx])
+          .stroke('#33000000')
+          .strokeWidth(1)
+      } else {
+        Circle()
+          .width(22)
+          .height(22)
+          .fill(Color.Transparent)
+          .stroke('#B3B3B3')
+          .strokeWidth(1)
+          .strokeDashArray([3, 3])
+      }
     }
     .width(26)
     .height(26)
-  }
-
-  @Builder
-  private filledSwatch(color: string) {
-    Stack() {
-      Circle()
-        .width(22)
-        .height(22)
-        .fill(color)
-        .stroke('#33000000')
-        .strokeWidth(1)
-    }
-    .width(26)
-    .height(26)
-    .onClick(() => this.pickColor(color))
+    .borderRadius(13)
+    .border({
+      width: this.customSlot === idx ? 2 : 0,
+      color: this.customSlot === idx ? $r('app.color.paint_accent') : Color.Transparent
+    })
+    .onClick(() => this.selectCustom(idx))
   }
 
   @Builder
@@ -587,12 +632,8 @@ export struct EditColorsDialog {
         ForEach(CUSTOM_ROW_IDX, (r: number) => {
           Row({ space: 4 }) {
             ForEach(CUSTOM_COL_IDX, (c: number) => {
-              if (r * CUSTOM_COLOR_COLS + c < this.custom.length) {
-                this.filledSwatch(this.custom[r * CUSTOM_COLOR_COLS + c])
-              } else {
-                this.emptySwatch()
-              }
-            }, (c: number) => r + '_' + c)
+              this.customSlotCell(r * CUSTOM_COLOR_COLS + c)
+            }, (c: number) => r + '_' + c + '_' + this.custom[r * CUSTOM_COLOR_COLS + c])
           }
         }, (r: number) => r.toString())
       }

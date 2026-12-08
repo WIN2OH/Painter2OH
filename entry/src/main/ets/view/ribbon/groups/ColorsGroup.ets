@@ -1,7 +1,7 @@
 /**
  * 颜色组：折叠(L4+)时单项下拉；展开为颜色1/2 + 三行调色板 + 编辑颜色
  */
-import { paint, PALETTE_ROW1, PALETTE_ROW2, PALETTE_ROW3 } from '../../../model/PaintModel';
+import { paint, PALETTE_ROW1, PALETTE_ROW2 } from '../../../model/PaintModel';
 import { GroupCaption, IconButton } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { refreshTextPreview } from '../../../engine/tools/TextTool';
@@ -104,7 +104,8 @@ export struct ColorsGroup {
               })
             }
             Row({ space: 3 }) {
-              ForEach(PALETTE_ROW3, (c: string, idx: number) => {
+              // 第 3 行 = 调色板自定义行（与「编辑颜色」对话框添加的颜色联动；空槽点击吸附当前色）
+              ForEach(paint.customPalette, (c: string, idx: number) => {
                 Stack() {
                   Circle()
                     .width(19)
@@ -116,13 +117,19 @@ export struct ColorsGroup {
                     .fill(c !== '' ? c : $r('app.color.paint_surface_white'))
                 }
                 .onClick(() => {
-                  if (paint.activeColor === 1) {
-                    PALETTE_ROW3[idx] = paint.color1;
+                  if (c !== '') {
+                    if (paint.activeColor === 1) {
+                      paint.color1 = c;
+                    } else {
+                      paint.color2 = c;
+                    }
+                    refreshTextPreview();
                   } else {
-                    PALETTE_ROW3[idx] = paint.color2;
+                    const cur = paint.activeColor === 1 ? paint.color1 : paint.color2;
+                    paint.writePaletteCustom(idx, cur);
                   }
                 })
-              })
+              }, (c: string, idx: number) => idx.toString() + '_' + c)
             }
           }
 

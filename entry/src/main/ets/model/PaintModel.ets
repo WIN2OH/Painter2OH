@@ -104,8 +104,12 @@ export class PaintState {
 
   /** 编辑颜色对话框开关（颜色组「编辑颜色」按钮） */
   @Trace editColorsOpen: boolean = false;
-  /** 自定义颜色（编辑颜色对话框「自定义颜色」区，最多 24 个；空串=空槽） */
+  /** 自定义颜色（编辑颜色对话框「自定义颜色」区，固定 24 槽；空串=空槽） */
   @Trace customColors: string[] = [];
+  /** 调色板最下方一行（10 槽）：编辑颜色对话框添加的颜色会出现在这里，满后从最左边覆盖 */
+  @Trace customPalette: string[] = ['', '', '', '', '', '', '', '', '', ''];
+  /** 调色板自定义行下一次覆盖位置（满后从 0 开始循环） */
+  @Trace paletteWriteIdx: number = 0;
 
   /** 文档是否有未保存修改（退出/关闭前提示保存） */
   @Trace modified: boolean = false;
@@ -161,6 +165,35 @@ export class PaintState {
     this.dpi = d;
     // 改画布尺寸属于文档修改（退出/关闭前提示保存）
     this.modified = true;
+  }
+
+  /** 添加颜色到调色板最下方一行：先填第一个空槽；满后从 palettaWriteIdx 起循环覆盖 */
+  addCustomToPalette(color: string): void {
+    const next: string[] = this.customPalette.slice(0);
+    let idx = -1;
+    for (let i = 0; i < next.length; i++) {
+      if (next[i] === '') {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) {
+      idx = this.paletteWriteIdx % next.length;
+    }
+    next[idx] = color;
+    this.customPalette = next;
+    this.paletteWriteIdx = (idx + 1) % next.length;
+  }
+
+  /** 直接写入调色板自定义行某一槽（点击空槽时使用） */
+  writePaletteCustom(idx: number, color: string): void {
+    if (idx < 0 || idx >= this.customPalette.length) {
+      return;
+    }
+    const next: string[] = this.customPalette.slice(0);
+    next[idx] = color;
+    this.customPalette = next;
+    this.paletteWriteIdx = (idx + 1) % next.length;
   }
 
   /** 把颜色应用到当前活动颜色（颜色1 / 颜色2） */
