@@ -119,7 +119,7 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.MainOnFocused ? Color.Transparent : $r('app.color.window_background'))
+    .backgroundColor(this.MainOnFocused ? $r('app.color.Transparent') : $r('app.color.window_background'))
     .backdropBlur(100)
     .onBlur(() => { this.MainOnFocused = false; })
     .onFocus(() => { this.MainOnFocused = true; })

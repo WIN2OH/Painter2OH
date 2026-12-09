@@ -295,6 +295,10 @@
     {
       "name": "paint_window_container_border",
       "value": "#808080"
+    },
+    {
+      "name": "Transparent",
+      "value": "#00FFFFFF"
     }
   ]
 }
