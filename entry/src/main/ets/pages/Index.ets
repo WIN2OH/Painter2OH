@@ -51,7 +51,10 @@ struct Index {
         Row() {
           Blank()
             .hitTestBehavior(HitTestMode.Transparent)
-          TextToolbar()
+          Scroll(){
+            TextToolbar()
+          }
+          .scrollable(ScrollDirection.Horizontal)
           Blank()
             .hitTestBehavior(HitTestMode.Transparent)
         }
