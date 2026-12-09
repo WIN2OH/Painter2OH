@@ -26,3 +26,6 @@ def glyph_to_svg(cp, out_path):
 glyph_to_svg(0xE666, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_outline.svg')
 glyph_to_svg(0xF42B, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_fillmode.svg')
 glyph_to_svg(0xE70D, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_caret.svg')
+# 状态栏「适应窗口大小」：E45E=括号+空心圆（默认），E45D=实心圆（激活时叠在 E45E 上）
+glyph_to_svg(0xE45E, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_fit_view.svg')
+glyph_to_svg(0xE45D, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_fit_view_on.svg')

@@ -121,7 +121,7 @@ export struct ZoomSubContent {
     Column() {
       MenuRow({ label: '放大', onTap: () => this.pick(() => paint.zoomBy(25)) })
       MenuRow({ label: '缩小', onTap: () => this.pick(() => paint.zoomBy(-25)) })
-      MenuRow({ label: '100%', onTap: () => this.pick(() => { paint.zoom = 100; }) })
+      MenuRow({ label: '100%', onTap: () => this.pick(() => { paint.setZoom(100); }) })
       MenuRow({ label: '适应窗口', onTap: () => this.pick(() => paint.zoomFit()) })
     }
     .width(180)

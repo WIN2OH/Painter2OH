@@ -76,6 +76,8 @@ export class PaintState {
   /** 油漆桶填充宽容度 0-100（越大忽略越多颜色差异；像素差异容忍 = tolerance*10.2/1020 全量程） */
   @Trace fillTolerance: number = 10;
   @Trace zoom: number = 100;
+  /** 「适应窗口大小」激活态：点击状态栏该按钮后为 true，任何手动缩放修改都会复位 */
+  @Trace fitView: boolean = false;
   @Trace canvasW: number = DEFAULT_CANVAS_W;
   @Trace canvasH: number = DEFAULT_CANVAS_H;
   @Trace maximized: boolean = false;
@@ -142,7 +144,7 @@ export class PaintState {
   resetDocument(): void {
     this.canvasW = DEFAULT_CANVAS_W;
     this.canvasH = DEFAULT_CANVAS_H;
-    this.zoom = 100;
+    this.setZoom(100);
     this.dpi = 120;
     this.textEditing = false;
   }
@@ -194,18 +196,24 @@ export class PaintState {
     }
   }
 
-  /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
-  zoomBy(delta: number): void {
-    this.zoom = Math.max(10, Math.min(1000, Math.round((this.zoom + delta) / 5) * 5));
+  /** 设置视图缩放；fit=true 仅由「适应窗口大小」使用，其余任何缩放修改都会退出该激活态 */
+  setZoom(v: number, fit: boolean = false): void {
+    this.zoom = v;
+    this.fitView = fit;
   }
 
-  /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..1000） */
+  /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
+  zoomBy(delta: number): void {
+    this.setZoom(Math.max(10, Math.min(1000, Math.round((this.zoom + delta) / 5) * 5)));
+  }
+
+  /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..1000），并点亮状态栏按钮 */
   zoomFit(): void {
     if (this.viewportW <= 0 || this.viewportH <= 0) {
       return;
     }
     const k = Math.min(this.viewportW / this.canvasW, this.viewportH / this.canvasH) * 100;
-    this.zoom = Math.max(10, Math.min(1000, Math.floor(k / 5) * 5));
+    this.setZoom(Math.max(10, Math.min(1000, Math.floor(k / 5) * 5)), true);
   }
 }
 
