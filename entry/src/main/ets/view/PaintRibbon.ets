@@ -35,9 +35,8 @@ export struct PaintRibbon {
         BrushGroup({ collapsed: this.collapsed })
         VDivider({ marginH: 6 })
         ShapesGroup({ collapsed: this.collapsed })
-        if (this.collapsed < 3) {
-          VDivider({ marginH: 6 })
-        }
+        // 形状与颜色之间：折叠态（L3/L4/L5）也保留分割线
+        VDivider({ marginH: 6 })
         ColorsGroup({ collapsed: this.collapsed })
         if (this.collapsed < 5) {
           VDivider({ marginH: 6 })

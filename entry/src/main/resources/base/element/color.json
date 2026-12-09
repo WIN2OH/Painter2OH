@@ -265,6 +265,10 @@
       "value": "#06000000"
     },
     {
+      "name": "paint_color_well_ring",
+      "value": "#29000000"
+    },
+    {
       "name": "paint_fullscreen_scrim",
       "value": "#66000000"
     },

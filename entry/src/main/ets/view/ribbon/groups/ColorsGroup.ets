@@ -1,21 +1,156 @@
 /**
- * 颜色组：折叠(L4+)时单项下拉；展开为颜色1/2 + 三行调色板 + 编辑颜色
+ * 颜色组：折叠(L4+)时单项下拉（点击弹出调色板浮层）；展开为颜色1/2 + 三行调色板 + 编辑颜色
  */
 import { paint, PALETTE_ROW1, PALETTE_ROW2 } from '../../../model/PaintModel';
-import { GroupCaption, IconButton } from '../../Common';
+import { GroupCaption, IconButton, ACCENT } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { refreshTextPreview } from '../../../engine/tools/TextTool';
+
+/** 调色板色块（浮层内用；带当前活动色描边的选中环） */
+@ComponentV2
+struct ColorWell {
+  @Param color: string = '';
+  @Param active: boolean = false;
+  @Param onPick: (c: string) => void = (_c: string) => {};
+
+  build() {
+    Stack() {
+      if (this.active) {
+        Circle()
+          .width(14)
+          .height(14)
+          .fill(this.color)
+      } else if (this.color !== '') {
+        Circle()
+          .width(18)
+          .height(18)
+          .fill($r('app.color.paint_color_well_ring'))
+        Circle()
+          .width(16)
+          .height(16)
+          .fill(this.color)
+      } else {
+        Circle()
+          .width(18)
+          .height(18)
+          .fill(Color.Transparent)
+          .stroke($r('app.color.paint_color_well_ring'))
+          .strokeWidth(1)
+      }
+    }
+    .width(20)
+    .height(20)
+    .backgroundColor(this.active ? $r('app.color.paint_surface_white') : Color.Transparent)
+    .borderRadius(10)
+    .border({ width: this.active ? 2 : 0, color: ACCENT })
+    .onClick(() => this.onPick(this.color))
+  }
+}
 
 @ComponentV2
 export struct ColorsGroup {
   @Param collapsed: number = 0;
+  /** 折叠态调色板浮层开关 */
+  @Local private colorsPopup: boolean = false;
+
+  private activeColor(): string {
+    return paint.activeColor === 1 ? paint.color1 : paint.color2;
+  }
+
+  private pickColor(c: string): void {
+    if (c === '') {
+      return;
+    }
+    if (paint.activeColor === 1) {
+      paint.color1 = c;
+    } else {
+      paint.color2 = c;
+    }
+    refreshTextPreview();
+    this.colorsPopup = false;
+  }
+
+  @Builder
+  private paletteFlyoutContent() {
+    Column() {
+      Row({ space: 8 }) {
+        Column({ space: 6 }) {
+          Row({ space: 6 }) {
+            ForEach(PALETTE_ROW1, (c: string) => {
+              ColorWell({
+                color: c,
+                active: this.activeColor() === c,
+                onPick: (picked: string): void => this.pickColor(picked)
+              })
+            })
+          }
+          Row({ space: 6 }) {
+            ForEach(PALETTE_ROW2, (c: string) => {
+              ColorWell({
+                color: c,
+                active: this.activeColor() === c,
+                onPick: (picked: string): void => this.pickColor(picked)
+              })
+            })
+          }
+        }
+
+        // 编辑颜色（与展开态同图标：色轮 + 加号）
+        IconButton({
+          icon: $r('app.media.paint_edit_colors'),
+          iconSize: 26,
+          btnW: 40,
+          btnH: 40,
+          onTap: () => {
+            this.colorsPopup = false;
+            paint.editColorsOpen = true;
+          }
+        })
+      }
+      .alignItems(VerticalAlign.Center)
+
+      // 自定义色行（空槽不响应；与「编辑颜色」对话框添加的颜色联动）
+      Row({ space: 6 }) {
+        ForEach(paint.customPalette, (c: string, idx: number) => {
+          ColorWell({
+            color: c,
+            active: this.activeColor() === c,
+            onPick: (picked: string): void => this.pickColor(picked)
+          })
+        }, (c: string, idx: number) => idx.toString() + '_' + c)
+      }
+      .margin({ top: 6 })
+
+      GroupCaption({ label: '颜色' })
+    }
+    .width(314)
+    .padding({ top: 8, left: 6, right: 6, bottom: 6 })
+  }
 
   build() {
     if (this.collapsed >= 4) {
       Column() {
         Blank()
-        CollapsedItem({
-          icon: $r('app.media.paint_colors'),
+        Stack() {
+          CollapsedItem({
+            icon: $r('app.media.paint_colors'),
+            onTap: () => {
+              this.colorsPopup = !this.colorsPopup;
+            }
+          })
+        }
+        .bindPopup(this.colorsPopup, {
+          builder: this.paletteFlyoutContent,
+          placement: Placement.Bottom,
+          popupColor: $r('app.color.paint_surface_white'),
+          radius: 8,
+          enableArrow: false,
+          autoCancel: true,
+          onStateChange: (e: PopupStateChangeParam) => {
+            if (!e.isVisible) {
+              this.colorsPopup = false;
+            }
+          }
         })
         Blank()
         GroupCaption({ label: '颜色' })
