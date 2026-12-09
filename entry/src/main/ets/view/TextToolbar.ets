@@ -192,7 +192,7 @@ export struct TextToolbar {
     .height(48)
     .padding({ left: 8, right: 8 })
     .borderRadius(8)
-    .backgroundColor($r('app.color.paint_surface_white'))
+    .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
     .shadow({ radius: 14, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
   }
 }
