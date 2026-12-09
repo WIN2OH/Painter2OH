@@ -13,6 +13,7 @@ export struct ColorsGroup {
   build() {
     if (this.collapsed >= 4) {
       Column() {
+        Blank()
         CollapsedItem({
           icon: $r('app.media.paint_colors'),
         })

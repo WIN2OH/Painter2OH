@@ -12,6 +12,7 @@ export struct ToolsGroup {
   build() {
     if (this.collapsed >= 3) {
       Column() {
+        Blank()
         CollapsedItem({
           icon: $r('app.media.paint_tools'),
         })

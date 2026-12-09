@@ -80,6 +80,7 @@ export struct BrushGroup {
   build() {
     if (this.collapsed >= 3) {
       Column() {
+        Blank()
         Stack() {
           CollapsedItem({
             icon: $r('app.media.paint_brush_icon'),

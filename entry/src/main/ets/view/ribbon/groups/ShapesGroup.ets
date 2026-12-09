@@ -201,6 +201,7 @@ export struct ShapesGroup {
   build() {
     if (this.collapsed >= 2) {
       Column() {
+        Blank()
         CollapsedItem({
           icon: $r('app.media.paint_shapes'),
           onTap: () => {
