@@ -4,12 +4,47 @@
  * 卸载（切走文字工具 / 进全屏）时提交编辑中的文字（原版行为）。
  */
 import { paint, FONT_FAMILIES, FONT_SIZES } from '../model/PaintModel';
-import { ACCENT, SELECT_BG, TEXT_MAIN, VDivider } from './Common';
+import { ACCENT, TEXT_MAIN, VDivider } from './Common';
 import { PaintCheckbox } from './widgets/Checkbox';
 import { PaintComboBox } from './widgets/ComboBox';
 import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
 
 const FONT_SIZE_LABELS: string[] = FONT_SIZES.map((n: number) => n.toString());
+
+/**
+ * 文本格式条上的 32×32 切换按钮（图标取自 PaintIcons.ttf，见 tools/extract_text_glyphs.py）。
+ * 选中态对齐 UI_Dump\文字编辑.txt：底 #06000000 + 1px #0067C0 描边（图标保持正文色），
+ * 不选 = 透明底/透明描边。
+ */
+@ComponentV2
+struct TextStyleButton {
+  @Param icon: Resource = $r('app.media.paint_text_bold');
+  @Param active: boolean = false;
+  @Param onTap: () => void = () => {};
+
+  private pickBorder(): ResourceColor {
+    return this.active ? ACCENT : Color.Transparent;
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Center }) {
+      Image(this.icon)
+        .width(16)
+        .height(16)
+        .fillColor(TEXT_MAIN)
+        .draggable(false)
+    }
+    .width(32)
+    .height(32)
+    .borderRadius(4)
+    .backgroundColor(this.active ? $r('app.color.fluent_subtle_fill_tertiary') : Color.Transparent)
+    .border({ width: 1, color: this.pickBorder() })
+    .hoverEffect(HoverEffect.None)
+    .onClick(() => {
+      this.onTap();
+    })
+  }
+}
 
 @ComponentV2
 export struct TextToolbar {
@@ -75,106 +110,71 @@ export struct TextToolbar {
       VDivider()
 
       // 加粗
-      Text('B')
-        .fontSize(15)
-        .fontWeight(paint.bold ? 700 : 400)
-        .fontColor(paint.bold ? ACCENT : TEXT_MAIN)
-        .width(32)
-        .height(32)
-        .textAlign(TextAlign.Center)
-        .borderRadius(4)
-        .backgroundColor(paint.bold ? SELECT_BG : Color.Transparent)
-        .onClick(() => {
+      TextStyleButton({
+        icon: $r('app.media.paint_text_bold'),
+        active: paint.bold,
+        onTap: () => {
           paint.bold = !paint.bold;
           refreshTextPreview();
-        })
+        }
+      })
       // 斜体
-      Text('I')
-        .fontSize(15)
-        .fontStyle(paint.italic ? FontStyle.Italic : FontStyle.Normal)
-        .fontColor(paint.italic ? ACCENT : TEXT_MAIN)
-        .width(32)
-        .height(32)
-        .textAlign(TextAlign.Center)
-        .borderRadius(4)
-        .backgroundColor(paint.italic ? SELECT_BG : Color.Transparent)
-        .onClick(() => {
+      TextStyleButton({
+        icon: $r('app.media.paint_text_italic'),
+        active: paint.italic,
+        onTap: () => {
           paint.italic = !paint.italic;
           refreshTextPreview();
-        })
+        }
+      })
       // 下划线
-      Text('U')
-        .fontSize(15)
-        .decoration({ type: paint.underline ? TextDecorationType.Underline : TextDecorationType.None })
-        .fontColor(paint.underline ? ACCENT : TEXT_MAIN)
-        .width(32)
-        .height(32)
-        .textAlign(TextAlign.Center)
-        .borderRadius(4)
-        .backgroundColor(paint.underline ? SELECT_BG : Color.Transparent)
-        .onClick(() => {
+      TextStyleButton({
+        icon: $r('app.media.paint_text_underline'),
+        active: paint.underline,
+        onTap: () => {
           paint.underline = !paint.underline;
           refreshTextPreview();
-        })
+        }
+      })
       // 删除线
-      Text('S')
-        .fontSize(15)
-        .decoration({ type: paint.strikethrough ? TextDecorationType.LineThrough : TextDecorationType.None })
-        .fontColor(paint.strikethrough ? ACCENT : TEXT_MAIN)
-        .width(32)
-        .height(32)
-        .textAlign(TextAlign.Center)
-        .borderRadius(4)
-        .backgroundColor(paint.strikethrough ? SELECT_BG : Color.Transparent)
-        .onClick(() => {
+      TextStyleButton({
+        icon: $r('app.media.paint_text_strike'),
+        active: paint.strikethrough,
+        onTap: () => {
           paint.strikethrough = !paint.strikethrough;
           refreshTextPreview();
-        })
+        }
+      })
 
       VDivider()
 
       // 左对齐
-      Stack(){
-        SymbolGlyph($r('sys.symbol.text_alignleft'))
-          .fontSize(16)
-          .fontColor([paint.textAlign === 'left' ? ACCENT : TEXT_MAIN])
-          .onClick(() => {
-            paint.textAlign = 'left';
-            refreshTextPreview();
-          })
-      }
-      .borderRadius(4)
-      .width(32)
-      .height(32)
-      .backgroundColor(paint.textAlign === 'left' ? SELECT_BG : Color.Transparent)
+      TextStyleButton({
+        icon: $r('app.media.paint_text_align_left'),
+        active: paint.textAlign === 'left',
+        onTap: () => {
+          paint.textAlign = 'left';
+          refreshTextPreview();
+        }
+      })
       // 居中对齐
-      Stack(){
-        SymbolGlyph($r('sys.symbol.text_aligncenter'))
-          .fontSize(16)
-          .fontColor([paint.textAlign === 'center' ? ACCENT : TEXT_MAIN])
-          .onClick(() => {
-            paint.textAlign = 'center';
-            refreshTextPreview();
-          })
-      }
-      .width(32)
-      .height(32)
-      .borderRadius(4)
-      .backgroundColor(paint.textAlign === 'center' ? SELECT_BG : Color.Transparent)
+      TextStyleButton({
+        icon: $r('app.media.paint_text_align_center'),
+        active: paint.textAlign === 'center',
+        onTap: () => {
+          paint.textAlign = 'center';
+          refreshTextPreview();
+        }
+      })
       // 右对齐
-      Stack(){
-        SymbolGlyph($r('sys.symbol.text_alignright'))
-          .fontSize(16)
-          .fontColor([paint.textAlign === 'right' ? ACCENT : TEXT_MAIN])
-          .onClick(() => {
-            paint.textAlign = 'right';
-            refreshTextPreview();
-          })
-      }
-      .width(32)
-      .height(32)
-      .borderRadius(4)
-      .backgroundColor(paint.textAlign === 'right' ? SELECT_BG : Color.Transparent)
+      TextStyleButton({
+        icon: $r('app.media.paint_text_align_right'),
+        active: paint.textAlign === 'right',
+        onTap: () => {
+          paint.textAlign = 'right';
+          refreshTextPreview();
+        }
+      })
 
       VDivider()
 
