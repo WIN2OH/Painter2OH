@@ -13,10 +13,15 @@ export struct VSlider {
   @Param trackColor: ResourceColor = $r('app.color.paint_slider_track');
   private readonly THUMB: number = 20;  // 白色滑块盘直径
   private readonly DOT: number = 10;    // 盘内强调色圆点直径
+  private readonly DOT_HOVER: number = 12;    // 盘内强调色圆点悬浮直径
+  private readonly DOT_PRESSED: number = 8;    // 盘内强调色圆点按压直径
   private readonly RAIL: number = 4;    // 轨道宽度
   private readonly CARD_W: number = 40;
   private startVal: number = 0;
   private startY: number = 0;
+
+  @Local private hovered: boolean = false;
+  @Local private pressed: boolean = false;
 
   private clamp(v: number): number {
     return Math.max(0, Math.min(100, v));
@@ -52,13 +57,36 @@ export struct VSlider {
           x: (this.CARD_W - this.THUMB) / 2,
           y: this.thumbCY() - this.THUMB / 2
         })
+        .strokeWidth(1)
+        .stroke($r('app.color.fluent_control_stroke_default'))
+        .onHover((hovered: boolean) => {
+          this.hovered = hovered;
+        })
+        .onTouch((touch: TouchEvent) => {
+          if (touch.type === TouchType.Down) {
+            this.pressed = true;
+          } else if (touch.type === TouchType.Up) {
+            this.pressed = false;
+          }
+        })
       Circle()
-        .width(this.DOT)
-        .height(this.DOT)
+        .width(this.pressed ? this.DOT_PRESSED : this.hovered ? this.DOT_HOVER : this.DOT)
+        .height(this.pressed ? this.DOT_PRESSED : this.hovered ? this.DOT_HOVER : this.DOT)
+        .animation({ duration: 200, curve: Curve.EaseOut })
         .fill(this.fillColor)
         .position({
-          x: (this.CARD_W - this.DOT) / 2,
-          y: this.thumbCY() - this.DOT / 2
+          x: this.pressed ? (this.CARD_W - this.DOT_PRESSED) / 2 : this.hovered ? (this.CARD_W - this.DOT_HOVER) / 2 : (this.CARD_W - this.DOT) / 2,
+          y: this.pressed ? this.thumbCY() - this.DOT_PRESSED / 2 : this.hovered ? this.thumbCY() - this.DOT_HOVER / 2 : this.thumbCY() - this.DOT / 2
+        })
+        .onHover((hovered: boolean) => {
+          this.hovered = hovered;
+        })
+        .onTouch((touch: TouchEvent) => {
+          if (touch.type === TouchType.Down) {
+            this.pressed = true;
+          } else if (touch.type === TouchType.Up) {
+            this.pressed = false;
+          }
         })
     }
     .width(this.CARD_W)

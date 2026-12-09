@@ -17,10 +17,15 @@ export struct HSlider {
   trackColor: ResourceColor = $r('app.color.paint_slider_track');
   private readonly THUMB: number = 20;  // 白色滑块盘直径
   private readonly DOT: number = 10;    // 盘内强调色圆点直径
+  private readonly DOT_HOVER: number = 12;    // 盘内强调色圆点悬浮直径
+  private readonly DOT_PRESSED: number = 8;    // 盘内强调色圆点按压直径
   private readonly RAIL: number = 4;    // 轨道厚度
   private readonly H: number = 24;      // 组件高度
   private startVal: number = 0;
   private startX: number = 0;
+
+  private hovered: boolean = false;
+  private pressed: boolean = false;
 
   private clamp(v: number): number {
     return Math.max(this.minValue, Math.min(this.maxValue, v));
@@ -70,11 +75,37 @@ export struct HSlider {
         .height(this.THUMB)
         .fill($r('app.color.paint_surface_white'))
         .position({ x: this.thumbCX() - this.THUMB / 2, y: (this.H - this.THUMB) / 2 })
+        .strokeWidth(1)
+        .stroke($r('app.color.fluent_control_stroke_default'))
+        .onHover((hovered: boolean) => {
+          this.hovered = hovered;
+        })
+        .onTouch((touch: TouchEvent) => {
+          if (touch.type === TouchType.Down) {
+            this.pressed = true;
+          } else if (touch.type === TouchType.Up) {
+            this.pressed = false;
+          }
+        })
       Circle()
-        .width(this.DOT)
-        .height(this.DOT)
+        .width(this.pressed ? this.DOT_PRESSED : this.hovered ? this.DOT_HOVER : this.DOT)
+        .height(this.pressed ? this.DOT_PRESSED : this.hovered ? this.DOT_HOVER : this.DOT)
+        .animation({ duration: 200, curve: Curve.EaseOut })
         .fill(this.fillColor)
-        .position({ x: this.thumbCX() - this.DOT / 2, y: (this.H - this.DOT) / 2 })
+        .position({
+          x: this.pressed ? this.thumbCX() - this.DOT_PRESSED / 2 : this.hovered ? this.thumbCX() - this.DOT_HOVER / 2 : this.thumbCX() - this.DOT / 2,
+          y: this.pressed ? (this.H - this.DOT_PRESSED) / 2 : this.hovered ? (this.H - this.DOT_HOVER) / 2 : (this.H - this.DOT) / 2
+        })
+        .onHover((hovered: boolean) => {
+          this.hovered = hovered;
+        })
+        .onTouch((touch: TouchEvent) => {
+          if (touch.type === TouchType.Down) {
+            this.pressed = true;
+          } else if (touch.type === TouchType.Up) {
+            this.pressed = false;
+          }
+        })
     }
     .width(this.len)
     .height(this.H)
