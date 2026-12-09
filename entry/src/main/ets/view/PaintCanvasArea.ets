@@ -14,6 +14,14 @@ import { VSlider } from './widgets/VSlider';
 import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
 import { CANVAS_BG, ACCENT } from './Common';
 
+/** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
+const SLIDER_MAX_LEN = 316;
+/** 浮动滑条卡片除滑条外的固定占用：上下内边距 12+14 + 图标 16 + 图标下间距 8 */
+const SLIDER_CARD_CHROME = 50;
+/** 滑条卡片与画布视口上下的留白总量（vp）；最小长度略大于滑块盘直径，保证滑块仍可拖动 */
+const SLIDER_VIEW_GAP = 12;
+const SLIDER_MIN_LEN = 24;
+
 @ComponentV2
 export struct PaintCanvasArea {
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
@@ -86,6 +94,20 @@ export struct PaintCanvasArea {
 
   private contentH(): number {
     return paint.canvasH * paint.zoom / 100;
+  }
+
+  /**
+   * 浮动滑条长度：画布区足够高时保持原版 316；不足时随容器缩短
+   * （扣除卡片固定占用、上下留白，并避开横向滚动条），避免卡片上下被裁剪。
+   * 首帧 areaH 尚未上报时按最大长度渲染，布局完成后自动收敛。
+   */
+  private sliderLen(): number {
+    if (this.areaH <= 0) {
+      return SLIDER_MAX_LEN;
+    }
+    const reserved = SLIDER_CARD_CHROME + SLIDER_VIEW_GAP
+      + (this.hasHBar() ? SCROLL_BAR_SIZE : 0);
+    return Math.max(SLIDER_MIN_LEN, Math.min(SLIDER_MAX_LEN, Math.floor(this.areaH - reserved)));
   }
 
   /** 纵向滚动条：内容高度超过可用高度（扣除横向滚动条占用）时常驻显示 */
@@ -330,7 +352,7 @@ export struct PaintCanvasArea {
               setValue: (v: number): void => {
                 paint.brushSize = Math.round(v);
               },
-              len: 316
+              len: this.sliderLen()
             })
           }
           .padding({ top: 12, bottom: 14 })
@@ -353,7 +375,7 @@ export struct PaintCanvasArea {
               setValue: (v: number): void => {
                 paint.opacity = Math.round(v);
               },
-              len: 316
+              len: this.sliderLen()
             })
           }
           .padding({ top: 12, bottom: 14 })
@@ -376,7 +398,7 @@ export struct PaintCanvasArea {
               setValue: (v: number): void => {
                 paint.fillTolerance = Math.round(v);
               },
-              len: 316
+              len: this.sliderLen()
             })
           }
           .padding({ top: 12, bottom: 14 })

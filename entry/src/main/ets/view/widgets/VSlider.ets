@@ -3,13 +3,14 @@
  */
 import { ACCENT } from '../Common';
 
-@Component
+@ComponentV2
 export struct VSlider {
-  getValue: () => number = () => 0;
-  setValue: (v: number) => void = (v: number) => {};
-  len: number = 300;
-  fillColor: ResourceColor = ACCENT;
-  trackColor: ResourceColor = $r('app.color.paint_slider_track');
+  @Param getValue: () => number = () => 0;
+  @Param setValue: (v: number) => void = (v: number) => {};
+  /** 滑条长度；容器高度不足时由父级按可用高度传入更小值（自动缩短） */
+  @Param len: number = 300;
+  @Param fillColor: ResourceColor = ACCENT;
+  @Param trackColor: ResourceColor = $r('app.color.paint_slider_track');
   private readonly THUMB: number = 20;  // 白色滑块盘直径
   private readonly DOT: number = 10;    // 盘内强调色圆点直径
   private readonly RAIL: number = 4;    // 轨道宽度
