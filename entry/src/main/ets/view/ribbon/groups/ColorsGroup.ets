@@ -2,7 +2,7 @@
  * 颜色组：折叠(L4+)时单项下拉（点击弹出调色板浮层）；展开为颜色1/2 + 三行调色板 + 编辑颜色
  */
 import { paint, PALETTE_ROW1, PALETTE_ROW2 } from '../../../model/PaintModel';
-import { GroupCaption, IconButton, ACCENT } from '../../Common';
+import { GroupCaption, IconButton } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { refreshTextPreview } from '../../../engine/tools/TextTool';
 
@@ -10,17 +10,11 @@ import { refreshTextPreview } from '../../../engine/tools/TextTool';
 @ComponentV2
 struct ColorWell {
   @Param color: string = '';
-  @Param active: boolean = false;
   @Param onPick: (c: string) => void = (_c: string) => {};
 
   build() {
     Stack() {
-      if (this.active) {
-        Circle()
-          .width(14)
-          .height(14)
-          .fill(this.color)
-      } else if (this.color !== '') {
+      if (this.color !== '') {
         Circle()
           .width(18)
           .height(18)
@@ -40,9 +34,6 @@ struct ColorWell {
     }
     .width(20)
     .height(20)
-    .backgroundColor(this.active ? $r('app.color.paint_surface_white') : Color.Transparent)
-    .borderRadius(10)
-    .border({ width: this.active ? 2 : 0, color: ACCENT })
     .onClick(() => this.onPick(this.color))
   }
 }
@@ -52,10 +43,6 @@ export struct ColorsGroup {
   @Param collapsed: number = 0;
   /** 折叠态调色板浮层开关 */
   @Local private colorsPopup: boolean = false;
-
-  private activeColor(): string {
-    return paint.activeColor === 1 ? paint.color1 : paint.color2;
-  }
 
   private pickColor(c: string): void {
     if (c === '') {
@@ -74,12 +61,44 @@ export struct ColorsGroup {
   private paletteFlyoutContent() {
     Column() {
       Row({ space: 8 }) {
+        // 前景色 / 背景色（尺寸、描边与展开态完全一致）
+        Column({ space: 6 }) {
+          Stack() {
+            Circle()
+              .width(24)
+              .height(24)
+              .fill(paint.color1)
+          }
+          .width(30)
+          .height(30)
+          .borderRadius(15)
+          .backgroundColor(paint.activeColor === 1 ? $r('app.color.paint_accent') : Color.Transparent)
+          .border({ width: 1, color: paint.activeColor === 1 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
+          .onClick(() => {
+            paint.activeColor = 1;
+          })
+
+          Stack() {
+            Circle()
+              .width(18)
+              .height(18)
+              .fill(paint.color2)
+          }
+          .width(24)
+          .height(24)
+          .borderRadius(12)
+          .backgroundColor(paint.activeColor === 2 ? $r('app.color.paint_accent') : Color.Transparent)
+          .border({ width: 1, color: paint.activeColor === 2 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
+          .onClick(() => {
+            paint.activeColor = 2;
+          })
+        }
+
         Column({ space: 6 }) {
           Row({ space: 6 }) {
             ForEach(PALETTE_ROW1, (c: string) => {
               ColorWell({
                 color: c,
-                active: this.activeColor() === c,
                 onPick: (picked: string): void => this.pickColor(picked)
               })
             })
@@ -88,42 +107,42 @@ export struct ColorsGroup {
             ForEach(PALETTE_ROW2, (c: string) => {
               ColorWell({
                 color: c,
-                active: this.activeColor() === c,
                 onPick: (picked: string): void => this.pickColor(picked)
               })
             })
           }
+          // 第三行与第二行同列、同间距（6vp），不再单独拆成一行
+          Row({ space: 6 }) {
+            ForEach(paint.customPalette, (c: string, idx: number) => {
+              ColorWell({
+                color: c,
+                onPick: (picked: string): void => this.pickColor(picked)
+              })
+            }, (c: string, idx: number) => idx.toString() + '_' + c)
+          }
         }
 
-        // 编辑颜色（与展开态同图标：色轮 + 加号）
-        IconButton({
-          icon: $r('app.media.paint_edit_colors'),
-          iconSize: 26,
-          btnW: 40,
-          btnH: 40,
-          onTap: () => {
-            this.colorsPopup = false;
-            paint.editColorsOpen = true;
-          }
-        })
-      }
-      .alignItems(VerticalAlign.Center)
-
-      // 自定义色行（空槽不响应；与「编辑颜色」对话框添加的颜色联动）
-      Row({ space: 6 }) {
-        ForEach(paint.customPalette, (c: string, idx: number) => {
-          ColorWell({
-            color: c,
-            active: this.activeColor() === c,
-            onPick: (picked: string): void => this.pickColor(picked)
+        // 编辑颜色（与展开态同图标：色轮 + 加号）；相对前两行色板垂直居中
+        Column() {
+          IconButton({
+            icon: $r('app.media.paint_edit_colors'),
+            iconSize: 26,
+            btnW: 40,
+            btnH: 40,
+            onTap: () => {
+              this.colorsPopup = false;
+              paint.editColorsOpen = true;
+            }
           })
-        }, (c: string, idx: number) => idx.toString() + '_' + c)
+        }
+        .height(46)
+        .justifyContent(FlexAlign.Center)
       }
-      .margin({ top: 6 })
+      .alignItems(VerticalAlign.Top)
 
       GroupCaption({ label: '颜色' })
     }
-    .width(314)
+    .width(352)
     .padding({ top: 8, left: 6, right: 6, bottom: 6 })
   }
 
@@ -142,7 +161,7 @@ export struct ColorsGroup {
         .bindPopup(this.colorsPopup, {
           builder: this.paletteFlyoutContent,
           placement: Placement.Bottom,
-          popupColor: $r('app.color.paint_surface_white'),
+          popupColor: $r('app.color.fluent_solid_bg_tertiary'),
           radius: 8,
           enableArrow: false,
           autoCancel: true,
