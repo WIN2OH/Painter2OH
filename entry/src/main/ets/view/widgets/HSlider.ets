@@ -4,17 +4,17 @@
  */
 import { ACCENT } from '../Common';
 
-@Component
+@ComponentV2
 export struct HSlider {
-  getValue: () => number = () => 0;
-  setValue: (v: number) => void = (v: number) => {};
-  len: number = 130;
-  minValue: number = 0;
-  maxValue: number = 100;
+  @Param getValue: () => number = () => 0;
+  @Param setValue: (v: number) => void = (v: number) => {};
+  @Param len: number = 130;
+  @Param minValue: number = 0;
+  @Param maxValue: number = 100;
   /** >0 时取值吸附到该步长 */
-  step: number = 0;
-  fillColor: ResourceColor = ACCENT;
-  trackColor: ResourceColor = $r('app.color.paint_slider_track');
+  @Param step: number = 0;
+  @Param fillColor: ResourceColor = ACCENT;
+  @Param trackColor: ResourceColor = $r('app.color.paint_slider_track');
   private readonly THUMB: number = 20;  // 白色滑块盘直径
   private readonly DOT: number = 10;    // 盘内强调色圆点直径
   private readonly DOT_HOVER: number = 12;    // 盘内强调色圆点悬浮直径
@@ -24,8 +24,8 @@ export struct HSlider {
   private startVal: number = 0;
   private startX: number = 0;
 
-  private hovered: boolean = false;
-  private pressed: boolean = false;
+  @Local private hovered: boolean = false;
+  @Local private pressed: boolean = false;
 
   private clamp(v: number): number {
     return Math.max(this.minValue, Math.min(this.maxValue, v));
