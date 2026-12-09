@@ -196,16 +196,16 @@ export class PaintState {
 
   /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
   zoomBy(delta: number): void {
-    this.zoom = Math.max(10, Math.min(500, Math.round((this.zoom + delta) / 5) * 5));
+    this.zoom = Math.max(10, Math.min(1000, Math.round((this.zoom + delta) / 5) * 5));
   }
 
-  /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..500） */
+  /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..1000） */
   zoomFit(): void {
     if (this.viewportW <= 0 || this.viewportH <= 0) {
       return;
     }
     const k = Math.min(this.viewportW / this.canvasW, this.viewportH / this.canvasH) * 100;
-    this.zoom = Math.max(10, Math.min(500, Math.floor(k / 5) * 5));
+    this.zoom = Math.max(10, Math.min(1000, Math.floor(k / 5) * 5));
   }
 }
 

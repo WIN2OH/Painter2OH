@@ -18,6 +18,8 @@ const CARET_W: number = 26;
 @ComponentV2
 export struct PaintComboBox {
   @Param value: string = '';
+  /** 只用于显示的尾缀（如缩放框的 `%`）；编辑态隐藏，避免光标/输入被尾缀干扰 */
+  @Param valueSuffix: string = '';
   @Param items: string[] = [];
   /** 菜单里高亮哪一项（通常与 value 相同） */
   @Param selectedValue: string = '';
@@ -36,6 +38,8 @@ export struct PaintComboBox {
   @Param menuMaxHeight: number = 0;
   /** true = 窗口灰底无描边（文字格式条旧样式）；false = 白底 + 描边 + 阴影 */
   @Param menuGray: boolean = false;
+  /** 菜单弹出方向（状态栏缩放框贴窗口底缘，用 Placement.Top 从上方弹出） */
+  @Param placement: Placement = Placement.Bottom;
   @Param open: boolean = false;
   @Param onOpenChange: (open: boolean) => void = () => {};
   @Param onPick: (item: string) => void = () => {};
@@ -44,6 +48,7 @@ export struct PaintComboBox {
   @Local private hovered: boolean = false;
   @Local private pressed: boolean = false;
   @Local private focused: boolean = false;
+  @Local private ItemHovered: Array<boolean> = [false];
 
   private isEditing(): boolean {
     return this.editable && this.focused;
@@ -96,10 +101,13 @@ export struct PaintComboBox {
       .height(this.menuItemHeight)
       .padding({ right: 4 })
       .borderRadius(4)
-      .backgroundColor(this.selectedValue === item ? $r('app.color.paint_hover_bg') : Color.Transparent)
+      .backgroundColor(this.selectedValue === item ? $r('app.color.paint_hover_bg') : this.ItemHovered[item] ? $r('app.color.paint_hover_bg') : Color.Transparent)
       .onClick(() => {
         this.onOpenChange(false);
         this.onPick(item);
+      })
+      .onHover((isHover: boolean) => {
+        this.ItemHovered[item] = isHover;
       })
     }, (item: string) => item)
   }
@@ -156,7 +164,7 @@ export struct PaintComboBox {
   build() {
     Stack({ alignContent: Alignment.End }) {
       if (this.editable) {
-        TextInput({ text: this.value })
+        TextInput({ text: this.focused ? this.value : this.value + this.valueSuffix })
           .width('100%')
           .height('100%')
           .fontSize(this.textSize)
@@ -178,7 +186,7 @@ export struct PaintComboBox {
           })
       } else {
         Row() {
-          Text(this.value)
+          Text(this.value + this.valueSuffix)
             .fontSize(this.textSize)
             .fontColor(TEXT_MAIN)
             .maxLines(1)
@@ -233,7 +241,7 @@ export struct PaintComboBox {
     })
     .bindPopup(this.open, {
       builder: this.menuContent,
-      placement: Placement.Bottom,
+      placement: this.placement,
       popupColor: this.menuGray ? $r('app.color.fluent_solid_bg_tertiary') : $r('app.color.paint_surface_white'),
       radius: this.menuGray ? 8 : 4,
       enableArrow: false,

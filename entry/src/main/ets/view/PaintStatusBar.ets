@@ -4,9 +4,38 @@
 import { paint } from '../model/PaintModel';
 import { IconButton } from './Common';
 import { HSlider } from './widgets/HSlider';
+import { PaintComboBox } from './widgets/ComboBox';
+
+/** 缩放预设值（对齐原版下拉，从大到小）：1000% … 100%、75%、50%、25%、12.5% */
+const ZOOM_PRESET_ITEMS: string[] = [
+  '1000%', '900%', '800%', '700%', '600%', '500%', '400%',
+  '300%', '200%', '100%', '75%', '50%', '25%', '12.5%'
+];
+const ZOOM_MIN: number = 10;
+const ZOOM_MAX: number = 1000;
 
 @ComponentV2
 export struct PaintStatusBar {
+  /** 缩放下拉是否展开（父级持有，便于与菜单/工具栏互斥） */
+  @Local private zoomComboOpen: boolean = false;
+
+  /** 缩放文本：12.5 保留一位小数，其余取整 */
+  private zoomText(): string {
+    return `${Math.round(paint.zoom * 10) / 10}`;
+  }
+
+  private applyZoom(v: number): void {
+    paint.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(v * 10) / 10));
+  }
+
+  /** 编辑态输入的缩放值：仅接受数字（编辑态尾缀 % 已隐藏） */
+  private applyZoomText(s: string): void {
+    const n = Number(s);
+    if (!isNaN(n) && n >= ZOOM_MIN) {
+      this.applyZoom(n);
+    }
+  }
+
   build() {
     Row() {
       Image($r('app.media.paint_canvas_size'))
@@ -32,24 +61,37 @@ export struct PaintStatusBar {
         }
       })
 
-      // 缩放百分比框
-      Row() {
-        Text(`${Math.round(paint.zoom)}%`)
-          .fontSize(12)
-          .fontColor($r('app.color.paint_text_status_secondary'))
-        Image($r('app.media.paint_caret'))
-          .width(8)
-          .height(8)
-          .draggable(false)
-          .margin({ left: 5 })
-      }
-      .height(26)
-      .padding({ left: 10, right: 8 })
-      .borderRadius(5)
-      .border({ width: 1, color: $r('app.color.paint_input_border') })
-      .backgroundColor($r('app.color.paint_surface_white'))
-      .margin({ left: 8 })
-      .alignItems(VerticalAlign.Center)
+      // 缩放百分比：可编辑组合框，菜单从上方弹出（状态栏贴近窗口底缘），预设值对齐原版
+      PaintComboBox({
+        value: this.zoomText(),
+        valueSuffix: '%',
+        items: ZOOM_PRESET_ITEMS,
+        selectedValue: `${this.zoomText()}%`,
+        editable: true,
+        boxWidth: 72,
+        boxHeight: 26,
+        textSize: 12,
+        padLeft: 8,
+        menuWidth: 120,
+        menuPadding: 5,
+        menuItemHeight: 37,
+        menuMaxHeight: 370,
+        placement: Placement.Top,
+        open: this.zoomComboOpen,
+        onOpenChange: (v: boolean) => {
+          this.zoomComboOpen = v;
+        },
+        onPick: (s: string) => {
+          const n = Number(s.substring(0, s.length - 1));
+          if (!isNaN(n)) {
+            this.applyZoom(n);
+          }
+        },
+        onTextChange: (s: string) => {
+          this.applyZoomText(s);
+        }
+      })
+        .margin({ left: 8 })
 
       IconButton({
         icon: $r('app.media.paint_zoom_out'),
@@ -70,7 +112,7 @@ export struct PaintStatusBar {
         },
         len: 130,
         minValue: 10,
-        maxValue: 500,
+        maxValue: 1000,
         step: 5
       })
         .margin({ left: 4, right: 4 })
@@ -80,9 +122,9 @@ export struct PaintStatusBar {
         iconSize: 15,
         btnW: 30,
         btnH: 28,
-        disabled: paint.zoom >= 500,
+        disabled: paint.zoom >= ZOOM_MAX,
         onTap: () => {
-          paint.zoom = Math.min(500, paint.zoom + 10);
+          paint.zoom = Math.min(ZOOM_MAX, paint.zoom + 10);
         }
       })
     }
