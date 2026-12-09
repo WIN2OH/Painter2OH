@@ -25,7 +25,7 @@ export struct PaintStatusBar {
   }
 
   private applyZoom(v: number): void {
-    paint.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(v * 10) / 10));
+    paint.setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(v * 10) / 10)));
   }
 
   /** 编辑态输入的缩放值：仅接受数字（编辑态尾缀 % 已隐藏） */
@@ -49,17 +49,21 @@ export struct PaintStatusBar {
 
       Blank()
 
-      IconButton({
-        icon: $r('app.media.paint_rotate_right'),
-        iconSize: 15,
-        btnW: 30,
-        btnH: 28,
-        onTap: () => {
-          const w = paint.canvasW;
-          paint.canvasW = paint.canvasH;
-          paint.canvasH = w;
-        }
-      })
+      // 适应窗口大小：默认=括号+空心圆，激活=叠加实心圆（PaintIcons E45E/E45D）
+      Stack() {
+        IconButton({
+          icon: $r('app.media.paint_fit_view'),
+          iconOverlay: $r('app.media.paint_fit_view_on'),
+          showOverlay: paint.fitView,
+          iconSize: 15,
+          btnW: 30,
+          btnH: 28,
+          onTap: () => {
+            paint.zoomFit();
+          }
+        })
+      }
+      .bindTips('适应窗口大小',{ enableArrow:false })
 
       // 缩放百分比：可编辑组合框，菜单从上方弹出（状态栏贴近窗口底缘），预设值对齐原版
       PaintComboBox({
@@ -100,7 +104,7 @@ export struct PaintStatusBar {
         btnH: 28,
         disabled: paint.zoom <= 10,
         onTap: () => {
-          paint.zoom = Math.max(10, paint.zoom - 10);
+          paint.setZoom(Math.max(10, paint.zoom - 10));
         }
       })
 
@@ -108,7 +112,7 @@ export struct PaintStatusBar {
       HSlider({
         getValue: (): number => paint.zoom,
         setValue: (v: number): void => {
-          paint.zoom = Math.round(v);
+          paint.setZoom(Math.round(v));
         },
         len: 130,
         minValue: 10,
@@ -124,7 +128,7 @@ export struct PaintStatusBar {
         btnH: 28,
         disabled: paint.zoom >= ZOOM_MAX,
         onTap: () => {
-          paint.zoom = Math.min(ZOOM_MAX, paint.zoom + 10);
+          paint.setZoom(Math.min(ZOOM_MAX, paint.zoom + 10));
         }
       })
     }

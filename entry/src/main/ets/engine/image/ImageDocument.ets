@@ -44,11 +44,11 @@ function pickOpenZoom(): void {
   const vw = paint.viewportW;
   const vh = paint.viewportH;
   if (vw <= 0 || vh <= 0) {
-    paint.zoom = 100;
+    paint.setZoom(100);
     return;
   }
   const k = Math.min(vw / paint.canvasW, vh / paint.canvasH) * 100;
-  paint.zoom = Math.max(10, Math.min(100, Math.floor(k / 5) * 5));
+  paint.setZoom(Math.max(10, Math.min(100, Math.floor(k / 5) * 5)));
 }
 
 /** 打开：画布换成图片像素尺寸，清空历史，图片作为基础命令（可撤销） */

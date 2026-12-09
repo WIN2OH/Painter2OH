@@ -290,6 +290,10 @@ export struct PaintCanvasArea {
         // 视口尺寸上报（查看菜单"适应窗口"缩放用）
         paint.viewportW = Number(newValue.width);
         paint.viewportH = Number(newValue.height);
+        // 适应窗口激活时，视口变化（窗口缩放/状态栏切换等）保持画布完整可见
+        if (paint.fitView) {
+          paint.zoomFit();
+        }
         this.syncOffset();
       })
 

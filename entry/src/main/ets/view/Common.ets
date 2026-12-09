@@ -28,6 +28,9 @@ export const SURFACE = $r('app.color.paint_surface_white');
 @ComponentV2
 export struct IconButton {
   @Param icon: Resource = $r('app.media.paint_caret');
+  /** 叠加在同一按钮上的第二图标（如「适应窗口」激活态的实心圆） */
+  @Param iconOverlay: Resource = $r('app.media.paint_caret');
+  @Param showOverlay: boolean = false;
   @Param iconSize: number = 18;
   @Param btnW: number = 34;
   @Param btnH: number = 34;
@@ -45,6 +48,13 @@ export struct IconButton {
         .height(this.iconSize)
         .draggable(false)
         .opacity(this.disabled ? 0.38 : 1)
+      if (this.showOverlay) {
+        Image(this.iconOverlay)
+          .width(this.iconSize)
+          .height(this.iconSize)
+          .draggable(false)
+          .opacity(this.disabled ? 0.38 : 1)
+      }
     }
     .width(this.btnW)
     .height(this.btnH)
