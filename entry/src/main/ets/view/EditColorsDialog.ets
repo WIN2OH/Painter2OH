@@ -333,13 +333,11 @@ export struct EditColorsDialog {
   }
 
   // ===== 布局 =====
+  // 只按宽度缩放；高度不足由 DialogFrame 的内容区滚动处理（避免整体缩得太小）
   private computeScale(): number {
     const vw = paint.viewportW > 0 ? paint.viewportW : 1280;
-    // 画布视口只是窗口一部分：补上标题栏/命令栏/功能区/状态栏高度（约 310vp）再估算窗口高度
-    const vh = paint.viewportH > 0 ? paint.viewportH + 310 : 900;
     const sx = (vw - 24) / CARD_W;
-    const sy = (vh - 30) / CARD_H;
-    const s = Math.min(1, Math.min(sx, sy));
+    const s = Math.min(1, sx);
     // 接近 1 时不再缩放（缩放下点击坐标会偏移）
     return s > 0.92 ? 1 : Math.max(0.3, s);
   }
