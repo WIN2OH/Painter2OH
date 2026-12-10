@@ -15,6 +15,8 @@ import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { paint, PaintTool } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
 import { commitEditingText } from '../engine/tools/TextTool';
+import { SelectionFloat } from '../engine/selection/SelectionFloat';
+import { Preview } from '../engine/render/Preview';
 import { openImageDocument } from '../engine/image/ImageDocument';
 import { saveImage } from '../engine/export/ImageSaver';
 import { ACCENT } from '../view/Common';
@@ -172,6 +174,10 @@ struct Index {
       } else if (e.keyCode === 66 && paint.textEditing) {
         // Esc：提交编辑中的文字（原版行为）
         commitEditingText();
+      } else if (e.keyCode === 66 && SelectionFloat.active) {
+        // Esc：放弃正在拖动的浮动选区（像素未提交）
+        SelectionFloat.cancel();
+        Preview.clear();
       } else if (e.keyCode === 66 && paint.selectionActive) {
         // Esc：取消选区
         paint.clearSelection();

@@ -252,6 +252,7 @@ export struct PaintCanvasArea {
           // 选区覆盖层（虚线选框 + 句柄 + 旋转手柄；声明式绘制，事件穿透）
           SelectionOverlay({
             active: paint.selectionActive,
+            drafting: paint.selDrafting,
             selX: paint.selX,
             selY: paint.selY,
             selW: paint.selW,

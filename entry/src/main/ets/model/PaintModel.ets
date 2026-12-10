@@ -166,6 +166,8 @@ export class PaintState {
 
   /** 矩形选区（画布像素坐标）；selectionActive=false 表示无选区。宽度/高度为 0 时也视为无选区 */
   @Trace selectionActive: boolean = false;
+  /** 正在拖拽创建新选区：此时只画虚线框，不显示句柄/旋转按钮（松开后才显示） */
+  @Trace selDrafting: boolean = false;
   @Trace selX: number = 0;
   @Trace selY: number = 0;
   @Trace selW: number = 0;
@@ -180,7 +182,10 @@ export class PaintState {
     const ww = x1 - x0;
     const hh = y1 - y0;
     if (ww < 2 || hh < 2) {
-      this.clearSelection();
+      // 拖拽刚开始（尺寸不足）：先置为无选区，但保留 selDrafting（仍在框选中）
+      this.selectionActive = false;
+      this.selW = 0;
+      this.selH = 0;
       return;
     }
     this.selX = x0;
@@ -201,6 +206,7 @@ export class PaintState {
 
   clearSelection(): void {
     this.selectionActive = false;
+    this.selDrafting = false;
     this.selW = 0;
     this.selH = 0;
   }

@@ -4,12 +4,13 @@
  */
 import { ToolSession, RenderContext } from '../PaintCommand';
 import { StrokeRenderers } from './RendererRegistry';
+import { SelectionFloat } from '../selection/SelectionFloat';
 import { paint } from '../../model/PaintModel';
 
 export class Preview {
   static ctx: CanvasRenderingContext2D | null = null;
 
-  /** 清空预览层并重绘当前预览笔画（含缩放变换） */
+  /** 清空预览层并重绘当前预览笔画（含缩放变换）；浮动选区（移动内容）叠加绘制 */
   static render(): void {
     const ctx = Preview.ctx;
     if (ctx === null) {
@@ -21,6 +22,7 @@ export class Preview {
     if (ToolSession.preview !== null) {
       StrokeRenderers.render(ctx, ToolSession.preview);
     }
+    SelectionFloat.renderPreview(ctx);
   }
 
   /** 清空预览层（笔画已提交到主画布后调用） */

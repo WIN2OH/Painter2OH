@@ -8,6 +8,8 @@
 @ComponentV2
 export struct SelectionOverlay {
   @Param active: boolean = false;
+  /** 正在拖拽创建选区：只显示虚线框，暂不显示句柄/旋转按钮 */
+  @Param drafting: boolean = false;
   @Param selX: number = 0;
   @Param selY: number = 0;
   @Param selW: number = 0;
@@ -34,6 +36,8 @@ export struct SelectionOverlay {
           .border({ width: 1, color: Color.Black, style: BorderStyle.Dashed })
           .position({ x: this.px(this.selX), y: this.px(this.selY) })
 
+        // 句柄与旋转按钮：框选过程中不显示（只保留虚线框），松开后才出现
+        if (!this.drafting) {
         // 8 个缩放句柄（左上 / 上中 / 右上 / 左中 / 右中 / 左下 / 下中 / 右下）
         Column()
           .width(7)
@@ -96,6 +100,7 @@ export struct SelectionOverlay {
         .borderRadius(11)
         .backgroundColor(Color.White)
         .position({ x: this.px(this.selX + this.selW / 2) - 11, y: this.px(this.selY) - 28 })
+        }
       }
     }
     .width('100%')
