@@ -20,8 +20,8 @@ struct ColorWell {
           .height(18)
           .fill($r('app.color.paint_color_well_ring'))
         Circle()
-          .width(16)
-          .height(16)
+          .width(17)
+          .height(17)
           .fill(this.color)
       } else {
         Circle()
@@ -80,13 +80,13 @@ export struct ColorsGroup {
 
           Stack() {
             Circle()
-              .width(18)
-              .height(18)
+              .width(24)
+              .height(24)
               .fill(paint.color2)
           }
-          .width(24)
-          .height(24)
-          .borderRadius(12)
+          .width(30)
+          .height(30)
+          .borderRadius(15)
           .backgroundColor(paint.activeColor === 2 ? $r('app.color.paint_accent') : Color.Transparent)
           .border({ width: 1, color: paint.activeColor === 2 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
           .onClick(() => {
@@ -197,13 +197,13 @@ export struct ColorsGroup {
 
             Stack() {
               Circle()
-                .width(18)
-                .height(18)
+                .width(24)
+                .height(24)
                 .fill(paint.color2)
             }
-            .width(24)
-            .height(24)
-            .borderRadius(12)
+            .width(30)
+            .height(30)
+            .borderRadius(15)
             .backgroundColor(paint.activeColor === 2 ? $r('app.color.paint_accent') : Color.Transparent)
             .border({ width: 1, color: paint.activeColor === 2 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
             .onClick(() => {
@@ -222,8 +222,8 @@ export struct ColorsGroup {
                     .height(19)
                     .fill($r('app.color.paint_color_well_ring'))
                   Circle()
-                    .width(17)
-                    .height(17)
+                    .width(18)
+                    .height(18)
                     .fill(c)
                 }
                 .onClick(() => {
@@ -244,8 +244,8 @@ export struct ColorsGroup {
                     .height(19)
                     .fill($r('app.color.paint_color_well_ring'))
                   Circle()
-                    .width(17)
-                    .height(17)
+                    .width(18)
+                    .height(18)
                     .fill(c)
                 }
                 .onClick(() => {
@@ -269,8 +269,8 @@ export struct ColorsGroup {
                       .height(19)
                       .fill($r('app.color.paint_color_well_ring'))
                     Circle()
-                      .width(17)
-                      .height(17)
+                      .width(18)
+                      .height(18)
                       .fill(c)
                   } else {
                     Circle()

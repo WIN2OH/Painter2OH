@@ -4,7 +4,7 @@
  * - 标题 20 SemiBold，内容区左右 25、底 16 内边距；
  * - 底栏为原版 ContentDialog 页脚：`paint_dialog_footer_bg` 背景 + 顶部 1px 分隔线 + 内边距；
  * - 卡片宽度按视口自适应（默认最宽 544）；
- * - 窗口高度不足时卡片限高（窗口内容区 - 24），内容区改为纵向滚动，标题/页脚固定可见。
+ * - 窗口高度不足时卡片限高（窗口内容区 - 48），内容区收缩并纵向滚动；标题/页脚 `flexShrink(0)` 固定不压缩。
  */
 import { paint } from '../../model/PaintModel';
 import { TEXT_MAIN } from '../Common';
@@ -22,7 +22,7 @@ export struct DialogFrame {
   @BuilderParam footerBuilder: () => void = this.emptyFooter;
   /** DialogFrame 自身可用高度（= 窗口内容区高度，由根 Stack onAreaChange 上报） */
   @State private availH: number = 0;
-  /** 标题区 / 页脚实测高度（内容区滚动限高时扣除） */
+  /** 标题区 / 页脚实测高度：两者 flexShrink(0) 不会被压缩，故测量值恒为自然高度 */
   @State private headerH: number = 0;
   @State private footerH: number = 0;
 
@@ -43,12 +43,13 @@ export struct DialogFrame {
     return Math.min(this.cardWidth, Math.max(320, vw - 24));
   }
 
-  /** 卡片最大高度：窗口内容区高度减去上下各 12 留白（父 Stack 本身也以该高度为上限） */
+  /** 卡片最大高度：窗口内容区高度减去上下留白。availH 由根 Stack 上报，含 expandSafeArea 扩展，
+   *  故多留 48（12 视觉留白 + 抵消安全区扩展量），避免卡片底部超出可见窗口。 */
   private cardLayoutMaxH(): number {
     if (this.availH <= 0) {
       return 0;
     }
-    return Math.max(200, this.availH - 24);
+    return Math.max(200, this.availH - 48);
   }
 
   /** 内容区可滚动最大高度（布局坐标） */
@@ -57,7 +58,6 @@ export struct DialogFrame {
     if (layoutMax <= 0) {
       return 0;
     }
-    // 标题/页脚尚未实测时先不限制，避免首帧把内容压扁
     if (this.headerH <= 0 || this.footerH <= 0) {
       return 0;
     }
@@ -79,29 +79,27 @@ export struct DialogFrame {
           .fontColor(TEXT_MAIN)
           .width('100%')
           .padding({ left: 25, right: 25, top: 25, bottom: 28 })
+          .flexShrink(0)
           .onAreaChange((_old: Area, now: Area) => {
             const h = Number(now.height);
             if (h > 0 && Math.abs(h - this.headerH) > 0.5) {
               this.headerH = h;
             }
           })
-        // 内容区：窗口过矮时卡片限高，内容改为可滚动（标题/页脚保持固定）
-        Column() {
-          Scroll() {
-            Column() {
-              this.contentBuilder()
-            }
-            .width('100%')
+        // 内容区：窗口过矮时只让内容区收缩并滚动；标题/页脚 flexShrink(0) 不会被压掉内边距
+        Scroll() {
+          Column() {
+            this.contentBuilder()
           }
           .width('100%')
-          .align(Alignment.Top)
-          .scrollable(ScrollDirection.Vertical)
-          .scrollBar(BarState.Auto)
-          .edgeEffect(EdgeEffect.None)
-          .constraintSize({ maxHeight: this.contentMaxH() > 0 ? this.contentMaxH() : LARGE_MAX })
         }
         .width('100%')
         .padding({ left: 25, right: 25, bottom: 16 })
+        .align(Alignment.Top)
+        .scrollable(ScrollDirection.Vertical)
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.None)
+        .constraintSize({ maxHeight: this.contentMaxH() > 0 ? this.contentMaxH() : LARGE_MAX })
         Row({ space: 8 }) {
           this.footerBuilder()
         }
@@ -109,6 +107,7 @@ export struct DialogFrame {
         .padding({ left: 24, right: 24, top: 20, bottom: 20 })
         .backgroundColor($r('app.color.paint_dialog_footer_bg'))
         .border({ width: { top: 1 }, color: $r('app.color.paint_divider') })
+        .flexShrink(0)
         .onAreaChange((_old: Area, now: Area) => {
           const h = Number(now.height);
           if (h > 0 && Math.abs(h - this.footerH) > 0.5) {
