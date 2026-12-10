@@ -16,7 +16,7 @@ export struct SelectGroup {
         CollapsedItem({
           icon: $r('app.media.paint_rectangular_selection_large'),
           onTap: () => {
-            paint.tool = PaintTool.Select;
+            paint.setTool(PaintTool.Select);
           }
         })
       } else {
@@ -27,7 +27,7 @@ export struct SelectGroup {
           btnH: 38,
           selected: paint.tool === PaintTool.Select,
           onTap: () => {
-            paint.tool = PaintTool.Select;
+            paint.setTool(PaintTool.Select);
           }
         })
       }

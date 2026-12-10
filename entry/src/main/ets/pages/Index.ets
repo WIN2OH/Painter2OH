@@ -172,6 +172,9 @@ struct Index {
       } else if (e.keyCode === 66 && paint.textEditing) {
         // Esc：提交编辑中的文字（原版行为）
         commitEditingText();
+      } else if (e.keyCode === 66 && paint.selectionActive) {
+        // Esc：取消选区
+        paint.clearSelection();
       }
     })
   }

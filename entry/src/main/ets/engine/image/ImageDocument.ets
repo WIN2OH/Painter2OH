@@ -54,6 +54,7 @@ function pickOpenZoom(): void {
 /** 打开：画布换成图片像素尺寸，清空历史，图片作为基础命令（可撤销） */
 function applyDocument(img: DecodedImage): void {
   paint.textEditing = false;
+  paint.clearSelection();
   resetSaveTarget();
   paint.canvasW = img.width;
   paint.canvasH = img.height;

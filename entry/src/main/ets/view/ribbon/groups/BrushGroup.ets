@@ -51,12 +51,12 @@ export struct BrushGroup {
 
   private pick(it: BrushItem): void {
     paint.brushKind = it.kind;
-    paint.tool = PaintTool.Brush;
+    paint.setTool(PaintTool.Brush);
     this.brushPopup = false;
   }
 
   private toggle(): void {
-    paint.tool = PaintTool.Brush;
+    paint.setTool(PaintTool.Brush);
     this.brushPopup = !this.brushPopup;
   }
 

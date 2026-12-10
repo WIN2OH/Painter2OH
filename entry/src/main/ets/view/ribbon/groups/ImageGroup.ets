@@ -29,7 +29,7 @@ export struct ImageGroup {
             btnW: 32,
             btnH: 32,
             onTap: () => {
-              paint.tool = PaintTool.Crop;
+              paint.setTool(PaintTool.Crop);
             }
           })
           CompactDropButton({
@@ -56,7 +56,7 @@ export struct ImageGroup {
           btnW: 32,
           btnH: 32,
           onTap: () => {
-            paint.tool = PaintTool.Resize;
+            paint.setTool(PaintTool.Resize);
           }
         })
         .position({ x: 102, y: 20 })

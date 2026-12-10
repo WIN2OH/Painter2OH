@@ -30,7 +30,7 @@ export struct ToolsGroup {
             btnH: 40,
             selected: paint.tool === PaintTool.Pencil,
             onTap: () => {
-              paint.tool = PaintTool.Pencil;
+              paint.setTool(PaintTool.Pencil);
             }
           })
           IconButton({
@@ -40,7 +40,7 @@ export struct ToolsGroup {
             btnH: 40,
             selected: paint.tool === PaintTool.Fill,
             onTap: () => {
-              paint.tool = PaintTool.Fill;
+              paint.setTool(PaintTool.Fill);
             }
           })
           IconButton({
@@ -50,7 +50,7 @@ export struct ToolsGroup {
             btnH: 40,
             selected: paint.tool === PaintTool.Text,
             onTap: () => {
-              paint.tool = PaintTool.Text;
+              paint.setTool(PaintTool.Text);
             }
           })
         }
@@ -62,7 +62,7 @@ export struct ToolsGroup {
             btnH: 40,
             selected: paint.tool === PaintTool.Eraser,
             onTap: () => {
-              paint.tool = PaintTool.Eraser;
+              paint.setTool(PaintTool.Eraser);
             }
           })
           IconButton({
@@ -72,7 +72,7 @@ export struct ToolsGroup {
             btnH: 40,
             selected: paint.tool === PaintTool.Picker,
             onTap: () => {
-              paint.tool = PaintTool.Picker;
+              paint.setTool(PaintTool.Picker);
             }
           })
           IconButton({
@@ -82,7 +82,7 @@ export struct ToolsGroup {
             btnH: 40,
             selected: paint.tool === PaintTool.Magnifier,
             onTap: () => {
-              paint.tool = PaintTool.Magnifier;
+              paint.setTool(PaintTool.Magnifier);
             }
           })
         }

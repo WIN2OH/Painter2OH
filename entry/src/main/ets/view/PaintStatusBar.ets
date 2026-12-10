@@ -78,14 +78,16 @@ export struct PaintStatusBar {
 
       this.statusSeparator()
 
-      // 选区大小（选择工具尚未实现，先只预留位置）
+      // 选区大小（无选区时为空，列宽保留）
       Image($r('app.media.paint_object_size'))
         .width(12)
         .height(12)
         .draggable(false)
-      Text('')
+      Text(paint.selectionText())
         .fontSize(11)
+        .fontColor($r('app.color.paint_text_status'))
         .width(STATUS_TEXT_W)
+        .maxLines(1)
         .margin({ left: 6 })
 
       this.statusSeparator()

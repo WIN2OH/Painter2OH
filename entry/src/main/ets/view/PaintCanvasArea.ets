@@ -12,6 +12,7 @@ import { StrokeRenderers } from '../engine/render/RendererRegistry';
 import { Preview } from '../engine/render/Preview';
 import { VSlider } from './widgets/VSlider';
 import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
+import { SelectionOverlay } from './SelectionOverlay';
 import { CANVAS_BG, ACCENT } from './Common';
 
 /** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
@@ -248,6 +249,15 @@ export struct PaintCanvasArea {
             .width(paint.canvasW * paint.zoom / 100)
             .height(paint.canvasH * paint.zoom / 100)
             .hitTestBehavior(HitTestMode.Transparent)
+          // 选区覆盖层（虚线选框 + 句柄 + 旋转手柄；声明式绘制，事件穿透）
+          SelectionOverlay({
+            active: paint.selectionActive,
+            selX: paint.selX,
+            selY: paint.selY,
+            selW: paint.selW,
+            selH: paint.selH,
+            zoomRatio: this.scaleFactor()
+          })
           // 画布选择手柄（固定大小，位于画布边角与中点）
           this.handleNode(0, 0)
           this.handleNode(paint.canvasW * paint.zoom / 200 - 3.5, 0)

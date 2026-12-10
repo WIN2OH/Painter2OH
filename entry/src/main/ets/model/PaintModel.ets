@@ -164,6 +164,66 @@ export class PaintState {
     this.mouseOnCanvas = false;
   }
 
+  /** 矩形选区（画布像素坐标）；selectionActive=false 表示无选区。宽度/高度为 0 时也视为无选区 */
+  @Trace selectionActive: boolean = false;
+  @Trace selX: number = 0;
+  @Trace selY: number = 0;
+  @Trace selW: number = 0;
+  @Trace selH: number = 0;
+
+  /** 设置选区（自动 clamp 到画布范围；非法尺寸直接清除选区） */
+  setSelectionRect(x: number, y: number, w: number, h: number): void {
+    const x0 = Math.max(0, Math.min(this.canvasW, Math.floor(Math.min(x, x + w))));
+    const y0 = Math.max(0, Math.min(this.canvasH, Math.floor(Math.min(y, y + h))));
+    const x1 = Math.max(0, Math.min(this.canvasW, Math.ceil(Math.max(x, x + w))));
+    const y1 = Math.max(0, Math.min(this.canvasH, Math.ceil(Math.max(y, y + h))));
+    const ww = x1 - x0;
+    const hh = y1 - y0;
+    if (ww < 2 || hh < 2) {
+      this.clearSelection();
+      return;
+    }
+    this.selX = x0;
+    this.selY = y0;
+    this.selW = ww;
+    this.selH = hh;
+    this.selectionActive = true;
+  }
+
+  /** 只移动选区位置（不改变尺寸，用于拖动选区框） */
+  moveSelectionTo(x: number, y: number): void {
+    if (!this.selectionActive) {
+      return;
+    }
+    this.selX = Math.max(0, Math.min(this.canvasW - this.selW, Math.floor(x)));
+    this.selY = Math.max(0, Math.min(this.canvasH - this.selH, Math.floor(y)));
+  }
+
+  clearSelection(): void {
+    this.selectionActive = false;
+    this.selW = 0;
+    this.selH = 0;
+  }
+
+  /** 状态栏中栏：选区尺寸文本（无选区时为空，列宽仍占位） */
+  selectionText(): string {
+    if (!this.selectionActive) {
+      return '';
+    }
+    return `${this.selW} × ${this.selH}像素`;
+  }
+
+  /** 切换工具：离开选择工具时自动取消选区（原版行为：换工具即放弃选区） */
+  setTool(t: PaintTool): void {
+    if (this.tool === t) {
+      return;
+    }
+    this.tool = t;
+    if (t !== PaintTool.Select) {
+      this.clearSelection();
+    }
+  }
+
   /** 新建文档：恢复默认画布尺寸/缩放/DPI（内容清理由 history.clear 负责） */
   resetDocument(): void {
     this.canvasW = DEFAULT_CANVAS_W;
@@ -171,6 +231,7 @@ export class PaintState {
     this.setZoom(100);
     this.dpi = 120;
     this.textEditing = false;
+    this.clearSelection();
   }
 
   /** 应用图像属性尺寸（w/h 为当前单位；unit: 'px' | 'in' | 'cm'；换算用 DPI） */
@@ -189,6 +250,8 @@ export class PaintState {
     this.canvasW = clamp(pw);
     this.canvasH = clamp(ph);
     this.dpi = d;
+    // 画布尺寸变化后选区失效
+    this.clearSelection();
     // 改画布尺寸属于文档修改（退出/关闭前提示保存）
     this.modified = true;
   }

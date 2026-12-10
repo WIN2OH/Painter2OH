@@ -205,7 +205,7 @@ export struct ShapesGroup {
         CollapsedItem({
           icon: $r('app.media.paint_shapes'),
           onTap: () => {
-            paint.tool = PaintTool.Shape;
+            paint.setTool(PaintTool.Shape);
           }
         })
         Blank()
@@ -228,7 +228,7 @@ export struct ShapesGroup {
                       radius: 4,
                       selected: paint.tool === PaintTool.Shape && paint.shape === item.shape,
                       onTap: () => {
-                        paint.tool = PaintTool.Shape;
+                        paint.setTool(PaintTool.Shape);
                         paint.shape = item.shape;
                       }
                     })
