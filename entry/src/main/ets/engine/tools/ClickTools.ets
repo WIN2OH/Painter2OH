@@ -8,21 +8,35 @@ import { PixelOps } from '../ops/PixelOps';
 import { paint } from '../../model/PaintModel';
 
 export class FillTool extends ToolHandler {
+  isClickType(): boolean {
+    return true;
+  }
+
   onClick(ev: ToolEvent): void {
-    history.execute(new FillCommand(ev.x, ev.y, paint.color1, paint.fillTolerance));
+    // 左键用活动颜色，右键用另一个颜色
+    history.execute(new FillCommand(ev.x, ev.y, paint.primaryColor(ev.secondary), paint.fillTolerance));
   }
 }
 
 export class PickerTool extends ToolHandler {
+  isClickType(): boolean {
+    return true;
+  }
+
   onClick(ev: ToolEvent): void {
     const rc = RenderContext.instance;
     if (rc.ctx === null) {
       return;
     }
     const c = PixelOps.pickColor(rc.ctx, rc.canvasW, rc.canvasH, ev.x, ev.y);
-    if (c !== '') {
-      paint.color1 = c;
-      paint.activeColor = 1;
+    if (c === '') {
+      return;
+    }
+    if (ev.secondary) {
+      // 右键取色写入另一个颜色（不改活动色）
+      paint.setAlternateColor(c);
+    } else {
+      paint.setActiveColor(c);
     }
   }
 }

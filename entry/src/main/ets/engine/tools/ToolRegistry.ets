@@ -8,10 +8,13 @@ import { ToolSession } from '../PaintCommand';
 export class ToolEvent {
   x: number = 0;
   y: number = 0;
+  /** 鼠标右键：使用「另一个颜色」（左键用活动颜色） */
+  secondary: boolean = false;
 
-  constructor(x: number, y: number) {
+  constructor(x: number, y: number, secondary: boolean = false) {
     this.x = x;
     this.y = y;
+    this.secondary = secondary;
   }
 }
 
@@ -33,6 +36,15 @@ export abstract class ToolHandler {
 
   /** 单击（无拖动 tap：填充/取色/文字落点等） */
   onClick(ev: ToolEvent): void {
+  }
+
+  /**
+   * 是否「按下即完成」的单击类工具（填充/取色/文字）。
+   * 鼠标右键不一定会触发 onClick，此类工具在右键按下时直接执行 onClick；
+   * 绘制类工具则走按下/拖动/抬起（右键拖动由画布 onMouse 驱动）。
+   */
+  isClickType(): boolean {
+    return false;
   }
 }
 

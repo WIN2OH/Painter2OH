@@ -24,7 +24,7 @@ export class FreehandTool extends ToolHandler {
     return (1 + paint.brushSize / 100 * 29) * this.widthScale;
   }
 
-  private makeStroke(x: number, y: number): StrokeItem {
+  private makeStroke(x: number, y: number, secondary: boolean): StrokeItem {
     const s = new StrokeItem();
     s.kind = 'pencil';
     s.style = this.style;
@@ -32,7 +32,8 @@ export class FreehandTool extends ToolHandler {
       s.color = '#FFFFFF';
       s.alpha = 1;
     } else {
-      s.color = paint.color1;
+      // 左键用活动颜色，右键用另一个颜色
+      s.color = paint.primaryColor(secondary);
       s.alpha = paint.opacity / 100;
     }
     if (this.style === 'brush') {
@@ -44,7 +45,7 @@ export class FreehandTool extends ToolHandler {
   }
 
   onDown(ev: ToolEvent): void {
-    ToolSession.preview = this.makeStroke(ev.x, ev.y);
+    ToolSession.preview = this.makeStroke(ev.x, ev.y, ev.secondary);
     Preview.render();
   }
 
@@ -69,7 +70,7 @@ export class FreehandTool extends ToolHandler {
   /** 单击也产生一个点（Pan distance 未达阈值时无 onMove） */
   onClick(ev: ToolEvent): void {
     if (ToolSession.preview === null) {
-      ToolSession.preview = this.makeStroke(ev.x, ev.y);
+      ToolSession.preview = this.makeStroke(ev.x, ev.y, ev.secondary);
       history.execute(new StrokeCommand(ToolSession.preview));
       Preview.clear();
     }
@@ -83,12 +84,13 @@ export class ShapeTool extends ToolHandler {
     s.kind = 'shape';
     s.isShape = true;
     s.shape = paint.shape;
-    s.color = paint.color1;
+    // 轮廓/文字用主色（左键=活动色 / 右键=另一个颜色），填充用互补的副色
+    s.color = paint.primaryColor(ev.secondary);
     s.alpha = paint.opacity / 100;
     s.outlineWidth = paint.shapeOutlineWidth;
     s.width = paint.shapeOutlineWidth;
     s.fillMode = paint.shapeFillMode;
-    s.fillColor = paint.color2;
+    s.fillColor = paint.secondaryColor(ev.secondary);
     s.fillSize = paint.shapeFillSize;
     s.x0 = ev.x;
     s.y0 = ev.y;

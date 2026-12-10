@@ -12,11 +12,16 @@ import { history, ToolSession } from '../PaintCommand';
 import { Preview } from '../render/Preview';
 
 export class TextTool extends ToolHandler {
-  /** 单击落点 = 编辑框左上角（原版：点画布出现文本框） */
+  isClickType(): boolean {
+    return true;
+  }
+
+  /** 单击落点 = 编辑框左上角（原版：点画布出现文本框）；右键文字用另一个颜色 */
   onClick(ev: ToolEvent): void {
     paint.textX = ev.x;
     paint.textY = ev.y;
     paint.textStr = '';
+    paint.textSecondary = ev.secondary;
     paint.textEditing = true;
     refreshTextPreview();
   }
@@ -26,7 +31,8 @@ export class TextTool extends ToolHandler {
 function buildEditingItem(): StrokeItem {
   const s = new StrokeItem();
   s.kind = 'text';
-  s.color = paint.color1;
+  // 左键文字用活动颜色 / 右键用另一个颜色；背景恒用互补的副色
+  s.color = paint.primaryColor(paint.textSecondary);
   s.alpha = paint.opacity / 100;
   s.x0 = paint.textX;
   s.y0 = paint.textY;
@@ -39,7 +45,7 @@ function buildEditingItem(): StrokeItem {
   s.strikethrough = paint.strikethrough;
   s.align = paint.textAlign;
   s.bgFill = paint.textBgFill;
-  s.bgColor = paint.color2;
+  s.bgColor = paint.secondaryColor(paint.textSecondary);
   s.boxW = TEXT_BOX_W;
   return s;
 }

@@ -125,6 +125,8 @@ export class PaintState {
   @Trace textY: number = 0;
   /** 编辑中文字内容 */
   @Trace textStr: string = '';
+  /** 本次文字编辑是否由右键发起（右键 = 用另一个颜色，左键 = 用活动颜色） */
+  @Trace textSecondary: boolean = false;
   /** 文字格式（原版文本格式条：字体/字号/加粗/斜体/下划线/删除线/对齐/背景填充） */
   @Trace fontFamily: string = 'HarmonyOS Sans SC';
   @Trace fontSize: number = 24;
@@ -193,6 +195,35 @@ export class PaintState {
       this.color2 = hex;
     } else {
       this.color1 = hex;
+    }
+  }
+
+  /** 当前活动颜色值 */
+  activeColorValue(): string {
+    return this.activeColor === 2 ? this.color2 : this.color1;
+  }
+
+  /** 另一个颜色值（非活动色） */
+  alternateColorValue(): string {
+    return this.activeColor === 2 ? this.color1 : this.color2;
+  }
+
+  /** 主色：左键 = 活动颜色，右键 = 另一个颜色（原版左键用颜色1、右键用颜色2 的等价语义） */
+  primaryColor(secondary: boolean): string {
+    return secondary ? this.alternateColorValue() : this.activeColorValue();
+  }
+
+  /** 副色（形状填充 / 文字背景）：恒与主色互补 */
+  secondaryColor(secondary: boolean): string {
+    return secondary ? this.activeColorValue() : this.alternateColorValue();
+  }
+
+  /** 把颜色写入「另一个颜色」（右键取色） */
+  setAlternateColor(hex: string): void {
+    if (this.activeColor === 2) {
+      this.color1 = hex;
+    } else {
+      this.color2 = hex;
     }
   }
 

@@ -39,6 +39,17 @@ export struct PaintCanvasArea {
   /** 上一次画布内容尺寸（vp）：缩放或图像尺寸变化后把画布重新居中 */
   private lastContentW: number = paint.canvasW * paint.zoom / 100;
   private lastContentH: number = paint.canvasH * paint.zoom / 100;
+  /** 当前鼠标按键是否为右键（按下时更新，拖拽期间有效）：右键 = 用「另一个颜色」绘制 */
+  private mouseRight: boolean = false;
+  /** 最近一次按下的鼠标按键（onClick 在抬手后才触发，需保留下来供单击类工具使用） */
+  private lastRight: boolean = false;
+  /** 右键拖动进行中：右键拖拽由 onMouse 驱动（PanGesture 不保证响应鼠标右键） */
+  private rightDrawing: boolean = false;
+  private rightMoved: boolean = false;
+  private rightDownX: number = 0;
+  private rightDownY: number = 0;
+  /** 右键按下已在 onMouse 中处理：若 onClick 也因右键触发，跳过一次避免重复落笔 */
+  private suppressClick: boolean = false;
 
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
@@ -70,10 +81,38 @@ export struct PaintCanvasArea {
     Preview.render();
   }
 
-  /** 逻辑坐标换算（物理事件 -> 画布逻辑坐标） */
-  private logical(lx: number, ly: number): ToolEvent {
+  /** 逻辑坐标换算（物理事件 -> 画布逻辑坐标）；secondary = 鼠标右键 */
+  private logical(lx: number, ly: number, secondary: boolean = false): ToolEvent {
     const k = this.scaleFactor();
-    return new ToolEvent(lx / k, ly / k);
+    return new ToolEvent(lx / k, ly / k, secondary);
+  }
+
+  /** 画布点击统一入口：文字编辑框外先提交，再交给当前工具单击（左键 / 右键共用） */
+  private tapAt(ev: ToolEvent): void {
+    if (this.insideEditBox(ev.x, ev.y)) {
+      return;
+    }
+    if (paint.textEditing) {
+      commitEditingText();
+    }
+    ToolRegistry.current().onClick(ev);
+  }
+
+  /** 右键按下：单击类工具立即执行，绘制类工具开始笔画（右键拖动由 onMouse 后续驱动） */
+  private beginRight(ev: ToolEvent): void {
+    this.rightDrawing = true;
+    this.rightMoved = false;
+    this.rightDownX = ev.x;
+    this.rightDownY = ev.y;
+    if (paint.textEditing) {
+      commitEditingText();
+    }
+    const h = ToolRegistry.current();
+    if (h.isClickType()) {
+      h.onClick(ev);
+    } else {
+      h.onDown(ev);
+    }
   }
 
   /** 点击是否落在文字编辑框内（逻辑坐标；框内点击交给 TextArea 定位光标） */
@@ -254,27 +293,82 @@ export struct PaintCanvasArea {
           this.recenterAfterResize();
         })
         .onClick((e: ClickEvent) => {
-          const ev = this.logical(e.x, e.y);
-          // 文字编辑中：框内点击交给 TextArea（光标定位）；框外点击提交并在新落点开框
-          if (this.insideEditBox(ev.x, ev.y)) {
+          const right = this.lastRight;
+          // 右键已在 onMouse 按下时处理过：若 onClick 也因右键触发则跳过，避免重复落笔
+          if (right && this.suppressClick) {
+            this.suppressClick = false;
             return;
           }
-          if (paint.textEditing) {
-            commitEditingText();
+          this.suppressClick = false;
+          this.tapAt(this.logical(e.x, e.y, right));
+        })
+        // 鼠标按键：左键 = 活动颜色，右键 = 另一个颜色
+        // 右键按下/拖动/抬起全部由 onMouse 驱动（不依赖 PanGesture 对鼠标右键的响应）
+        .onHover((isHover: boolean) => {
+          // 兜底：右键拖拽中指针移出画布后收不到 Release，按抬起处理，避免笔迹卡在预览态
+          if (!isHover && this.rightDrawing) {
+            this.rightDrawing = false;
+            this.mouseRight = false;
+            ToolRegistry.current().onUp(new ToolEvent(0, 0, true));
           }
-          ToolRegistry.current().onClick(ev);
+        })
+        .onMouse((e: MouseEvent) => {
+          if (e.action === MouseAction.Press) {
+            const right = e.button === MouseButton.Right;
+            this.mouseRight = right;
+            this.lastRight = right;
+            this.suppressClick = right;
+            if (!right) {
+              this.rightDrawing = false;
+              return;
+            }
+            const ev = this.logical(e.x, e.y, true);
+            if (this.insideEditBox(ev.x, ev.y)) {
+              return;
+            }
+            this.beginRight(ev);
+          } else if (e.action === MouseAction.Move) {
+            if (!this.rightDrawing) {
+              return;
+            }
+            const ev = this.logical(e.x, e.y, true);
+            if (!this.rightMoved
+              && Math.abs(ev.x - this.rightDownX) + Math.abs(ev.y - this.rightDownY) > 0.5) {
+              this.rightMoved = true;
+            }
+            if (this.rightMoved) {
+              ToolRegistry.current().onMove(ev);
+            }
+          } else if (e.action === MouseAction.Release) {
+            if (!this.rightDrawing) {
+              return;
+            }
+            this.rightDrawing = false;
+            this.mouseRight = false;
+            // 单击类工具的按下即完成，onUp 为空实现；绘制类在此提交（含零位移的点）
+            ToolRegistry.current().onUp(this.logical(e.x, e.y, true));
+          }
         })
         // priorityGesture：画布拖拽优先于外层 Scroll 滚动（垂直拖拽曾被 Scroll 抢走导致画不出）
         .priorityGesture(
           PanGesture({ fingers: 1, direction: PanDirection.All, distance: 1 })
             .onActionStart((e: GestureEvent) => {
-              ToolRegistry.current().onDown(this.logical(e.fingerList[0].localX, e.fingerList[0].localY));
+              if (this.rightDrawing) {
+                return;
+              }
+              ToolRegistry.current().onDown(this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight));
             })
             .onActionUpdate((e: GestureEvent) => {
-              ToolRegistry.current().onMove(this.logical(e.fingerList[0].localX, e.fingerList[0].localY));
+              if (this.rightDrawing) {
+                return;
+              }
+              ToolRegistry.current().onMove(this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight));
             })
             .onActionEnd(() => {
-              ToolRegistry.current().onUp(new ToolEvent(0, 0));
+              if (this.rightDrawing) {
+                return;
+              }
+              ToolRegistry.current().onUp(new ToolEvent(0, 0, this.mouseRight));
             })
         )
       }
