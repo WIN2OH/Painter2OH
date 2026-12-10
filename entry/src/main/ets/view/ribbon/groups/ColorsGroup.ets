@@ -72,8 +72,8 @@ export struct ColorsGroup {
           .width(30)
           .height(30)
           .borderRadius(15)
-          .backgroundColor(paint.activeColor === 1 ? $r('app.color.paint_accent') : Color.Transparent)
-          .border({ width: 1, color: paint.activeColor === 1 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
+          .backgroundColor(Color.Transparent)
+          .border({ width: 2, color: paint.activeColor === 1 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
           .onClick(() => {
             paint.activeColor = 1;
           })
@@ -87,8 +87,8 @@ export struct ColorsGroup {
           .width(30)
           .height(30)
           .borderRadius(15)
-          .backgroundColor(paint.activeColor === 2 ? $r('app.color.paint_accent') : Color.Transparent)
-          .border({ width: 1, color: paint.activeColor === 2 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
+          .backgroundColor(Color.Transparent)
+          .border({ width: 2, color: paint.activeColor === 2 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
           .onClick(() => {
             paint.activeColor = 2;
           })
@@ -189,8 +189,8 @@ export struct ColorsGroup {
             .width(30)
             .height(30)
             .borderRadius(15)
-            .backgroundColor(paint.activeColor === 1 ? $r('app.color.paint_accent') : Color.Transparent)
-            .border({ width: 1, color: paint.activeColor === 1 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
+            .backgroundColor(Color.Transparent)
+            .border({ width: 2, color: paint.activeColor === 1 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
             .onClick(() => {
               paint.activeColor = 1;
             })
@@ -204,8 +204,8 @@ export struct ColorsGroup {
             .width(30)
             .height(30)
             .borderRadius(15)
-            .backgroundColor(paint.activeColor === 2 ? $r('app.color.paint_accent') : Color.Transparent)
-            .border({ width: 1, color: paint.activeColor === 2 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
+            .backgroundColor(Color.Transparent)
+            .border({ width: 2, color: paint.activeColor === 2 ? $r('app.color.paint_accent') : $r('app.color.paint_color_border') })
             .onClick(() => {
               paint.activeColor = 2;
             })
