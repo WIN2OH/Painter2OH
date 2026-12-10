@@ -1,5 +1,6 @@
 /**
- * 状态栏：画布尺寸 + 旋转画布 / 缩放百分比 / 缩放滑条 / 缩放按钮
+ * 状态栏：鼠标位置 + 选区大小（预留） + 画布尺寸 + 缩放百分比 / 缩放滑条 / 缩放按钮
+ * 几何对齐 UI_Dump\状态栏.txt/.png：图标 12、文字 11fp、文字列宽 100、分隔线 4.8（线 0.8×20.8）。
  */
 import { paint } from '../model/PaintModel';
 import { IconButton } from './Common';
@@ -13,6 +14,8 @@ const ZOOM_PRESET_ITEMS: string[] = [
 ];
 const ZOOM_MIN: number = 10;
 const ZOOM_MAX: number = 1000;
+/** 状态栏文字列宽（原版 Grid 该列 MinWidth=100，文本为空时也占位） */
+const STATUS_TEXT_W: number = 100;
 
 @ComponentV2
 export struct PaintStatusBar {
@@ -36,16 +39,68 @@ export struct PaintStatusBar {
     }
   }
 
+  /** 鼠标位置文本：不在画布上时为空（原版：空白但列宽保留） */
+  private pointerText(): string {
+    if (!paint.mouseOnCanvas) {
+      return '';
+    }
+    return `${paint.mouseX}, ${paint.mouseY}像素`;
+  }
+
+  /** 状态栏分组分隔线：4.8 宽（两侧留白）+ 居中 0.8×20.8 竖线 */
+  @Builder
+  private statusSeparator() {
+    Row() {
+      Column()
+        .width(0.8)
+        .height(20.8)
+        .backgroundColor($r('app.color.paint_divider'))
+    }
+    .width(4.8)
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)
+  }
+
   build() {
     Row() {
+      // 鼠标位置（不在画布上时文本留空）
+      Image($r('app.media.paint_cursor'))
+        .width(12)
+        .height(12)
+        .draggable(false)
+      Text(this.pointerText())
+        .fontSize(11)
+        .fontColor($r('app.color.paint_text_status'))
+        .width(STATUS_TEXT_W)
+        .maxLines(1)
+        .margin({ left: 6 })
+
+      this.statusSeparator()
+
+      // 选区大小（选择工具尚未实现，先只预留位置）
+      Image($r('app.media.paint_object_size'))
+        .width(12)
+        .height(12)
+        .draggable(false)
+      Text('')
+        .fontSize(11)
+        .width(STATUS_TEXT_W)
+        .margin({ left: 6 })
+
+      this.statusSeparator()
+
+      // 画布尺寸
       Image($r('app.media.paint_canvas_size'))
-        .width(13)
-        .height(13)
+        .width(12)
+        .height(12)
         .draggable(false)
       Text(`${paint.canvasW} × ${paint.canvasH}像素`)
-        .fontSize(12)
+        .fontSize(11)
         .fontColor($r('app.color.paint_text_status'))
-        .margin({ left: 7 })
+        .width(STATUS_TEXT_W)
+        .maxLines(1)
+        .margin({ left: 6 })
 
       Blank()
 

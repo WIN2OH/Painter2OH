@@ -306,13 +306,20 @@ export struct PaintCanvasArea {
         // 右键按下/拖动/抬起全部由 onMouse 驱动（不依赖 PanGesture 对鼠标右键的响应）
         .onHover((isHover: boolean) => {
           // 兜底：右键拖拽中指针移出画布后收不到 Release，按抬起处理，避免笔迹卡在预览态
-          if (!isHover && this.rightDrawing) {
-            this.rightDrawing = false;
-            this.mouseRight = false;
-            ToolRegistry.current().onUp(new ToolEvent(0, 0, true));
+          if (!isHover) {
+            if (this.rightDrawing) {
+              this.rightDrawing = false;
+              this.mouseRight = false;
+              ToolRegistry.current().onUp(new ToolEvent(0, 0, true));
+            }
+            // 鼠标离开画布：状态栏位置显示清空
+            paint.clearPointerPos();
           }
         })
         .onMouse((e: MouseEvent) => {
+          // 状态栏「鼠标位置」：画布逻辑像素坐标（随缩放折算）
+          const pos = this.logical(e.x, e.y);
+          paint.setPointerPos(pos.x, pos.y);
           if (e.action === MouseAction.Press) {
             const right = e.button === MouseButton.Right;
             this.mouseRight = right;
@@ -509,6 +516,8 @@ export struct PaintCanvasArea {
       .height('100%')
       .alignItems(VerticalAlign.Center)
       .padding({ left: 12 })
+        // 避免空白部分遮挡绘图区
+      .hitTestBehavior(HitTestMode.Transparent)
       }
     }
     .width('100%')

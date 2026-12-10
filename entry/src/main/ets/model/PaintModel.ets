@@ -142,6 +142,28 @@ export class PaintState {
   /** Ribbon 底缘 y（vp，PaintRibbon onAreaChange 上报；文本格式条浮层定位用） */
   @Trace ribbonBottom: number = 0;
 
+  /** 鼠标是否停留在画布上（状态栏「鼠标位置」显示/清空用） */
+  @Trace mouseOnCanvas: boolean = false;
+  /** 鼠标在画布上的位置（画布逻辑像素，已按缩放折算） */
+  @Trace mouseX: number = 0;
+  @Trace mouseY: number = 0;
+
+  /** 更新鼠标在画布上的位置（像素坐标，clamp 到画布范围） */
+  setPointerPos(x: number, y: number): void {
+    const px = Math.max(0, Math.min(this.canvasW - 1, Math.floor(x)));
+    const py = Math.max(0, Math.min(this.canvasH - 1, Math.floor(y)));
+    if (this.mouseX !== px || this.mouseY !== py) {
+      this.mouseX = px;
+      this.mouseY = py;
+    }
+    this.mouseOnCanvas = true;
+  }
+
+  /** 鼠标离开画布：状态栏位置文本清空 */
+  clearPointerPos(): void {
+    this.mouseOnCanvas = false;
+  }
+
   /** 新建文档：恢复默认画布尺寸/缩放/DPI（内容清理由 history.clear 负责） */
   resetDocument(): void {
     this.canvasW = DEFAULT_CANVAS_W;
