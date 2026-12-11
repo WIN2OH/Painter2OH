@@ -172,6 +172,10 @@ export class PaintState {
   @Trace selY: number = 0;
   @Trace selW: number = 0;
   @Trace selH: number = 0;
+  /** 选择方式：0 = 矩形，1 = 自由格式（自由格式尚未实现，菜单项暂禁用） */
+  @Trace selectionMode: number = 0;
+  /** 透明选择（菜单勾选项）：选区内容保留透明背景；当前仅记录状态，透明语义随浮动选区后续实现 */
+  @Trace transparentSelection: boolean = false;
 
   /** 设置选区（自动 clamp 到画布范围；非法尺寸直接清除选区） */
   setSelectionRect(x: number, y: number, w: number, h: number): void {

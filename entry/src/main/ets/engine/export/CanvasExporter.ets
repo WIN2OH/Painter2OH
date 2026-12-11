@@ -26,6 +26,8 @@ export async function renderDocumentPixelMap(): Promise<image.PixelMap> {
   const d = screenDensity();
   const off = new OffscreenCanvas(w / d, h / d);
   const ctx = off.getContext('2d', new RenderingContextSettings(true));
+  // 与屏幕画布一致：最近邻插值（1:1 重放时保持像素原样，不做平滑）
+  ctx.imageSmoothingEnabled = false;
   // 文档逻辑坐标 → 离屏物理像素：1 逻辑像素 = 1 输出像素
   ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
   ctx.fillStyle = '#FFFFFF';

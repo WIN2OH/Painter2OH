@@ -1,25 +1,221 @@
 /**
- * 选择组：折叠(L1+)时单项下拉
+ * 选择组：矩形选择按钮 + 下方下拉箭头（菜单）；折叠(L1+)时单项下拉。
+ * 菜单对齐 UI_Dump\选择.txt/.png：矩形 / 自由格式 / ─ / 全选 Ctrl+A / 反向选择 / 透明选择 / 删除。
+ * 尚未实现的项（自由格式、反向选择）灰化；透明选择接入状态（勾选可见）。
  */
 import { paint, PaintTool } from '../../../model/PaintModel';
-import { IconButton, GroupCaption } from '../../Common';
+import { IconButton, GroupCaption, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN, TEXT_SUB, DIVIDER } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
+import { selectAllPixels, deleteSelectionContent } from '../../../engine/selection/SelectionCommands';
+
+/** 选择菜单行：图标/勾选槽 + 文字 + 右侧勾选或快捷键（对齐原版 MenuFlyout：行高 33、图标 20） */
+@ComponentV2
+export struct SelectMenuRow {
+  @Param icon: Resource | null = null;
+  @Param label: string = '';
+  @Param shortcut: string = '';
+  /** 现役项：左侧 3×16 强调色胶囊 + 淡灰底（原版 SelectableMenuFlyoutItem 选中态） */
+  @Param selected: boolean = false;
+  /** 右侧对勾（矩形/自由格式 = 当前选择方式） */
+  @Param checked: boolean = false;
+  /** 左侧小对勾（透明选择等开关项；替代图标槽位置） */
+  @Param checkIcon: boolean = false;
+  @Param disabled: boolean = false;
+  @Param onTap: () => void = () => {};
+  @Local private hov: boolean = false;
+
+  build() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Row() {
+        if (this.checkIcon) {
+          // 开关项：勾选时显示 12×12 对勾（原版 MenuFlyoutItem 的勾选槽）
+          Column() {
+            if (this.checked) {
+              SymbolGlyph($r('sys.symbol.checkmark'))
+                .fontSize(12)
+                .fontColor([TEXT_MAIN])
+            }
+          }
+          .width(20)
+          .height(20)
+        } else if (this.icon !== null) {
+          Image(this.icon)
+            .width(20)
+            .height(20)
+            .draggable(false)
+            .opacity(this.disabled ? 0.38 : 1)
+        } else {
+          Column().width(20).height(20)
+        }
+        Text(this.label)
+          .fontSize(14)
+          .fontColor(this.disabled ? TEXT_SUB : TEXT_MAIN)
+          .opacity(this.disabled ? 0.55 : 1)
+          .maxLines(1)
+          .margin({ left: 8 })
+        Blank()
+        if (this.checked && !this.checkIcon) {
+          SymbolGlyph($r('sys.symbol.checkmark'))
+            .fontSize(14)
+            .fontColor([TEXT_MAIN])
+            .margin({ left: 8 })
+        }
+        if (this.shortcut !== '') {
+          Text(this.shortcut)
+            .fontSize(12)
+            .fontColor(TEXT_SUB)
+            .opacity(this.disabled ? 0.55 : 1)
+            .margin({ left: 10 })
+        }
+      }
+      .width('100%')
+      .height(33)
+      .padding({ left: 15, right: 12 })
+      // 选中项常驻淡底（hover 叠加同色，不再额外变化）
+      .backgroundColor(this.selected ? HOVER_BG : Color.Transparent)
+      // 选中指示条：3×16 强调色胶囊（对齐原版 SelectionIndicator：行内 x=3、垂直居中）
+      if (this.selected) {
+        Column()
+          .width(3)
+          .height(16)
+          .borderRadius(2)
+          .backgroundColor(ACCENT)
+          .position({ x: 3, y: 8.5 })
+      }
+    }
+    .width('100%')
+    .height(33)
+    .borderRadius(4)
+    .backgroundColor(this.hov && !this.disabled && !this.selected ? HOVER_BG : Color.Transparent)
+    .hoverEffect(HoverEffect.None)
+    .onHover((h: boolean) => {
+      this.hov = h;
+    })
+    .onClick(() => {
+      if (!this.disabled) {
+        this.onTap();
+      }
+    })
+  }
+}
 
 @ComponentV2
 export struct SelectGroup {
   @Param collapsed: number = 0;
+  @Local private selectPopup: boolean = false;
+  @Local private caretHov: boolean = false;
+
+  /** 矩形选择：切到选择工具 + 矩形方式 */
+  private pickRect(): void {
+    paint.selectionMode = 0;
+    paint.setTool(PaintTool.Select);
+    this.selectPopup = false;
+  }
+
+  private pickAll(): void {
+    selectAllPixels();
+    this.selectPopup = false;
+  }
+
+  private toggleTransparent(): void {
+    paint.transparentSelection = !paint.transparentSelection;
+    this.selectPopup = false;
+  }
+
+  private deleteSel(): void {
+    deleteSelectionContent();
+    this.selectPopup = false;
+  }
+
+  @Builder
+  private selectMenuContent() {
+    Column() {
+      SelectMenuRow({
+        icon: $r('app.media.paint_rectangular_selection_large'),
+        label: '矩形',
+        selected: paint.tool === PaintTool.Select && paint.selectionMode === 0,
+        checked: paint.tool === PaintTool.Select && paint.selectionMode === 0,
+        onTap: () => {
+          this.pickRect();
+        }
+      })
+      SelectMenuRow({
+        icon: $r('app.media.paint_free_form_selection_large'),
+        label: '自由格式',
+        disabled: true
+      })
+      // 分隔线（原版：自由格式与全选之间）
+      Row()
+        .width('100%')
+        .height(1)
+        .backgroundColor(DIVIDER)
+        .margin({ top: 2, bottom: 2 })
+      SelectMenuRow({
+        icon: $r('app.media.paint_select_all'),
+        label: '全选',
+        shortcut: 'Ctrl+A',
+        onTap: () => {
+          this.pickAll();
+        }
+      })
+      SelectMenuRow({
+        icon: $r('app.media.paint_invert_selection'),
+        label: '反向选择',
+        disabled: true
+      })
+      SelectMenuRow({
+        label: '透明选择',
+        checkIcon: true,
+        checked: paint.transparentSelection,
+        onTap: () => {
+          this.toggleTransparent();
+        }
+      })
+      SelectMenuRow({
+        icon: $r('app.media.paint_delete_selection'),
+        label: '删除',
+        shortcut: '删除',
+        disabled: !paint.selectionActive,
+        onTap: () => {
+          this.deleteSel();
+        }
+      })
+    }
+    .width(200)
+    .padding({ top: 6, bottom: 6, left: 15, right: 15 })
+  }
 
   build() {
-    Column() {
-      Blank()
-      if (this.collapsed >= 1) {
-        CollapsedItem({
-          icon: $r('app.media.paint_rectangular_selection_large'),
-          onTap: () => {
-            paint.setTool(PaintTool.Select);
+    if (this.collapsed >= 1) {
+      Column() {
+        Blank()
+        Stack() {
+          CollapsedItem({
+            icon: $r('app.media.paint_rectangular_selection_large'),
+            onTap: () => {
+              this.selectPopup = !this.selectPopup;
+            }
+          })
+        }
+        .bindPopup(this.selectPopup, {
+          builder: this.selectMenuContent,
+          placement: Placement.Bottom,
+          popupColor: SURFACE,
+          enableArrow: false,
+          autoCancel: true,
+          onStateChange: (e: PopupStateChangeParam) => {
+            if (!e.isVisible) {
+              this.selectPopup = false;
+            }
           }
         })
-      } else {
+        Blank()
+        GroupCaption({ label: '选择' })
+      }
+      .height('100%')
+    } else {
+      Column() {
+        Blank()
         IconButton({
           icon: $r('app.media.paint_rectangular_selection_large'),
           iconSize: 22,
@@ -27,13 +223,47 @@ export struct SelectGroup {
           btnH: 38,
           selected: paint.tool === PaintTool.Select,
           onTap: () => {
+            paint.selectionMode = 0;
             paint.setTool(PaintTool.Select);
           }
         })
+        // 下拉箭头条：原版「选择」组图标下方的独立下拉按钮
+        Row() {
+          Image($r('app.media.paint_caret'))
+            .width(12)
+            .height(8)
+            .draggable(false)
+            .opacity(0.9)
+        }
+        .justifyContent(FlexAlign.Center)
+        .width(38)
+        .height(18)
+        .borderRadius(4)
+        .backgroundColor(this.selectPopup ? SURFACE : (this.caretHov ? HOVER_BG : Color.Transparent))
+        .hoverEffect(HoverEffect.None)
+        .onHover((h: boolean) => {
+          this.caretHov = h;
+        })
+        .bindPopup(this.selectPopup, {
+          builder: this.selectMenuContent,
+          placement: Placement.Bottom,
+          popupColor: SURFACE,
+          enableArrow: false,
+          autoCancel: true,
+          onStateChange: (e: PopupStateChangeParam) => {
+            if (!e.isVisible) {
+              this.selectPopup = false;
+            }
+          }
+        })
+        .onClick(() => {
+          // 与系统 light-dismiss 互斥：菜单打开时点外部收起后，第二下才重新展开
+          this.selectPopup = !this.selectPopup;
+        })
+        Blank()
+        GroupCaption({ label: '选择' })
       }
-      Blank()
-      GroupCaption({ label: '选择' })
+      .height('100%')
     }
-    .height('100%')
   }
 }

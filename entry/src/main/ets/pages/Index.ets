@@ -16,6 +16,7 @@ import { paint, PaintTool } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
 import { commitEditingText } from '../engine/tools/TextTool';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
+import { selectAllPixels } from '../engine/selection/SelectionCommands';
 import { Preview } from '../engine/render/Preview';
 import { openImageDocument } from '../engine/image/ImageDocument';
 import { saveImage } from '../engine/export/ImageSaver';
@@ -155,6 +156,9 @@ struct Index {
           saveImage(getContext(this) as common.UIAbilityContext, this.getUIContext(), shiftDown);
         } else if (t === 'e') {
           paint.imagePropsOpen = true;
+        } else if (t === 'a') {
+          // Ctrl+A：全选（与原版一致）
+          selectAllPixels();
         }
         return;
       }

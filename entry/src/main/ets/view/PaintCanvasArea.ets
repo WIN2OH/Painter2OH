@@ -54,6 +54,10 @@ export struct PaintCanvasArea {
 
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
+    // 最近邻插值（像素锯齿）：缩放/移动像素图（图片、选区内容）时不做双线性平滑，
+    // 放大精确编辑时边缘保持硬像素、避免整片模糊，同时比平滑采样更省性能。
+    this.ctx.imageSmoothingEnabled = false;
+    this.previewCtx.imageSmoothingEnabled = false;
     RenderContext.instance.ctx = this.ctx;
     Preview.ctx = this.previewCtx;
     history.subscribe(() => this.onHistoryChange());
@@ -74,6 +78,9 @@ export struct PaintCanvasArea {
   /** 全量重放：清空主画布并按序重放命令栈 */
   private replayAll(): void {
     const z = this.scaleFactor();
+    // 画布尺寸/重建后属性可能复位：每次重放前重申最近邻插值
+    this.ctx.imageSmoothingEnabled = false;
+    this.previewCtx.imageSmoothingEnabled = false;
     this.ctx.setTransform(z, 0, 0, z, 0, 0);
     this.ctx.clearRect(0, 0, paint.canvasW, paint.canvasH);
     for (const cmd of history.undoStack) {
