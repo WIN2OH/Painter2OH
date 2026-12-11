@@ -477,6 +477,23 @@ export struct PaintCanvasArea {
     this.updateCanvasResize(new ToolEvent((sx - left) / this.scaleFactor(), (sy - top) / this.scaleFactor()));
   }
 
+  /** 画布缩放预览左上角（画布坐标 vp）：左/上柄拖动时锚定右/下边，避免其他边跟着动 */
+  private previewOffsetX(): number {
+    const h = this.resizeHandle;
+    if (h === 0 || h === 3 || h === 5) {
+      return (paint.canvasW - this.canvasResizeW) * paint.zoom / 100;
+    }
+    return 0;
+  }
+
+  private previewOffsetY(): number {
+    const h = this.resizeHandle;
+    if (h === 0 || h === 1 || h === 2) {
+      return (paint.canvasH - this.canvasResizeH) * paint.zoom / 100;
+    }
+    return 0;
+  }
+
   build() {
     Stack({ alignContent: Alignment.Start }) {
       // 画布 + 自定义滚动条：滚动条占 12vp，不遮挡画布内容
@@ -515,6 +532,7 @@ export struct PaintCanvasArea {
               .width(this.canvasResizeW * paint.zoom / 100)
               .height(this.canvasResizeH * paint.zoom / 100)
               .border({ width: 1, color: ACCENT, style: BorderStyle.Dashed })
+              .position({ x: this.previewOffsetX(), y: this.previewOffsetY() })
               .hitTestBehavior(HitTestMode.None)
           }
           // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区时隐藏）

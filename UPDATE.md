@@ -4,6 +4,9 @@
 
 ## 更新记录
 
+2026-12-11 修正画布缩放「拖动过程对称显示」bug（用户反馈）：预览虚线框此前是画布 Stack 的普通子节点（未加 position），Stack 默认居中 → 拖动任一边时虚线框在旧画布内**居中**出现、左右/上下两边同时变化（最终尺寸正确但过程错误）。修法：预览框按手柄锚点定位——previewOffsetX/Y()：左/上柄拖动时 x=(canvasW-预览W)*zoom、y=(canvasH-预览H)*zoom（锚定右/下边不动），右/下柄为 0；.position({x,y}) 后拖左边只动左边、右边保持。用临时固定 
+esizeHandle=3, canvasResizeW=canvasW+200 验证：虚线右缘与画布右缘重合、只向左扩展（shots/prevdbg）；正常拖动与尺寸落库回归通过。
+
 2026-12-11 画布控制柄缩放进入历史（可撤销/重做）：新增 ngine/commands/CanvasResizeCommand.ets（apply=切到新 canvasW/H 并清选区，revert=恢复旧尺寸；重绘由 Canvas.onAreaChange→replayAll 完成），PaintCanvasArea.commitCanvasResize() 不再直调 pplyImageSize，改为 history.execute(new CanvasResizeCommand(旧W,旧H,新W,新H))。实测 50%：拖右下柄 1152×648→1346×784，撤销回 1152×648、重做回 1346×784；先画线再缩放后撤销缩放，线保留且尺寸回退（shots/hr01_undo_draw、hr02_undo_resize_keeps_stroke）。
 
 2026-12-11 画布控制柄外观修正（用户反馈）：改为与原版一致的**白底 + 1px 黑边** 7×7 方柄（此前是深灰实心），且**完整显示在画布外侧**（左/上柄内边缘贴画布边：x=-7 或 y=-7；右/下柄从画布边开始），不再压住绘图区。实现坑：句柄作为画布 Stack 的子节点画在父 bounds 之外，渲染可见但**收不到触摸**（canvas 的 PanGesture 命中不到）→ 画布柄拖动改由外层 Scroll.onTouch 接管：用视口坐标按「画布居中矩形 ±3.5」算 8 个柄位置，命中后进入 dragMode=2（预览虚线、松手 applyImageSize）。实测：右下柄外侧拖动 1152×648→1346×784、左上柄外侧拖动→1402×841；选区柄缩放回归正常（shots/hd07_outside、hd09_resized3、hd11_corner_zoom、hd10_sel_check）。
