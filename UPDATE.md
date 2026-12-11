@@ -4,6 +4,9 @@
 
 ## 更新记录
 
+2026-12-11 控制柄可拖动（选区 8 柄缩放 + 画布 8 柄调整画布大小）：交互统一走 PaintCanvasArea 的 priorityGesture(PanGesture) 状态机 dragMode（0=工具、1=选区缩放、2=画布缩放）。按下时先用 
+earestHandle() 命中（屏幕半径 10vp，换算到画布逻辑 10/zoom）：选区激活时测 8 个选区句柄（selectionHandlePoints），无选区时测 8 个画布句柄（canvasHandlePoints，画布逻辑 0/中线/边）。**选区缩放**：记录起始矩形与句柄索引，拖动中实时 pplySelectionResize()——按句柄移动对应边、对角/对边为锚点，clamp 到画布且最小 2×2，最后 paint.setSelectionRect（状态栏/覆盖层同步）。**画布缩放**：拖动只更新虚线预览 canvasResizeW/H（画布左上角为锚点，左/上柄反向），松手 paint.applyImageSize(w,h,'px',paint.dpi) 统一改尺寸（清选区、标脏）；拖动超过画布时预览可见。画布句柄改为**8 个显式 Rect 节点**（@Builder 带参连续调用会叠成一个的坑），中心跨在边框上（-3.5 / 边-3.5），有选区时隐藏。实测 50%：8 个画布句柄齐全、拖右下柄 1152×648→1350×789（状态栏同步）；绘制后框选 627×418，拖右下载荷外扩→832×573（句柄随新框重排）（shots/hd02_handles8、hd03_canvas_resized、hd05_sel、hd06_sel_resized）。
+
 2026-12-11 点画布外空白区自动取消选区：在 PaintCanvasArea 的 Scroll 上加 onClick——仅当画布完整小于视口（cw<=viewportW && ch<=viewportH，即四周存在灰底空白、无滚动）时，按居中矩形 left=(viewportW-cw)/2, top=(viewportH-ch)/2 判断点击是否落在画布外；在画布外则 SelectionFloat.cancel()+Preview.clear()（若有浮动）并 paint.clearSelection()。不用全局坐标/滚动偏移，避免滚动后坐标失效；画布内点击由画布自身 onClick 处理（即便事件冒泡到 Scroll，矩形判断也会放行）。实测 50% 缩放下框选后点下方灰底空白：选框/句柄消失、状态栏选区尺寸清空（shots/bc09_sel2、bc10_cleared2）。
 
 2026-12-11 透明选择（选择工具菜单项落地）：语义按原版——**默认（关闭）移动选区时连同白色背景一起搬运**，开启后只搬像素、白底透明（移动块不再遮挡下层内容）。实现关键：画布 getPixelMap 得到的是**透明底**像素（白色来自 Canvas 组件背景），所以默认行为需要在 SelectionFloat.begin() 捕获后调 lattenToWhite()：逐像素按 src over white 展平（

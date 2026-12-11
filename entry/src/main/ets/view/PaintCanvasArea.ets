@@ -52,6 +52,20 @@ export struct PaintCanvasArea {
   private rightDownY: number = 0;
   /** 右键按下已在 onMouse 中处理：若 onClick 也因右键触发，跳过一次避免重复落笔 */
   private suppressClick: boolean = false;
+  /** 拖拽模式：0=工具手势，1=选区缩放，2=画布缩放 */
+  private dragMode: number = 0;
+  /** 缩放句柄索引：0 左上/1 上/2 右上/3 左/4 右/5 左下/6 下/7 右下 */
+  private resizeHandle: number = -1;
+  private resizeStartX: number = 0;
+  private resizeStartY: number = 0;
+  private resizeBaseX: number = 0;
+  private resizeBaseY: number = 0;
+  private resizeBaseW: number = 0;
+  private resizeBaseH: number = 0;
+  /** 画布缩放拖动中的预览尺寸（画布逻辑像素；松手才应用） */
+  @Local private canvasResizeActive: boolean = false;
+  @Local private canvasResizeW: number = 0;
+  @Local private canvasResizeH: number = 0;
 
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
@@ -228,11 +242,182 @@ export struct PaintCanvasArea {
     }, 300);
   }
 
-  @Builder
-  private handleNode(posX: number, posY: number) {
-    Rect({ width: 7, height: 7 })
-      .fill($r('app.color.paint_canvas_fill'))
-      .position({ x: posX, y: posY })
+  /** 就近命中 8 个句柄（坐标数组顺序：左上/上/右上/左/右/左下/下/右下），半径单位画布逻辑像素 */
+  private nearestHandle(ev: ToolEvent, pts: number[][], radius: number): number {
+    let best = -1;
+    let bestD = radius;
+    for (let i = 0; i < pts.length; i++) {
+      const dx = ev.x - pts[i][0];
+      const dy = ev.y - pts[i][1];
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d <= bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /** 选区 8 个缩放句柄的位置（画布逻辑坐标） */
+  private selectionHandlePoints(): number[][] {
+    const x0 = paint.selX;
+    const y0 = paint.selY;
+    const x1 = paint.selX + paint.selW;
+    const y1 = paint.selY + paint.selH;
+    const xm = x0 + paint.selW / 2;
+    const ym = y0 + paint.selH / 2;
+    return [[x0, y0], [xm, y0], [x1, y0], [x0, ym], [x1, ym], [x0, y1], [xm, y1], [x1, y1]];
+  }
+
+  /** 画布 8 个缩放句柄的位置（画布逻辑坐标；显示在画布边框上） */
+  private canvasHandlePoints(): number[][] {
+    const w = paint.canvasW;
+    const h = paint.canvasH;
+    return [[0, 0], [w / 2, 0], [w, 0], [0, h / 2], [w, h / 2], [0, h], [w / 2, h], [w, h]];
+  }
+
+  /** 判断按下点是否抓住句柄；抓住则进入对应拖拽模式（返回 true 表示已接管本次手势） */
+  private beginHandleDrag(ev: ToolEvent): boolean {
+    const radius = 10 / this.scaleFactor();
+    if (paint.selectionActive && !paint.selDrafting) {
+      const si = this.nearestHandle(ev, this.selectionHandlePoints(), radius);
+      if (si >= 0) {
+        this.dragMode = 1;
+        this.resizeHandle = si;
+        this.resizeStartX = ev.x;
+        this.resizeStartY = ev.y;
+        this.resizeBaseX = paint.selX;
+        this.resizeBaseY = paint.selY;
+        this.resizeBaseW = paint.selW;
+        this.resizeBaseH = paint.selH;
+        return true;
+      }
+    }
+    if (!paint.selectionActive) {
+      const ci = this.nearestHandle(ev, this.canvasHandlePoints(), radius);
+      if (ci >= 0) {
+        this.dragMode = 2;
+        this.resizeHandle = ci;
+        this.resizeStartX = ev.x;
+        this.resizeStartY = ev.y;
+        this.resizeBaseW = paint.canvasW;
+        this.resizeBaseH = paint.canvasH;
+        this.canvasResizeW = paint.canvasW;
+        this.canvasResizeH = paint.canvasH;
+        this.canvasResizeActive = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 拖动选区句柄：以对角/对边为锚点缩放选区（实时更新） */
+  private applySelectionResize(ev: ToolEvent): void {
+    const dx = ev.x - this.resizeStartX;
+    const dy = ev.y - this.resizeStartY;
+    let x = this.resizeBaseX;
+    let y = this.resizeBaseY;
+    let w = this.resizeBaseW;
+    let h = this.resizeBaseH;
+    switch (this.resizeHandle) {
+      case 0:
+        x = this.resizeBaseX + dx;
+        y = this.resizeBaseY + dy;
+        w = this.resizeBaseW - dx;
+        h = this.resizeBaseH - dy;
+        break;
+      case 1:
+        y = this.resizeBaseY + dy;
+        h = this.resizeBaseH - dy;
+        break;
+      case 2:
+        y = this.resizeBaseY + dy;
+        w = this.resizeBaseW + dx;
+        h = this.resizeBaseH - dy;
+        break;
+      case 3:
+        x = this.resizeBaseX + dx;
+        w = this.resizeBaseW - dx;
+        break;
+      case 4:
+        w = this.resizeBaseW + dx;
+        break;
+      case 5:
+        x = this.resizeBaseX + dx;
+        w = this.resizeBaseW - dx;
+        h = this.resizeBaseH + dy;
+        break;
+      case 6:
+        h = this.resizeBaseH + dy;
+        break;
+      case 7:
+        w = this.resizeBaseW + dx;
+        h = this.resizeBaseH + dy;
+        break;
+      default:
+        break;
+    }
+    let x0 = Math.min(x, x + w);
+    let x1 = Math.max(x, x + w);
+    let y0 = Math.min(y, y + h);
+    let y1 = Math.max(y, y + h);
+    x0 = Math.max(0, Math.min(paint.canvasW - 2, x0));
+    y0 = Math.max(0, Math.min(paint.canvasH - 2, y0));
+    x1 = Math.max(x0 + 2, Math.min(paint.canvasW, x1));
+    y1 = Math.max(y0 + 2, Math.min(paint.canvasH, y1));
+    paint.setSelectionRect(x0, y0, x1 - x0, y1 - y0);
+  }
+
+  /** 拖动画布句柄：更新预览尺寸（右/下边自然增减；左/上边反向，画布左上角为锚点） */
+  private updateCanvasResize(ev: ToolEvent): void {
+    const dx = ev.x - this.resizeStartX;
+    const dy = ev.y - this.resizeStartY;
+    let w = this.resizeBaseW;
+    let h = this.resizeBaseH;
+    switch (this.resizeHandle) {
+      case 0:
+        w = this.resizeBaseW - dx;
+        h = this.resizeBaseH - dy;
+        break;
+      case 1:
+        h = this.resizeBaseH - dy;
+        break;
+      case 2:
+        w = this.resizeBaseW + dx;
+        h = this.resizeBaseH - dy;
+        break;
+      case 3:
+        w = this.resizeBaseW - dx;
+        break;
+      case 4:
+        w = this.resizeBaseW + dx;
+        break;
+      case 5:
+        w = this.resizeBaseW - dx;
+        h = this.resizeBaseH + dy;
+        break;
+      case 6:
+        h = this.resizeBaseH + dy;
+        break;
+      case 7:
+        w = this.resizeBaseW + dx;
+        h = this.resizeBaseH + dy;
+        break;
+      default:
+        break;
+    }
+    this.canvasResizeW = Math.max(10, Math.min(10000, Math.round(w)));
+    this.canvasResizeH = Math.max(10, Math.min(10000, Math.round(h)));
+  }
+
+  /** 松手应用画布尺寸（走统一的 applyImageSize：清选区、标脏） */
+  private commitCanvasResize(): void {
+    this.canvasResizeActive = false;
+    this.dragMode = 0;
+    this.resizeHandle = -1;
+    if (this.canvasResizeW !== paint.canvasW || this.canvasResizeH !== paint.canvasH) {
+      paint.applyImageSize(this.canvasResizeW, this.canvasResizeH, 'px', paint.dpi);
+    }
   }
 
   build() {
@@ -267,15 +452,37 @@ export struct PaintCanvasArea {
             selH: paint.selH,
             zoomRatio: this.scaleFactor()
           })
-          // 画布选择手柄（固定大小，位于画布边角与中点）
-          this.handleNode(0, 0)
-          this.handleNode(paint.canvasW * paint.zoom / 200 - 3.5, 0)
-          this.handleNode(paint.canvasW * paint.zoom / 100 - 7, 0)
-          this.handleNode(0, paint.canvasH * paint.zoom / 200 - 3.5)
-          this.handleNode(paint.canvasW * paint.zoom / 100 - 7, paint.canvasH * paint.zoom / 200 - 3.5)
-          this.handleNode(0, paint.canvasH * paint.zoom / 100 - 7)
-          this.handleNode(paint.canvasW * paint.zoom / 200 - 3.5, paint.canvasH * paint.zoom / 100 - 7)
-          this.handleNode(paint.canvasW * paint.zoom / 100 - 7, paint.canvasH * paint.zoom / 100 - 7)
+          // 画布缩放预览（拖动中显示虚线目标范围，松手才应用尺寸）
+          if (this.canvasResizeActive) {
+            Column()
+              .width(this.canvasResizeW * paint.zoom / 100)
+              .height(this.canvasResizeH * paint.zoom / 100)
+              .border({ width: 1, color: ACCENT, style: BorderStyle.Dashed })
+              .hitTestBehavior(HitTestMode.None)
+          }
+          // 画布缩放手柄（固定 7×7，中心跨在画布边框上；有选区时隐藏）
+          // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
+          if (!paint.selectionActive) {
+            // 左上 / 上中 / 右上
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: -3.5, y: -3.5 })
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: -3.5 })
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: paint.canvasW * paint.zoom / 100 - 3.5, y: -3.5 })
+            // 左中 / 右中
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: -3.5, y: paint.canvasH * paint.zoom / 200 - 3.5 })
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: paint.canvasW * paint.zoom / 100 - 3.5, y: paint.canvasH * paint.zoom / 200 - 3.5 })
+            // 左下 / 下中 / 右下
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: -3.5, y: paint.canvasH * paint.zoom / 100 - 3.5 })
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: paint.canvasH * paint.zoom / 100 - 3.5 })
+            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
+              .position({ x: paint.canvasW * paint.zoom / 100 - 3.5, y: paint.canvasH * paint.zoom / 100 - 3.5 })
+          }
           // 文字编辑框（原版：虚线边框 + 闪烁光标；格式实时跟随文本格式条）
           // 文字本体由预览层渲染（与提交渲染器同一路径，两态逐像素一致）；
           // TextArea 仅承载输入与光标：文字透明、背景透明、px2fp 强制像素字号（免受系统字体缩放影响）。
@@ -382,19 +589,51 @@ export struct PaintCanvasArea {
               if (this.rightDrawing) {
                 return;
               }
-              ToolRegistry.current().onDown(this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight));
+              const ev = this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight);
+              // 句柄优先：选区缩放 / 画布缩放（不进入工具手势）
+              if (this.beginHandleDrag(ev)) {
+                return;
+              }
+              this.dragMode = 0;
+              ToolRegistry.current().onDown(ev);
             })
             .onActionUpdate((e: GestureEvent) => {
               if (this.rightDrawing) {
                 return;
               }
-              ToolRegistry.current().onMove(this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight));
+              const ev = this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight);
+              if (this.dragMode === 1) {
+                this.applySelectionResize(ev);
+                return;
+              }
+              if (this.dragMode === 2) {
+                this.updateCanvasResize(ev);
+                return;
+              }
+              ToolRegistry.current().onMove(ev);
             })
             .onActionEnd(() => {
               if (this.rightDrawing) {
                 return;
               }
+              if (this.dragMode === 1) {
+                this.dragMode = 0;
+                this.resizeHandle = -1;
+                return;
+              }
+              if (this.dragMode === 2) {
+                this.commitCanvasResize();
+                return;
+              }
+              this.dragMode = 0;
               ToolRegistry.current().onUp(new ToolEvent(0, 0, this.mouseRight));
+            })
+            .onActionCancel(() => {
+              if (this.dragMode === 2) {
+                this.commitCanvasResize();
+              }
+              this.dragMode = 0;
+              this.resizeHandle = -1;
             })
         )
       }
