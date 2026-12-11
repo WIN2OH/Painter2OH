@@ -40,6 +40,7 @@ export struct SelectMenuRow {
           }
           .width(20)
           .height(20)
+          .justifyContent(FlexAlign.Center)
         } else if (this.icon !== null) {
           Image(this.icon)
             .width(20)
