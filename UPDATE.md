@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-11 点画布外空白区自动取消选区：在 PaintCanvasArea 的 Scroll 上加 onClick——仅当画布完整小于视口（cw<=viewportW && ch<=viewportH，即四周存在灰底空白、无滚动）时，按居中矩形 left=(viewportW-cw)/2, top=(viewportH-ch)/2 判断点击是否落在画布外；在画布外则 SelectionFloat.cancel()+Preview.clear()（若有浮动）并 paint.clearSelection()。不用全局坐标/滚动偏移，避免滚动后坐标失效；画布内点击由画布自身 onClick 处理（即便事件冒泡到 Scroll，矩形判断也会放行）。实测 50% 缩放下框选后点下方灰底空白：选框/句柄消失、状态栏选区尺寸清空（shots/bc09_sel2、bc10_cleared2）。
+
 2026-12-11 透明选择（选择工具菜单项落地）：语义按原版——**默认（关闭）移动选区时连同白色背景一起搬运**，开启后只搬像素、白底透明（移动块不再遮挡下层内容）。实现关键：画布 getPixelMap 得到的是**透明底**像素（白色来自 Canvas 组件背景），所以默认行为需要在 SelectionFloat.begin() 捕获后调 lattenToWhite()：逐像素按 src over white 展平（
 gb + (255-a)、=255），预乘/直通 alpha 两种布局结果一致；开启 paint.transparentSelection 则保留原始 alpha。仅处理 4 字节/像素（RGBA/BGRA），其他格式跳过；读写失败退化为透明搬运。
 eadPixelsToBufferSync/writeBufferToPixelsSync + getBytesNumberPerRow 按行处理（行可能有 padding）。实测 2400×1400：同一段竖笔画跨过横线移动——关闭时横线在选区宽度内被白块整段遮住（缝隙 1331–1570 仅剩笔画交叉处），开启时横线在选区白底区域完整可见（无缝隙），见 shots/ts02_off_gap、ts03_on_intact、ts05_on_clean、ts06_off_clean。

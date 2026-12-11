@@ -10,6 +10,7 @@ import { AllTools } from '../engine/tools/AllTools';
 import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
 import { StrokeRenderers } from '../engine/render/RendererRegistry';
 import { Preview } from '../engine/render/Preview';
+import { SelectionFloat } from '../engine/selection/SelectionFloat';
 import { VSlider } from './widgets/VSlider';
 import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
 import { SelectionOverlay } from './SelectionOverlay';
@@ -405,6 +406,30 @@ export struct PaintCanvasArea {
       .align(Alignment.Center)
       .edgeEffect(EdgeEffect.None)
       .onDidScroll(() => this.syncOffset())
+      // 点画布外空白区：自动取消选区（原版行为）。
+      // 仅在画布完整小于视口（无滚动、画布居中）时存在「空白区」，按居中矩形判断即可，
+      // 不依赖滚动偏移/全局坐标，避免滚动后坐标失效。
+      .onClick((e: ClickEvent) => {
+        if (!paint.selectionActive && !SelectionFloat.active) {
+          return;
+        }
+        const cw = paint.canvasW * paint.zoom / 100;
+        const ch = paint.canvasH * paint.zoom / 100;
+        if (cw > paint.viewportW || ch > paint.viewportH) {
+          return;
+        }
+        const left = (paint.viewportW - cw) / 2;
+        const top = (paint.viewportH - ch) / 2;
+        const inside = e.x >= left && e.x <= left + cw && e.y >= top && e.y <= top + ch;
+        if (inside) {
+          return;
+        }
+        if (SelectionFloat.active) {
+          SelectionFloat.cancel();
+          Preview.clear();
+        }
+        paint.clearSelection();
+      })
       .onAreaChange((_oldValue: Area, newValue: Area) => {
         // 视口尺寸上报（查看菜单"适应窗口"缩放用）
         paint.viewportW = Number(newValue.width);
