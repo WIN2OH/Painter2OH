@@ -8,17 +8,19 @@ import { IconButton, GroupCaption, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN, TEXT_SU
 import { CollapsedItem } from '../CollapsedItem';
 import { selectAllPixels, deleteSelectionContent } from '../../../engine/selection/SelectionCommands';
 
-/** 选择菜单行：图标/勾选槽 + 文字 + 右侧勾选或快捷键（对齐原版 MenuFlyout：行高 33、图标 20） */
+/** 选择菜单行（对齐 UI_Dump\选择.txt：面板 176、行宽 174、图标 20 @x30、文字 @x58、无右侧对勾） */
 @ComponentV2
 export struct SelectMenuRow {
   @Param icon: Resource | null = null;
   @Param label: string = '';
   @Param shortcut: string = '';
-  /** 现役项：左侧 3×16 强调色胶囊 + 淡灰底（原版 SelectableMenuFlyoutItem 选中态） */
+  /** 行高（dump：矩形/自由格式 30、透明选择 28、其余 33） */
+  @Param rowH: number = 33;
+  /** 现役项：左侧 3×16 强调色胶囊 + 淡灰底（原版 SelectableMenuFlyoutItem） */
   @Param selected: boolean = false;
-  /** 右侧对勾（矩形/自由格式 = 当前选择方式） */
+  /** 开关项勾选态（透明选择） */
   @Param checked: boolean = false;
-  /** 左侧小对勾（透明选择等开关项；替代图标槽位置） */
+  /** 左侧小对勾槽（替代图标位） */
   @Param checkIcon: boolean = false;
   @Param disabled: boolean = false;
   @Param onTap: () => void = () => {};
@@ -54,12 +56,6 @@ export struct SelectMenuRow {
           .maxLines(1)
           .margin({ left: 8 })
         Blank()
-        if (this.checked && !this.checkIcon) {
-          SymbolGlyph($r('sys.symbol.checkmark'))
-            .fontSize(14)
-            .fontColor([TEXT_MAIN])
-            .margin({ left: 8 })
-        }
         if (this.shortcut !== '') {
           Text(this.shortcut)
             .fontSize(12)
@@ -69,24 +65,24 @@ export struct SelectMenuRow {
         }
       }
       .width('100%')
-      .height(33)
-      .padding({ left: 15, right: 12 })
-      // 选中项常驻淡底（hover 叠加同色，不再额外变化）
-      .backgroundColor(this.selected ? HOVER_BG : Color.Transparent)
-      // 选中指示条：3×16 强调色胶囊（对齐原版 SelectionIndicator：行内 x=3、垂直居中）
+      .height(this.rowH)
+      // 行内边距对齐 dump：面板 12→行 13（1px），行内左 17 → 图标 30；右侧 14 → 快捷键右缘 173
+      .padding({ left: 17, right: 14 })
+      .borderRadius(4)
+      // hover / 选中都带 4vp 圆角
+      .backgroundColor(this.selected ? HOVER_BG : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
+      // 选中指示条：3×16 强调色胶囊（dump：行左缘外 5px、垂直居中）
       if (this.selected) {
         Column()
           .width(3)
           .height(16)
           .borderRadius(2)
           .backgroundColor(ACCENT)
-          .position({ x: 3, y: 8.5 })
+          .position({ x: 5, y: (this.rowH - 16) / 2 })
       }
     }
     .width('100%')
-    .height(33)
-    .borderRadius(4)
-    .backgroundColor(this.hov && !this.disabled && !this.selected ? HOVER_BG : Color.Transparent)
+    .height(this.rowH)
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;
@@ -133,8 +129,8 @@ export struct SelectGroup {
       SelectMenuRow({
         icon: $r('app.media.paint_rectangular_selection_large'),
         label: '矩形',
+        rowH: 30,
         selected: paint.tool === PaintTool.Select && paint.selectionMode === 0,
-        checked: paint.tool === PaintTool.Select && paint.selectionMode === 0,
         onTap: () => {
           this.pickRect();
         }
@@ -142,6 +138,7 @@ export struct SelectGroup {
       SelectMenuRow({
         icon: $r('app.media.paint_free_form_selection_large'),
         label: '自由格式',
+        rowH: 30,
         disabled: true
       })
       // 分隔线（原版：自由格式与全选之间）
@@ -149,7 +146,7 @@ export struct SelectGroup {
         .width('100%')
         .height(1)
         .backgroundColor(DIVIDER)
-        .margin({ top: 2, bottom: 2 })
+        .margin({ top: 1, bottom: 1 })
       SelectMenuRow({
         icon: $r('app.media.paint_select_all'),
         label: '全选',
@@ -165,6 +162,7 @@ export struct SelectGroup {
       })
       SelectMenuRow({
         label: '透明选择',
+        rowH: 28,
         checkIcon: true,
         checked: paint.transparentSelection,
         onTap: () => {
@@ -181,8 +179,8 @@ export struct SelectGroup {
         }
       })
     }
-    .width(200)
-    .padding({ top: 6, bottom: 6, left: 15, right: 15 })
+    .width(176)
+    .padding({ top: 6, bottom: 6, left: 1, right: 1 })
   }
 
   build() {
