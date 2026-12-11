@@ -11,6 +11,7 @@ import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool'
 import { StrokeRenderers } from '../engine/render/RendererRegistry';
 import { Preview } from '../engine/render/Preview';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
+import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
 import { VSlider } from './widgets/VSlider';
 import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
 import { SelectionOverlay } from './SelectionOverlay';
@@ -410,13 +411,14 @@ export struct PaintCanvasArea {
     this.canvasResizeH = Math.max(10, Math.min(10000, Math.round(h)));
   }
 
-  /** 松手应用画布尺寸（走统一的 applyImageSize：清选区、标脏） */
+  /** 松手应用画布尺寸（进入历史：可撤销/重做） */
   private commitCanvasResize(): void {
     this.canvasResizeActive = false;
     this.dragMode = 0;
     this.resizeHandle = -1;
     if (this.canvasResizeW !== paint.canvasW || this.canvasResizeH !== paint.canvasH) {
-      paint.applyImageSize(this.canvasResizeW, this.canvasResizeH, 'px', paint.dpi);
+      // 画布尺寸变化进入历史（可撤销/重做）
+      history.execute(new CanvasResizeCommand(paint.canvasW, paint.canvasH, this.canvasResizeW, this.canvasResizeH));
     }
   }
 
