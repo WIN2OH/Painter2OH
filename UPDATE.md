@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-11 画布控制柄外观修正（用户反馈）：改为与原版一致的**白底 + 1px 黑边** 7×7 方柄（此前是深灰实心），且**完整显示在画布外侧**（左/上柄内边缘贴画布边：x=-7 或 y=-7；右/下柄从画布边开始），不再压住绘图区。实现坑：句柄作为画布 Stack 的子节点画在父 bounds 之外，渲染可见但**收不到触摸**（canvas 的 PanGesture 命中不到）→ 画布柄拖动改由外层 Scroll.onTouch 接管：用视口坐标按「画布居中矩形 ±3.5」算 8 个柄位置，命中后进入 dragMode=2（预览虚线、松手 applyImageSize）。实测：右下柄外侧拖动 1152×648→1346×784、左上柄外侧拖动→1402×841；选区柄缩放回归正常（shots/hd07_outside、hd09_resized3、hd11_corner_zoom、hd10_sel_check）。
+
 2026-12-11 控制柄可拖动（选区 8 柄缩放 + 画布 8 柄调整画布大小）：交互统一走 PaintCanvasArea 的 priorityGesture(PanGesture) 状态机 dragMode（0=工具、1=选区缩放、2=画布缩放）。按下时先用 
 earestHandle() 命中（屏幕半径 10vp，换算到画布逻辑 10/zoom）：选区激活时测 8 个选区句柄（selectionHandlePoints），无选区时测 8 个画布句柄（canvasHandlePoints，画布逻辑 0/中线/边）。**选区缩放**：记录起始矩形与句柄索引，拖动中实时 pplySelectionResize()——按句柄移动对应边、对角/对边为锚点，clamp 到画布且最小 2×2，最后 paint.setSelectionRect（状态栏/覆盖层同步）。**画布缩放**：拖动只更新虚线预览 canvasResizeW/H（画布左上角为锚点，左/上柄反向），松手 paint.applyImageSize(w,h,'px',paint.dpi) 统一改尺寸（清选区、标脏）；拖动超过画布时预览可见。画布句柄改为**8 个显式 Rect 节点**（@Builder 带参连续调用会叠成一个的坑），中心跨在边框上（-3.5 / 边-3.5），有选区时隐藏。实测 50%：8 个画布句柄齐全、拖右下柄 1152×648→1350×789（状态栏同步）；绘制后框选 627×418，拖右下载荷外扩→832×573（句柄随新框重排）（shots/hd02_handles8、hd03_canvas_resized、hd05_sel、hd06_sel_resized）。
 

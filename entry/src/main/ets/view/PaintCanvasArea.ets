@@ -420,6 +420,61 @@ export struct PaintCanvasArea {
     }
   }
 
+  /** 画布控制柄在 Scroll 视口内的位置（vp，画布完整显示时才有效；柄在画布外侧） */
+  private scrollCanvasHandlePoints(): number[][] {
+    const cw = paint.canvasW * paint.zoom / 100;
+    const ch = paint.canvasH * paint.zoom / 100;
+    if (cw > paint.viewportW || ch > paint.viewportH) {
+      return [];
+    }
+    const left = (paint.viewportW - cw) / 2;
+    const top = (paint.viewportH - ch) / 2;
+    const x0 = left - 3.5;
+    const x1 = left + cw / 2;
+    const x2 = left + cw + 3.5;
+    const y0 = top - 3.5;
+    const y1 = top + ch / 2;
+    const y2 = top + ch + 3.5;
+    return [[x0, y0], [x1, y0], [x2, y0], [x0, y1], [x2, y1], [x0, y2], [x1, y2], [x2, y2]];
+  }
+
+  /** Scroll 层触摸：画布控制柄完整显示在画布外侧，父 Stack 命中不到，改在 Scroll 层接管 */
+  private tryBeginCanvasHandleTouch(sx: number, sy: number): boolean {
+    if (paint.selectionActive) {
+      return false;
+    }
+    const pts = this.scrollCanvasHandlePoints();
+    if (pts.length === 0) {
+      return false;
+    }
+    const idx = this.nearestHandle(new ToolEvent(sx, sy), pts, 10);
+    if (idx < 0) {
+      return false;
+    }
+    const cw = paint.canvasW * paint.zoom / 100;
+    const ch = paint.canvasH * paint.zoom / 100;
+    const left = (paint.viewportW - cw) / 2;
+    const top = (paint.viewportH - ch) / 2;
+    this.dragMode = 2;
+    this.resizeHandle = idx;
+    this.resizeStartX = (sx - left) / this.scaleFactor();
+    this.resizeStartY = (sy - top) / this.scaleFactor();
+    this.resizeBaseW = paint.canvasW;
+    this.resizeBaseH = paint.canvasH;
+    this.canvasResizeW = paint.canvasW;
+    this.canvasResizeH = paint.canvasH;
+    this.canvasResizeActive = true;
+    return true;
+  }
+
+  private updateCanvasResizeFromScroll(sx: number, sy: number): void {
+    const cw = paint.canvasW * paint.zoom / 100;
+    const ch = paint.canvasH * paint.zoom / 100;
+    const left = (paint.viewportW - cw) / 2;
+    const top = (paint.viewportH - ch) / 2;
+    this.updateCanvasResize(new ToolEvent((sx - left) / this.scaleFactor(), (sy - top) / this.scaleFactor()));
+  }
+
   build() {
     Stack({ alignContent: Alignment.Start }) {
       // 画布 + 自定义滚动条：滚动条占 12vp，不遮挡画布内容
@@ -460,28 +515,28 @@ export struct PaintCanvasArea {
               .border({ width: 1, color: ACCENT, style: BorderStyle.Dashed })
               .hitTestBehavior(HitTestMode.None)
           }
-          // 画布缩放手柄（固定 7×7，中心跨在画布边框上；有选区时隐藏）
+          // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区时隐藏）
           // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
           if (!paint.selectionActive) {
-            // 左上 / 上中 / 右上
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: -3.5, y: -3.5 })
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: -3.5 })
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: paint.canvasW * paint.zoom / 100 - 3.5, y: -3.5 })
+            // 左上 / 上中 / 右上（柄内边缘贴画布边）
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: -7, y: -7 })
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: -7 })
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: paint.canvasW * paint.zoom / 100, y: -7 })
             // 左中 / 右中
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: -3.5, y: paint.canvasH * paint.zoom / 200 - 3.5 })
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: paint.canvasW * paint.zoom / 100 - 3.5, y: paint.canvasH * paint.zoom / 200 - 3.5 })
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: -7, y: paint.canvasH * paint.zoom / 200 - 3.5 })
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: paint.canvasW * paint.zoom / 100, y: paint.canvasH * paint.zoom / 200 - 3.5 })
             // 左下 / 下中 / 右下
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: -3.5, y: paint.canvasH * paint.zoom / 100 - 3.5 })
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: paint.canvasH * paint.zoom / 100 - 3.5 })
-            Rect({ width: 7, height: 7 }).fill($r('app.color.paint_canvas_fill'))
-              .position({ x: paint.canvasW * paint.zoom / 100 - 3.5, y: paint.canvasH * paint.zoom / 100 - 3.5 })
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: -7, y: paint.canvasH * paint.zoom / 100 })
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: paint.canvasH * paint.zoom / 100 })
+            Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
+              .position({ x: paint.canvasW * paint.zoom / 100, y: paint.canvasH * paint.zoom / 100 })
           }
           // 文字编辑框（原版：虚线边框 + 闪烁光标；格式实时跟随文本格式条）
           // 文字本体由预览层渲染（与提交渲染器同一路径，两态逐像素一致）；
@@ -645,6 +700,24 @@ export struct PaintCanvasArea {
       .align(Alignment.Center)
       .edgeEffect(EdgeEffect.None)
       .onDidScroll(() => this.syncOffset())
+      // 画布控制柄完整显示在画布外侧（父 Stack 命中不到），在 Scroll 层用原始触摸事件接管拖动
+      .onTouch((e: TouchEvent) => {
+        if (e.touches.length === 0) {
+          return;
+        }
+        const t = e.touches[0];
+        if (e.type === TouchType.Down) {
+          this.tryBeginCanvasHandleTouch(t.x, t.y);
+        } else if (e.type === TouchType.Move) {
+          if (this.dragMode === 2) {
+            this.updateCanvasResizeFromScroll(t.x, t.y);
+          }
+        } else if (e.type === TouchType.Up || e.type === TouchType.Cancel) {
+          if (this.dragMode === 2) {
+            this.commitCanvasResize();
+          }
+        }
+      })
       // 点画布外空白区：自动取消选区（原版行为）。
       // 仅在画布完整小于视口（无滚动、画布居中）时存在「空白区」，按居中矩形判断即可，
       // 不依赖滚动偏移/全局坐标，避免滚动后坐标失效。
