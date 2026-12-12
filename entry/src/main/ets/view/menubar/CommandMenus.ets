@@ -5,9 +5,8 @@
  */
 import { common } from '@kit.AbilityKit';
 import { paint } from '../../model/PaintModel';
-import { history } from '../../engine/PaintCommand';
-import { importImageToCanvas, openImageDocument } from '../../engine/image/ImageDocument';
-import { resetSaveTarget, saveImage } from '../../engine/export/ImageSaver';
+import { importImageToCanvas, requestNewDocument, requestOpenDocument } from '../../engine/image/ImageDocument';
+import { saveImage } from '../../engine/export/ImageSaver';
 import { shareImage } from '../../engine/export/ImageSharer';
 import { AppWindow } from '../../engine/window/AppWindow';
 import { MenuRow, MenuCheckRow, MenuSep } from './MenuRows';
@@ -18,29 +17,27 @@ export struct FileMenuContent {
   @Param onAction: () => void = () => {};
 
   private doNew(): void {
-    paint.resetDocument();
-    history.clear();
-    resetSaveTarget();
-    paint.title = '无标题 - 画图';
     this.onAction();
+    requestNewDocument();
   }
 
   private doExit(): void {
     this.onAction();
     // 有未保存修改：先弹保存提示，保存/放弃后再退出
     if (paint.modified) {
-      paint.exitPromptOpen = true;
+      paint.savePromptAction = 'exit';
+      paint.savePromptOpen = true;
       return;
     }
     const context = getContext(this) as common.UIAbilityContext;
     context.terminateSelf();
   }
 
-  /** 关闭菜单后拉起系统图片选择器（先关面板，避免系统选择页盖在弹窗上） */
+  /** 关闭菜单后请求打开（有未保存修改先弹保存提示，通过后拉起系统图片选择器） */
   private doOpen(): void {
     this.onAction();
     const context = getContext(this) as common.UIAbilityContext;
-    openImageDocument(context, this.getUIContext());
+    requestOpenDocument(context, this.getUIContext());
   }
 
   private doImport(): void {

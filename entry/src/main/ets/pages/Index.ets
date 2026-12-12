@@ -96,8 +96,8 @@ struct Index {
         EditColorsDialog()
       }
 
-      // 退出保存提示（文件 → 退出 / 标题栏关闭，有未保存修改时）
-      if (paint.exitPromptOpen) {
+      // 保存提示对话框（退出/新建/打开前，有未保存修改时；通过后执行待办动作）
+      if (paint.savePromptOpen) {
         SaveChangesDialog()
       }
 

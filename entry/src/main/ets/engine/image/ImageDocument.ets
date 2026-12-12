@@ -1,5 +1,5 @@
 /**
- * 图片文档操作：打开图片（替换当前文档）/ 导入到画布（叠加为可撤销命令）。
+ * 图片文档操作：新建文档 / 打开图片（替换当前文档）/ 导入到画布（叠加为可撤销命令）。
  *
  * 冻结/崩溃防护（模拟器性能极差）：
  * - 选择器与解码全程异步，解码期间 paint.busy 驱动遮罩，既防重复触发又给用户反馈；
@@ -131,4 +131,32 @@ export async function importImageToCanvas(context: common.Context, uiContext: UI
   } finally {
     picking = false;
   }
+}
+
+/** 新建文档：恢复默认画布尺寸/缩放/DPI，清空历史与保存目标，标题复位（原版 Ctrl+N 语义） */
+export function newImageDocument(): void {
+  paint.resetDocument();
+  history.clear();
+  resetSaveTarget();
+  paint.title = '无标题 - 画图';
+}
+
+/** 请求新建文档：有未保存修改先弹保存提示（保存/不保存通过后自动新建，取消则不动），否则直接新建 */
+export function requestNewDocument(): void {
+  if (paint.modified) {
+    paint.savePromptAction = 'new';
+    paint.savePromptOpen = true;
+    return;
+  }
+  newImageDocument();
+}
+
+/** 请求打开图片：有未保存修改先弹保存提示（保存/不保存通过后自动拉起选择器，取消则不动），否则直接打开 */
+export function requestOpenDocument(context: common.Context, uiContext: UIContext): void {
+  if (paint.modified) {
+    paint.savePromptAction = 'open';
+    paint.savePromptOpen = true;
+    return;
+  }
+  openImageDocument(context, uiContext);
 }

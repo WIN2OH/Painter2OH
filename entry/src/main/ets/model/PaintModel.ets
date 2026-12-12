@@ -113,10 +113,12 @@ export class PaintState {
   /** 调色板自定义行下一次覆盖位置（满后从 0 开始循环） */
   @Trace paletteWriteIdx: number = 0;
 
-  /** 文档是否有未保存修改（退出/关闭前提示保存） */
+  /** 文档是否有未保存修改（退出/新建/打开前提示保存） */
   @Trace modified: boolean = false;
-  /** 退出保存提示对话框开关 */
-  @Trace exitPromptOpen: boolean = false;
+  /** 保存提示对话框开关（退出/新建/打开前，有未保存修改时弹出） */
+  @Trace savePromptOpen: boolean = false;
+  /** 保存提示对话框通过（保存成功或不保存）后执行的待办动作：'exit' 退出 | 'new' 新建 | 'open' 打开（每次打开对话框前必须显式设置，取消后复位为 'exit'） */
+  @Trace savePromptAction: string = 'exit';
 
   /** 文字工具：编辑态（画布点击处出现输入框；提交固化为可撤销 text 命令） */
   @Trace textEditing: boolean = false;

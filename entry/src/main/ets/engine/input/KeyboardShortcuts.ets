@@ -15,7 +15,7 @@ import { commitEditingText } from '../tools/TextTool';
 import { SelectionFloat } from '../selection/SelectionFloat';
 import { selectAllPixels } from '../selection/SelectionCommands';
 import { Preview } from '../render/Preview';
-import { openImageDocument } from '../image/ImageDocument';
+import { requestNewDocument, requestOpenDocument } from '../image/ImageDocument';
 import { saveImage } from '../export/ImageSaver';
 import { KeyMap } from './KeyMap';
 import { AppWindow } from '../window/AppWindow';
@@ -52,10 +52,10 @@ export class KeyboardShortcuts {
         history.redo();
         break;
       case KeyCode.KEYCODE_N:
-        history.clear();
+        requestNewDocument();
         break;
       case KeyCode.KEYCODE_O:
-        openImageDocument(context, ui);
+        requestOpenDocument(context, ui);
         break;
       case KeyCode.KEYCODE_S:
         saveImage(context, ui, shiftDown);
@@ -88,10 +88,10 @@ export class KeyboardShortcuts {
 
   /**
    * Esc 语义：按优先级取首个命中规则，一行一规则（条件 → 动作 → 止），顺序即优先级。
-   * 对话框（退出保存 > 编辑颜色 > 图像属性）> 全屏 > 文字编辑（提交，原版行为）> 浮动选区（放弃未提交像素）> 选区（取消）
+   * 对话框（保存提示 > 编辑颜色 > 图像属性）> 全屏 > 文字编辑（提交，原版行为）> 浮动选区（放弃未提交像素）> 选区（取消）
    */
   private static handleEsc(): void {
-    if (paint.exitPromptOpen) { paint.exitPromptOpen = false; return; }
+    if (paint.savePromptOpen) { paint.savePromptOpen = false; paint.savePromptAction = 'exit'; return; }
     if (paint.editColorsOpen) { paint.editColorsOpen = false; return; }
     if (paint.imagePropsOpen) { paint.imagePropsOpen = false; return; }
     if (paint.fullscreen) { AppWindow.setFullscreen(false); return; }
