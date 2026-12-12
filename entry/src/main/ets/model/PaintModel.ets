@@ -97,6 +97,8 @@ export class PaintState {
   /** 画布区视口尺寸（vp，PaintCanvasArea onAreaChange 上报；"适应窗口"缩放用） */
   @Trace viewportW: number = 0;
   @Trace viewportH: number = 0;
+  /** 窗口内容区宽（vp，Index 根 onAreaChange 上报；停靠缩略图的宽度分配用，不受画布收缩影响） */
+  @Trace windowW: number = 0;
 
   /** 忙碌态（打开/导入/保存/分享：导出或解码期间显示全窗遮罩，兼防重复触发） */
   @Trace busy: boolean = false;

@@ -26,6 +26,12 @@ import { common } from '@kit.AbilityKit';
 struct Index {
   @State MainOnFocused: boolean = true;
 
+  /** 宽屏设备（2in1/平板）：缩略图停靠画布右侧单独占位；手机用浮动卡片 */
+  private wideDevice(): boolean {
+    const t = deviceInfo.deviceType;
+    return t === '2in1' || t === 'tablet';
+  }
+
   build() {
     Stack() {
       Column() {
@@ -36,8 +42,22 @@ struct Index {
           PaintCommandBar()
           PaintRibbon()
         }
-        PaintCanvasArea()
+        // 画布区：宽屏 = 缩略图停靠右侧单独占位（画布收缩、滚动条留在面板左侧，原版 AppChrome 右列布局）；
+        // 手机 = 画布独占（缩略图为浮动卡片，根 Stack 挂载）
+        if (this.wideDevice()) {
+          Row() {
+            PaintCanvasArea()
+              .layoutWeight(1)
+            if (!paint.fullscreen && paint.thumbnailOpen) {
+              ThumbnailPanel({ docked: true })
+            }
+          }
+          .width('100%')
           .layoutWeight(1)
+        } else {
+          PaintCanvasArea()
+            .layoutWeight(1)
+        }
         if (!paint.fullscreen && paint.showStatusBar) {
           PaintStatusBar()
         }
@@ -97,9 +117,8 @@ struct Index {
         EditColorsDialog()
       }
 
-      // 缩略图面板（查看 → 缩略图：画布区右上浮动卡片，文档全幅缩览随历史变化刷新；
-      // 卡片外点击穿透可继续绘图，X/菜单项关闭；全屏时随 Ribbon 一起隐藏）
-      if (!paint.fullscreen && paint.thumbnailOpen) {
+      // 缩略图面板（手机：画布区右上浮动卡片，不占布局；宽屏走画布区停靠，见上方 Row）
+      if (!paint.fullscreen && paint.thumbnailOpen && !this.wideDevice()) {
         ThumbnailPanel()
           .position({
             x: Math.max(12, paint.viewportW - thumbnailCardWidth() - 12),
@@ -134,6 +153,13 @@ struct Index {
     .height('100%')
     .backgroundColor(this.MainOnFocused ? $r('app.color.Transparent') : $r('app.color.window_background'))
     .backdropBlur(100)
+    .onAreaChange((_oldValue: Area, newValue: Area) => {
+      // 窗口内容区宽（停靠缩略图的宽度分配用；不受画布收缩影响）
+      const w = Number(newValue.width);
+      if (w > 0 && Math.abs(w - paint.windowW) > 0.5) {
+        paint.windowW = w;
+      }
+    })
     .onBlur(() => { this.MainOnFocused = false; })
     .onFocus(() => { this.MainOnFocused = true; })
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
