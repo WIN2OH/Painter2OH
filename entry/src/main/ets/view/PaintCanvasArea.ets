@@ -535,9 +535,9 @@ export struct PaintCanvasArea {
               .position({ x: this.previewOffsetX(), y: this.previewOffsetY() })
               .hitTestBehavior(HitTestMode.None)
           }
-          // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区时隐藏）
+          // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区或全屏查看模式时隐藏）
           // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
-          if (!paint.selectionActive) {
+          if (!paint.selectionActive && !paint.fullscreen) {
             // 左上 / 上中 / 右上（柄内边缘贴画布边）
             Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
               .position({ x: -7, y: -7 })
@@ -773,8 +773,8 @@ export struct PaintCanvasArea {
         this.syncOffset();
       })
 
-      // 纵向滚动条：内容超出时紧贴滚动区右侧常驻显示
-      if (this.hasVBar()) {
+      // 纵向滚动条：内容超出时紧贴滚动区右侧常驻显示（全屏查看模式隐藏）
+      if (this.hasVBar() && !paint.fullscreen) {
         VScrollBar({
           viewport: this.vBarViewport(),
           content: this.contentH(),
@@ -786,8 +786,8 @@ export struct PaintCanvasArea {
     .width('100%')
     .layoutWeight(1)
 
-    // 横向滚动条：内容超出时紧贴滚动区底部常驻显示（右下角补一块轨道色）
-    if (this.hasHBar()) {
+    // 横向滚动条：内容超出时紧贴滚动区底部常驻显示（右下角补一块轨道色；全屏查看模式隐藏）
+    if (this.hasHBar() && !paint.fullscreen) {
       Row() {
         HScrollBar({
           viewport: this.hBarViewport(),
@@ -814,9 +814,11 @@ export struct PaintCanvasArea {
     this.syncOffset();
   })
 
-      // 左侧浮动滑条（原版：铅笔/画笔=大小+不透明度；橡皮=仅大小；油漆桶=填充宽容度；其余工具无滑条）
-      if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush
-        || paint.tool === PaintTool.Eraser || paint.tool === PaintTool.Fill) {
+      // 左侧浮动滑条（原版：铅笔/画笔=大小+不透明度；橡皮=仅大小；油漆桶=填充宽容度；其余工具无滑条；
+      // 全屏查看模式隐藏——纯展示不响应画笔）
+      if (!paint.fullscreen
+        && (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush
+        || paint.tool === PaintTool.Eraser || paint.tool === PaintTool.Fill)) {
         Row({ space: 10 }) {
         // 大小滑条（铅笔/画笔/橡皮）
         if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush || paint.tool === PaintTool.Eraser) {

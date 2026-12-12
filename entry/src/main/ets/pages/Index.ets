@@ -2,7 +2,8 @@
  * 主页面：标题栏 → 命令栏 → 功能区 → 画布区 → 状态栏
  * 菜单/弹窗均为系统 bindPopup（挂在各触发按钮上），本页不承载面板。
  * 真全屏（F11 / 查看菜单，engine/window/AppWindow）：窗口沉浸 maximize 铺满整屏 +
- * 隐藏标题栏/命令栏/功能区/状态栏，画布占满，顶部中央浮动还原按钮。
+ * 隐藏标题栏/命令栏/功能区/状态栏与全部工具（滑条/滚动条/控制柄），画布占满、画笔不响应，
+ * 点击界面任意处自动退出（原版逻辑；Esc/F11 仍可退出）。
  */
 import { PaintTitleBar } from '../view/PaintTitleBar';
 import { PaintCommandBar } from '../view/PaintCommandBar';
@@ -84,27 +85,17 @@ struct Index {
         .hitTestBehavior(HitTestMode.Transparent)
       }
 
-      // 全屏还原按钮（顶部中央浮动，仅全屏时显示）
+      // 全屏查看模式（原版逻辑）：纯展示——透明拦截层盖住画布（画笔/工具/滚动条不再响应），
+      // 点击界面任意处自动退出全屏；对话框渲染在其后仍可正常交互
       if (paint.fullscreen) {
-        Row() {
-          Image($r('app.media.paint_fullscreen'))
-            .width(16)
-            .height(16)
-            .draggable(false)
-            .opacity(0.7)
-          Text('退出全屏')
-            .fontSize(12)
-            .fontColor($r('app.color.paint_close_hover_glyph'))
-            .margin({ left: 6 })
-        }
-        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-        .borderRadius(14)
-        .backgroundColor($r('app.color.paint_fullscreen_scrim'))
-        .position({ x: '50%', y: 10 })
-        .translate({ x: '-50%' })
-        .onClick(() => {
-          AppWindow.setFullscreen(false);
-        })
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor(Color.Transparent)
+          .hitTestBehavior(HitTestMode.Block)
+          .onClick(() => {
+            AppWindow.setFullscreen(false);
+          })
       }
 
       // 图像属性对话框（文件 → 图像属性 / Ctrl+E）
