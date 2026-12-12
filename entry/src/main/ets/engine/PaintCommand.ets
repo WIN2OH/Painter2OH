@@ -29,16 +29,25 @@ export class CommandHistory {
 
   readonly undoStack: HistoryCommand[] = [];
   readonly redoStack: HistoryCommand[] = [];
-  private listeners: Array<() => void> = [];
+  private listenerSeq: number = 0;
+  private listeners: Map<number, () => void> = new Map();
 
-  subscribe(fn: () => void): void {
-    this.listeners.push(fn);
+  /** 订阅历史变化（execute/undo/redo/clear）；返回订阅 id，退订用 unsubscribe */
+  subscribe(fn: () => void): number {
+    this.listenerSeq += 1;
+    this.listeners.set(this.listenerSeq, fn);
+    return this.listenerSeq;
+  }
+
+  /** 退订（id 来自 subscribe 返回值） */
+  unsubscribe(id: number): void {
+    this.listeners.delete(id);
   }
 
   notify(): void {
-    for (const fn of this.listeners) {
+    this.listeners.forEach((fn: () => void) => {
       fn();
-    }
+    });
   }
 
   private markDirty(): void {

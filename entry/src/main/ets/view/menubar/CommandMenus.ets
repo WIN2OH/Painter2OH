@@ -190,7 +190,14 @@ export struct ViewMenuContent {
           this.onAction();
         }
       })
-      MenuRow({ icon: $r('app.media.paint_thumbnail'), label: '缩略图', disabled: true })
+      MenuRow({
+        icon: $r('app.media.paint_thumbnail'),
+        label: '缩略图',
+        onTap: () => {
+          paint.thumbnailOpen = !paint.thumbnailOpen;
+          this.onAction();
+        }
+      })
     }
     .width(220)
     .padding(4)

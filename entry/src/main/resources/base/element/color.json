@@ -285,6 +285,14 @@
       "value": "#33000000"
     },
     {
+      "name": "paint_thumbnail_bg",
+      "value": "#80FFFFFF"
+    },
+    {
+      "name": "paint_thumbnail_border",
+      "value": "#EBEBEB"
+    },
+    {
       "name": "paint_radio_border",
       "value": "#72000000"
     },

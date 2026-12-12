@@ -13,6 +13,7 @@ import { TextToolbar } from '../view/TextToolbar';
 import { ImagePropsDialog } from '../view/ImagePropsDialog';
 import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
+import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
 import { paint, PaintTool } from '../model/PaintModel';
 import { KeyboardShortcuts } from '../engine/input/KeyboardShortcuts';
 import { AppWindow } from '../engine/window/AppWindow';
@@ -94,6 +95,16 @@ struct Index {
       // 编辑颜色对话框（颜色组 → 编辑颜色）
       if (paint.editColorsOpen) {
         EditColorsDialog()
+      }
+
+      // 缩略图面板（查看 → 缩略图：画布区右上浮动卡片，文档全幅缩览随历史变化刷新；
+      // 卡片外点击穿透可继续绘图，X/菜单项关闭；全屏时随 Ribbon 一起隐藏）
+      if (!paint.fullscreen && paint.thumbnailOpen) {
+        ThumbnailPanel()
+          .position({
+            x: Math.max(12, paint.viewportW - thumbnailCardWidth() - 12),
+            y: paint.ribbonBottom + 8
+          })
       }
 
       // 保存提示对话框（退出/新建/打开前，有未保存修改时；通过后执行待办动作）
