@@ -72,7 +72,7 @@ export class PaintState {
   /** 左侧灰色竖滑条：大小 0-100（滑块越靠上值越大） */
   @Trace brushSize: number = 38;
   /** 右侧蓝色竖滑条：不透明度 0-100 */
-  @Trace opacity: number = 70;
+  @Trace opacity: number = 100;
   /** 油漆桶填充宽容度 0-100（越大忽略越多颜色差异；像素差异容忍 = tolerance*10.2/1020 全量程） */
   @Trace fillTolerance: number = 10;
   @Trace zoom: number = 100;
