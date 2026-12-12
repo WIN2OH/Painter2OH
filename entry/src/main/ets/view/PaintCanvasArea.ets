@@ -897,6 +897,6 @@ export struct PaintCanvasArea {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(CANVAS_BG)
+    .backgroundColor(Color.Transparent)
   }
 }
