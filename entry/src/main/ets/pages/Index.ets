@@ -13,13 +13,7 @@ import { ImagePropsDialog } from '../view/ImagePropsDialog';
 import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { paint, PaintTool } from '../model/PaintModel';
-import { history } from '../engine/PaintCommand';
-import { commitEditingText } from '../engine/tools/TextTool';
-import { SelectionFloat } from '../engine/selection/SelectionFloat';
-import { selectAllPixels } from '../engine/selection/SelectionCommands';
-import { Preview } from '../engine/render/Preview';
-import { openImageDocument } from '../engine/image/ImageDocument';
-import { saveImage } from '../engine/export/ImageSaver';
+import { KeyboardShortcuts } from '../engine/input/KeyboardShortcuts';
 import { ACCENT } from '../view/Common';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
@@ -130,62 +124,11 @@ struct Index {
     .onBlur(() => { this.MainOnFocused = false; })
     .onFocus(() => { this.MainOnFocused = true; })
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-    // 正式快捷键（与菜单一致）：Ctrl+Z 撤销 / Ctrl+Y·Ctrl+Shift+Z 重做 / Ctrl+N 新建 / F11 全屏切换 / Esc 退全屏
+    // 全局快捷键：逻辑在 engine/input/KeyboardShortcuts.ets（键码用 SDK KeyCode 枚举，映射表见 engine/input/KeyMap.ets）
     .focusable(true)
     .defaultFocus(true)
     .onKeyEvent((e: KeyEvent) => {
-      if (e.type !== KeyType.Down) {
-        return;
-      }
-      // KeyEvent 无 ctrlKey 属性：修饰键状态用 getModifierKeyState（API 12+，可选方法需判空）
-      const ctrlDown = e.getModifierKeyState ? e.getModifierKeyState(['Ctrl']) : false;
-      const shiftDown = e.getModifierKeyState ? e.getModifierKeyState(['Shift']) : false;
-      if (ctrlDown) {
-        const t = e.keyText.toLowerCase();
-        if (t === 'z' && shiftDown) {
-          history.redo();
-        } else if (t === 'z') {
-          history.undo();
-        } else if (t === 'y') {
-          history.redo();
-        } else if (t === 'n') {
-          history.clear();
-        } else if (t === 'o') {
-          openImageDocument(getContext(this) as common.UIAbilityContext, this.getUIContext());
-        } else if (t === 's') {
-          saveImage(getContext(this) as common.UIAbilityContext, this.getUIContext(), shiftDown);
-        } else if (t === 'e') {
-          paint.imagePropsOpen = true;
-        } else if (t === 'a') {
-          // Ctrl+A：全选（与原版一致）
-          selectAllPixels();
-        }
-        return;
-      }
-      // 正式快捷键（与菜单一致）：Ctrl+Z 撤销 / Ctrl+Y·Ctrl+Shift+Z 重做 / Ctrl+N 新建 / F11(2094) 全屏切换 / Esc(66) 退全屏
-      // keyCode 判断（keyText 形式不稳定）；字母键 keyText 已 toLowerCase
-      if (e.keyCode === 66 && paint.exitPromptOpen) {
-        paint.exitPromptOpen = false;
-      } else if (e.keyCode === 66 && paint.editColorsOpen) {
-        paint.editColorsOpen = false;
-      } else if (e.keyCode === 66 && paint.imagePropsOpen) {
-        // Esc：先关图像属性对话框
-        paint.imagePropsOpen = false;
-      } else if (e.keyCode === 2094) {
-        paint.fullscreen = !paint.fullscreen;
-      } else if (e.keyCode === 66 && paint.fullscreen) {
-        paint.fullscreen = false;
-      } else if (e.keyCode === 66 && paint.textEditing) {
-        // Esc：提交编辑中的文字（原版行为）
-        commitEditingText();
-      } else if (e.keyCode === 66 && SelectionFloat.active) {
-        // Esc：放弃正在拖动的浮动选区（像素未提交）
-        SelectionFloat.cancel();
-        Preview.clear();
-      } else if (e.keyCode === 66 && paint.selectionActive) {
-        // Esc：取消选区
-        paint.clearSelection();
-      }
+      KeyboardShortcuts.handle(e, getContext(this) as common.UIAbilityContext, this.getUIContext());
     })
   }
 }

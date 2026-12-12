@@ -1,0 +1,101 @@
+/**
+ * 全局快捷键分发（从 Index 根节点 onKeyEvent 抽出；视图只转发，逻辑在此）。
+ *
+ * 键值判断一律用 @kit.InputKit 的 KeyCode 枚举（KeyEvent.keyText 是枚举成员名
+ * 如 'KEYCODE_F11'，不是显示字符，不可用于判断——Ctrl+字母旧实现按 keyText 比较，物理键盘从不触发，已废弃）。
+ * 2026-12-12 实测（模拟器物理键盘与 uinput 注入一致）：F11=2100、Esc=2070、Z=2042、A=2017；
+ * 物理键盘 Ctrl 组合 getModifierKeyState 可用（uinput 无法注入修饰键）。
+ */
+import { KeyCode } from '@kit.InputKit';
+import { common } from '@kit.AbilityKit';
+import { UIContext } from '@kit.ArkUI';
+import { paint } from '../../model/PaintModel';
+import { history } from '../PaintCommand';
+import { commitEditingText } from '../tools/TextTool';
+import { SelectionFloat } from '../selection/SelectionFloat';
+import { selectAllPixels } from '../selection/SelectionCommands';
+import { Preview } from '../render/Preview';
+import { openImageDocument } from '../image/ImageDocument';
+import { saveImage } from '../export/ImageSaver';
+import { KeyMap } from './KeyMap';
+
+export class KeyboardShortcuts {
+  /** Index.onKeyEvent 入口（context/ui 由视图转发，只处理按下事件） */
+  static handle(e: KeyEvent, context: common.UIAbilityContext, ui: UIContext): void {
+    if (e.type !== KeyType.Down) {
+      return;
+    }
+    // KeyEvent 无 ctrlKey 属性：修饰键状态用 getModifierKeyState（API 12+，可选方法需判空）
+    const ctrlDown = e.getModifierKeyState ? e.getModifierKeyState(['Ctrl']) : false;
+    const shiftDown = e.getModifierKeyState ? e.getModifierKeyState(['Shift']) : false;
+    // 快捷键不生效时看这行日志：确认到达的键码与预期（debug 级默认不输出）
+    console.debug(`[Shortcut] ${KeyMap.nameOf(e.keyCode)}(${e.keyCode}) ctrl=${ctrlDown} shift=${shiftDown}`);
+    if (ctrlDown) {
+      KeyboardShortcuts.handleCtrl(e, shiftDown, context, ui);
+      return;
+    }
+    KeyboardShortcuts.handlePlain(e);
+  }
+
+  /** Ctrl 组合（与命令栏菜单一致）：Z 撤销 / Shift+Z·Y 重做 / N 新建 / O 打开 / S 保存(Shift=另存为) / E 图像属性 / A 全选 */
+  private static handleCtrl(e: KeyEvent, shiftDown: boolean, context: common.UIAbilityContext, ui: UIContext): void {
+    switch (e.keyCode) {
+      case KeyCode.KEYCODE_Z:
+        if (shiftDown) {
+          history.redo();
+        } else {
+          history.undo();
+        }
+        break;
+      case KeyCode.KEYCODE_Y:
+        history.redo();
+        break;
+      case KeyCode.KEYCODE_N:
+        history.clear();
+        break;
+      case KeyCode.KEYCODE_O:
+        openImageDocument(context, ui);
+        break;
+      case KeyCode.KEYCODE_S:
+        saveImage(context, ui, shiftDown);
+        break;
+      case KeyCode.KEYCODE_E:
+        paint.imagePropsOpen = true;
+        break;
+      case KeyCode.KEYCODE_A:
+        // Ctrl+A：全选（与原版一致）
+        selectAllPixels();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** 无修饰键（与 handleCtrl 对称的 keyCode 分发；新快捷键=加一个 case） */
+  private static handlePlain(e: KeyEvent): void {
+    switch (e.keyCode) {
+      case KeyCode.KEYCODE_F11:
+        paint.fullscreen = !paint.fullscreen;
+        break;
+      case KeyCode.KEYCODE_ESCAPE:
+        KeyboardShortcuts.handleEsc();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /**
+   * Esc 语义：按优先级取首个命中规则，一行一规则（条件 → 动作 → 止），顺序即优先级。
+   * 对话框（退出保存 > 编辑颜色 > 图像属性）> 全屏 > 文字编辑（提交，原版行为）> 浮动选区（放弃未提交像素）> 选区（取消）
+   */
+  private static handleEsc(): void {
+    if (paint.exitPromptOpen) { paint.exitPromptOpen = false; return; }
+    if (paint.editColorsOpen) { paint.editColorsOpen = false; return; }
+    if (paint.imagePropsOpen) { paint.imagePropsOpen = false; return; }
+    if (paint.fullscreen) { paint.fullscreen = false; return; }
+    if (paint.textEditing) { commitEditingText(); return; }
+    if (SelectionFloat.active) { SelectionFloat.cancel(); Preview.clear(); return; }
+    if (paint.selectionActive) { paint.clearSelection(); return; }
+  }
+}

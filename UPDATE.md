@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-12 快捷键重构 + 修复三处「物理键盘永不触发」的潜伏 bug：Index 的 onKeyEvent 逻辑抽出为 `engine/input/KeyboardShortcuts.ets`（Index 仅转发 `KeyboardShortcuts.handle(e, context, ui)`，191→134 行）；新增 `engine/input/KeyMap.ets` 键码↔按键名映射表（依据 SDK `@ohos.multimodalInput.keyCode`，键码全部引用 `@kit.InputKit` 导出的 `KeyCode` 枚举成员、零手写数字；标准键盘 112 键分组：修饰/字母/数字/F1-F12/导航/标点/小键盘；`KeyMap.nameOf(code)`/`codeOf(name)` 双向查询）。结构：`handleCtrl`/`handlePlain` 均为 keyCode switch 分发（新快捷键=加一个 case）；Esc 优先级链抽为 `handleEsc()` 卫语句表——一行一规则（条件→动作→止），顺序即优先级（对话框>全屏>文字编辑>浮动选区>选区）。**实测背景**：在 onKeyEvent 临时加 hilog 后用物理键盘（新工具 `tools/sendkeys.ps1`，keybd_event 注入 PC 键盘、支持 Ctrl/Shift 组合）与 uinput 注入对照，确认 `KeyEvent.keyCode` 即 KeyCode 枚举值（F11=2100、Esc=2070、F5=2094、Z=2042、A=2017），`keyText` 是枚举成员名（'KEYCODE_Z'）而非字符——旧代码三处 bug：① F11 判断写成 2094（实为 F5）；② Esc 判断写成 66（非枚举值，uinput 注入 66"能触发"属伪验证，物理键盘永不触发）；③ Ctrl+字母按 `keyText==='z'` 比较（实际 keyText='KEYCODE_Z'，Ctrl+Z/Y/N/O/S/E/A 全部失效）。修复后全部改 `e.keyCode === KeyCode.KEYCODE_*` 枚举比较。物理键盘回归实测：F11 全屏切换、Esc 退全屏/关图像属性对话框、Ctrl+Z 撤销（画笔迹→像素对拍消失）、Ctrl+Shift+Z 重做（笔迹恢复）、Ctrl+E 开图像属性、Ctrl+A 全选（切选择工具）+Esc 取消选区，全部生效；卫语句版二次回归：Ctrl+E→Esc 关对话框、F11→Esc 退全屏（shots/keymap_01..23）。AGENTS.md 坑 19 已重写（旧结论 F11=2094/Esc=66 作废）。
+
 2026-12-11 修正画布缩放「拖动过程对称显示」bug（用户反馈）：预览虚线框此前是画布 Stack 的普通子节点（未加 position），Stack 默认居中 → 拖动任一边时虚线框在旧画布内**居中**出现、左右/上下两边同时变化（最终尺寸正确但过程错误）。修法：预览框按手柄锚点定位——previewOffsetX/Y()：左/上柄拖动时 x=(canvasW-预览W)*zoom、y=(canvasH-预览H)*zoom（锚定右/下边不动），右/下柄为 0；.position({x,y}) 后拖左边只动左边、右边保持。用临时固定 
 esizeHandle=3, canvasResizeW=canvasW+200 验证：虚线右缘与画布右缘重合、只向左扩展（shots/prevdbg）；正常拖动与尺寸落库回归通过。
 
