@@ -18,6 +18,7 @@ import { Preview } from '../render/Preview';
 import { openImageDocument } from '../image/ImageDocument';
 import { saveImage } from '../export/ImageSaver';
 import { KeyMap } from './KeyMap';
+import { AppWindow } from '../window/AppWindow';
 
 export class KeyboardShortcuts {
   /** Index.onKeyEvent 入口（context/ui 由视图转发，只处理按下事件） */
@@ -75,7 +76,7 @@ export class KeyboardShortcuts {
   private static handlePlain(e: KeyEvent): void {
     switch (e.keyCode) {
       case KeyCode.KEYCODE_F11:
-        paint.fullscreen = !paint.fullscreen;
+        AppWindow.toggleFullscreen();
         break;
       case KeyCode.KEYCODE_ESCAPE:
         KeyboardShortcuts.handleEsc();
@@ -93,7 +94,7 @@ export class KeyboardShortcuts {
     if (paint.exitPromptOpen) { paint.exitPromptOpen = false; return; }
     if (paint.editColorsOpen) { paint.editColorsOpen = false; return; }
     if (paint.imagePropsOpen) { paint.imagePropsOpen = false; return; }
-    if (paint.fullscreen) { paint.fullscreen = false; return; }
+    if (paint.fullscreen) { AppWindow.setFullscreen(false); return; }
     if (paint.textEditing) { commitEditingText(); return; }
     if (SelectionFloat.active) { SelectionFloat.cancel(); Preview.clear(); return; }
     if (paint.selectionActive) { paint.clearSelection(); return; }

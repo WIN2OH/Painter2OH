@@ -90,7 +90,7 @@ export class PaintState {
   @Trace shapeFillSize: number = 3;
   /** 查看菜单开关：状态栏显示 */
   @Trace showStatusBar: boolean = true;
-  /** 查看菜单开关：全屏（隐藏标题栏/命令栏/功能区/状态栏，只留画布） */
+  /** 查看菜单开关：真全屏（窗口沉浸 maximize 铺满整屏 + 隐藏标题栏/命令栏/功能区/状态栏，只留画布；切换走 engine/window/AppWindow） */
   @Trace fullscreen: boolean = false;
   /** 画布区视口尺寸（vp，PaintCanvasArea onAreaChange 上报；"适应窗口"缩放用） */
   @Trace viewportW: number = 0;

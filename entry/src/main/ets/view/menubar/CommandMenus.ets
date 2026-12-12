@@ -9,6 +9,7 @@ import { history } from '../../engine/PaintCommand';
 import { importImageToCanvas, openImageDocument } from '../../engine/image/ImageDocument';
 import { resetSaveTarget, saveImage } from '../../engine/export/ImageSaver';
 import { shareImage } from '../../engine/export/ImageSharer';
+import { AppWindow } from '../../engine/window/AppWindow';
 import { MenuRow, MenuCheckRow, MenuSep } from './MenuRows';
 
 /** 文件菜单（12 项 + 4 分隔线，顺序与原版一致） */
@@ -188,7 +189,7 @@ export struct ViewMenuContent {
         label: '全屏',
         shortcut: 'F11',
         onTap: () => {
-          paint.fullscreen = true;
+          AppWindow.setFullscreen(true);
           this.onAction();
         }
       })

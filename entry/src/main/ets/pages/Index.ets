@@ -1,7 +1,8 @@
 /**
  * 主页面：标题栏 → 命令栏 → 功能区 → 画布区 → 状态栏
  * 菜单/弹窗均为系统 bindPopup（挂在各触发按钮上），本页不承载面板。
- * 全屏（F11 / 查看菜单）：隐藏标题栏/命令栏/功能区/状态栏，画布占满，顶部中央浮动还原按钮。
+ * 真全屏（F11 / 查看菜单，engine/window/AppWindow）：窗口沉浸 maximize 铺满整屏 +
+ * 隐藏标题栏/命令栏/功能区/状态栏，画布占满，顶部中央浮动还原按钮。
  */
 import { PaintTitleBar } from '../view/PaintTitleBar';
 import { PaintCommandBar } from '../view/PaintCommandBar';
@@ -14,6 +15,7 @@ import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { paint, PaintTool } from '../model/PaintModel';
 import { KeyboardShortcuts } from '../engine/input/KeyboardShortcuts';
+import { AppWindow } from '../engine/window/AppWindow';
 import { ACCENT } from '../view/Common';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
@@ -80,7 +82,7 @@ struct Index {
         .position({ x: '50%', y: 10 })
         .translate({ x: '-50%' })
         .onClick(() => {
-          paint.fullscreen = false;
+          AppWindow.setFullscreen(false);
         })
       }
 
