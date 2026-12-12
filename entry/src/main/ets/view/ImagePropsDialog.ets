@@ -88,8 +88,8 @@ export struct ImagePropsDialog {
   @Builder
   private readOnlyRow(label: string, value: string) {
     Row() {
-      Text(label).fontSize(14).fontColor(TEXT_MAIN).width('50%')
-      Text(value).fontSize(14).fontColor(TEXT_MAIN).layoutWeight(1)
+      Text(label).fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN).width('50%')
+      Text(value).fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN).layoutWeight(1)
     }
     .width('100%')
     .margin({ top: 16 })
@@ -99,7 +99,7 @@ export struct ImagePropsDialog {
   @Builder
   private dialogContent() {
     Text('文件属性')
-      .fontSize(14)
+      .fontSize($r('app.float.paint_font_body'))
       .fontWeight(FontWeight.Medium)
       .fontColor(TEXT_MAIN)
       .width('100%')
@@ -110,7 +110,7 @@ export struct ImagePropsDialog {
     Divider().color($r('app.color.paint_divider')).margin({ top: 16 })
 
     Text('单位')
-      .fontSize(14)
+      .fontSize($r('app.float.paint_font_body'))
       .fontWeight(FontWeight.Medium)
       .fontColor(TEXT_MAIN)
       .width('100%')
@@ -125,7 +125,7 @@ export struct ImagePropsDialog {
     Divider().color($r('app.color.paint_divider')).margin({ top: 16 })
 
     Text('图像大小')
-      .fontSize(14)
+      .fontSize($r('app.float.paint_font_body'))
       .fontWeight(FontWeight.Medium)
       .fontColor(TEXT_MAIN)
       .width('100%')
@@ -133,7 +133,7 @@ export struct ImagePropsDialog {
 
     Row({ space: 16 }) {
       Column({ space: 4 }) {
-        Text('宽度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
+        Text('宽度:').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN).width('100%')
         PaintTextBox({
           text: this.widthStr,
           boxWidth: '100%',
@@ -144,7 +144,7 @@ export struct ImagePropsDialog {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       Column({ space: 4 }) {
-        Text('高度:').fontSize(14).fontColor(TEXT_MAIN).width('100%')
+        Text('高度:').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN).width('100%')
         PaintTextBox({
           text: this.heightStr,
           boxWidth: '100%',

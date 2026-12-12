@@ -1,8 +1,20 @@
 {
   "float": [
     {
-      "name": "page_text_font_size",
-      "value": "50fp"
+      "name": "paint_radius_control",
+      "value": "4"
+    },
+    {
+      "name": "paint_radius_card",
+      "value": "8"
+    },
+    {
+      "name": "paint_radius_slider_card",
+      "value": "16"
+    },
+    {
+      "name": "paint_font_body",
+      "value": "14"
     }
   ]
 }

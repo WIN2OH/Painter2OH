@@ -36,7 +36,7 @@ struct TextStyleButton {
     }
     .width(32)
     .height(32)
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.active ? $r('app.color.fluent_subtle_fill_tertiary') : Color.Transparent)
     .border({ width: 1, color: this.pickBorder() })
     .hoverEffect(HoverEffect.None)
@@ -191,7 +191,7 @@ export struct TextToolbar {
     .clip(true)
     .height(48)
     .padding({ left: 8, right: 8 })
-    .borderRadius(8)
+    .borderRadius($r('app.float.paint_radius_card'))
     .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
     .shadow({ radius: 14, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
   }

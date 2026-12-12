@@ -51,7 +51,7 @@ export struct MenuRow {
     .width('100%')
     .height(33)
     .padding({ left: 10, right: 10 })
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.hov && !this.disabled ? HOVER_BG : Color.Transparent)
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
@@ -103,7 +103,7 @@ export struct MenuCheckRow {
     .width('100%')
     .height(33)
     .padding({ left: 10, right: 10 })
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.hov && !this.disabled ? HOVER_BG : Color.Transparent)
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {

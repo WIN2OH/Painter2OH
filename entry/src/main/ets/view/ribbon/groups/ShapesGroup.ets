@@ -29,7 +29,7 @@ export struct OutlineFlyoutRow {
         .backgroundColor(this.selected ? ACCENT : Color.Transparent)
         .margin({ left: 6, right: 10 })
       Text(this.label())
-        .fontSize(14)
+        .fontSize($r('app.float.paint_font_body'))
         .fontColor(TEXT_MAIN)
         .constraintSize({ minWidth: 62 })
         .textAlign(TextAlign.Start)
@@ -38,7 +38,7 @@ export struct OutlineFlyoutRow {
     }
     .width(237)
     .height(42)
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
@@ -65,7 +65,7 @@ export struct FillFlyoutRow {
         .backgroundColor(this.selected ? ACCENT : Color.Transparent)
         .margin({ left: 6, right: 10 })
       Text(this.item.label)
-        .fontSize(14)
+        .fontSize($r('app.float.paint_font_body'))
         .fontColor(TEXT_MAIN)
         .constraintSize({ minWidth: 62 })
         .textAlign(TextAlign.Start)
@@ -74,7 +74,7 @@ export struct FillFlyoutRow {
     }
     .width(237)
     .height(42)
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
@@ -101,7 +101,7 @@ export struct SizeFlyoutRow {
         .backgroundColor(this.selected ? ACCENT : Color.Transparent)
         .margin({ left: 6, right: 10 })
       Text(`${this.strokeSize}px`)
-        .fontSize(14)
+        .fontSize($r('app.float.paint_font_body'))
         .fontColor(TEXT_MAIN)
         .constraintSize({ minWidth: 62 })
         .textAlign(TextAlign.Start)
@@ -110,7 +110,7 @@ export struct SizeFlyoutRow {
     }
     .width(237)
     .height(42)
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
@@ -238,7 +238,7 @@ export struct ShapesGroup {
             }
             .alignItems(HorizontalAlign.Start)
           }
-          .borderRadius(4)
+          .borderRadius($r('app.float.paint_radius_control'))
           .borderWidth(1)
           .borderColor($r('sys.color.comp_divider'))
           .height(81)

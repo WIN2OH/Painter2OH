@@ -100,7 +100,7 @@ export struct PaintComboBox {
       .width(this.menuItemWidth())
       .height(this.menuItemHeight)
       .padding({ right: 4 })
-      .borderRadius(4)
+      .borderRadius($r('app.float.paint_radius_control'))
       .backgroundColor(this.selectedValue === item ? $r('app.color.paint_hover_bg') : this.ItemHovered[item] ? $r('app.color.paint_hover_bg') : Color.Transparent)
       .onClick(() => {
         this.onOpenChange(false);
@@ -133,7 +133,7 @@ export struct PaintComboBox {
       }
       .width(this.menuWidth)
       .padding(this.menuPadding)
-      .borderRadius(8)
+      .borderRadius($r('app.float.paint_radius_card'))
       .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
     } else {
       Column() {
@@ -155,7 +155,7 @@ export struct PaintComboBox {
       .width(this.menuWidth)
       .padding(this.menuPadding)
       .backgroundColor($r('app.color.paint_surface_white'))
-      .borderRadius(4)
+      .borderRadius($r('app.float.paint_radius_control'))
       .border({ width: 1, color: $r('app.color.paint_input_border') })
       .shadow({ radius: 12, color: $r('app.color.paint_popup_shadow'), offsetY: 2 })
     }
@@ -217,7 +217,7 @@ export struct PaintComboBox {
     }
     .width(this.boxWidth)
     .height(this.boxHeight)
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.pickFill())
     .border({
       width: { left: 1, right: 1, top: 1, bottom: this.isEditing() ? 2 : 1 },

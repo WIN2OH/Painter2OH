@@ -118,7 +118,7 @@ export struct DialogFrame {
       .width(this.frameWidth())
       .constraintSize({ maxHeight: this.cardLayoutMaxH() > 0 ? this.cardLayoutMaxH() : LARGE_MAX })
       .backgroundColor($r('app.color.paint_surface_white'))
-      .borderRadius(8)
+      .borderRadius($r('app.float.paint_radius_card'))
       .clip(true)
       .scale({ x: this.contentScale, y: this.contentScale })
       .shadow({ radius: 24, color: $r('app.color.paint_dialog_shadow'), offsetY: 6 })

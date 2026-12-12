@@ -41,14 +41,14 @@ export struct PaintTextBox {
     TextInput({ text: this.text, placeholder: this.placeholder })
       .width(this.boxWidth)
       .height(this.boxHeight)
-      .fontSize(14)
+      .fontSize($r('app.float.paint_font_body'))
       .fontColor(TEXT_MAIN)
       .placeholderColor($r('app.color.fluent_text_secondary'))
       .caretColor(TEXT_MAIN)
       .selectedBackgroundColor($r('app.color.fluent_accent_selected_text_bg'))
       .type(this.numeric ? InputType.Number : InputType.Normal)
       .padding({ left: 10, right: 6, top: 5, bottom: 6 })
-      .borderRadius(4)
+      .borderRadius($r('app.float.paint_radius_control'))
       .backgroundColor(this.pickFill())
       .border({
         width: { left: 1, right: 1, top: 1, bottom: this.focused ? 2 : 1 },

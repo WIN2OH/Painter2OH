@@ -54,7 +54,7 @@ export struct SaveChangesDialog {
   @Builder
   private dialogContent() {
     Text(`"${documentBaseName()}"中有未保存的更改。`)
-      .fontSize(14)
+      .fontSize($r('app.float.paint_font_body'))
       .fontColor(TEXT_MAIN)
       .width('100%')
       .lineHeight(22)

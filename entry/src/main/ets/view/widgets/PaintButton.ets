@@ -71,7 +71,7 @@ export struct PaintButton {
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)
     .padding({ left: 11, right: 11 })
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.pickBg())
     .border({ width: 1, color: this.pickBorder() })
     .hoverEffect(HoverEffect.None)

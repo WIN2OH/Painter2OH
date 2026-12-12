@@ -373,7 +373,7 @@ export struct EditColorsDialog {
         }
       })
       Text(label)
-        .fontSize(14)
+        .fontSize($r('app.float.paint_font_body'))
         .fontColor(TEXT_MAIN)
         .width(122)
     }
@@ -420,7 +420,7 @@ export struct EditColorsDialog {
         .width(44)
         .height(SPECTRUM_H)
         .backgroundColor(this.currentHex())
-        .borderRadius(4)
+        .borderRadius($r('app.float.paint_radius_control'))
         .border({ width: 1, color: '#1A000000' })
         .margin({ right: 16 })
 
@@ -534,7 +534,7 @@ export struct EditColorsDialog {
   private basicColorsBlock() {
     Column() {
       Text('基本颜色')
-        .fontSize(14)
+        .fontSize($r('app.float.paint_font_body'))
         .fontColor(TEXT_MAIN)
         .width('100%')
       Column({ space: 4 }) {
@@ -558,7 +558,7 @@ export struct EditColorsDialog {
     Column() {
       Row() {
         Text('自定义颜色')
-          .fontSize(14)
+          .fontSize($r('app.float.paint_font_body'))
           .fontColor(TEXT_MAIN)
         Blank()
         Stack() {
@@ -569,7 +569,7 @@ export struct EditColorsDialog {
         }
         .width(24)
         .height(24)
-        .borderRadius(4)
+        .borderRadius($r('app.float.paint_radius_control'))
         .border({ width: 1, color: '#C8C8C8' })
         .backgroundColor($r('app.color.paint_surface_white'))
         .onClick(() => this.addCustom())

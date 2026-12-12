@@ -840,7 +840,7 @@ export struct PaintCanvasArea {
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
           .backgroundBlurStyle(BlurStyle.Thick)
-          .borderRadius(16)
+          .borderRadius($r('app.float.paint_radius_slider_card'))
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
         // 不透明度滑条（仅铅笔/画笔）
@@ -863,7 +863,7 @@ export struct PaintCanvasArea {
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
           .backgroundBlurStyle(BlurStyle.Thick)
-          .borderRadius(16)
+          .borderRadius($r('app.float.paint_radius_slider_card'))
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
         // 填充宽容度滑条（仅油漆桶；越大忽略越多颜色差异）
@@ -886,7 +886,7 @@ export struct PaintCanvasArea {
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
           .backgroundBlurStyle(BlurStyle.Thick)
-          .borderRadius(16)
+          .borderRadius($r('app.float.paint_radius_slider_card'))
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
       }

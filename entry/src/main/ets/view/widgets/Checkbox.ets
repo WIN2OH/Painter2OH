@@ -40,7 +40,7 @@ export struct PaintCheckbox {
         Column()
           .width(this.boxSize)
           .height(this.boxSize)
-          .borderRadius(4)
+          .borderRadius($r('app.float.paint_radius_control'))
           .backgroundColor(this.pickFill())
           .border({ width: 1, color: this.pickStroke() })
         if (this.indeterminate) {

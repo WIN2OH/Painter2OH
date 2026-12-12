@@ -38,7 +38,7 @@ export struct RadioOption {
     Row({ space: 8 }) {
       RadioDot({ checked: this.checked })
       Text(this.label)
-        .fontSize(14)
+        .fontSize($r('app.float.paint_font_body'))
         .fontColor($r('app.color.paint_text_main'))
     }
     .width('100%')

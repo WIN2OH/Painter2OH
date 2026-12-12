@@ -51,7 +51,7 @@ export struct SelectMenuRow {
           Column().width(20).height(20)
         }
         Text(this.label)
-          .fontSize(14)
+          .fontSize($r('app.float.paint_font_body'))
           .fontColor(this.disabled ? TEXT_SUB : TEXT_MAIN)
           .opacity(this.disabled ? 0.55 : 1)
           .maxLines(1)
@@ -69,7 +69,7 @@ export struct SelectMenuRow {
       .height(this.rowH)
       // 行内边距对齐 dump：面板 12→行 13（1px），行内左 17 → 图标 30；右侧 14 → 快捷键右缘 173
       .padding({ left: 17, right: 14 })
-      .borderRadius(4)
+      .borderRadius($r('app.float.paint_radius_control'))
       // hover / 选中都带 4vp 圆角
       .backgroundColor(this.selected ? HOVER_BG : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
       // 选中指示条：3×16 强调色胶囊（dump：行左缘外 5px、垂直居中）
@@ -237,7 +237,7 @@ export struct SelectGroup {
         .justifyContent(FlexAlign.Center)
         .width(38)
         .height(18)
-        .borderRadius(4)
+        .borderRadius($r('app.float.paint_radius_control'))
         .backgroundColor(this.selectPopup ? SURFACE : (this.caretHov ? HOVER_BG : Color.Transparent))
         .hoverEffect(HoverEffect.None)
         .onHover((h: boolean) => {

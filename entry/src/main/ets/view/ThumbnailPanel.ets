@@ -154,7 +154,7 @@ export struct ThumbnailPanel {
       // 头部：标题 + 关闭按钮（对齐 PanelContentWithHeader：标题 14fp 正文色，X 关闭）
       Row() {
         Text('缩略图')
-          .fontSize(14)
+          .fontSize($r('app.float.paint_font_body'))
           .fontWeight(FontWeight.Normal)
           .fontColor(TEXT_MAIN)
         Blank()
@@ -162,7 +162,7 @@ export struct ThumbnailPanel {
           .fontSize(14)
           .fontColor([TEXT_MAIN])
           .padding(6)
-          .borderRadius(4)
+          .borderRadius($r('app.float.paint_radius_control'))
           .onClick(() => {
             paint.thumbnailOpen = false;
           })
@@ -201,6 +201,7 @@ export struct ThumbnailPanel {
     .height(this.docked ? '100%' : 'auto')
     .constraintSize({ maxHeight: this.maxCardH() })
     .backgroundColor($r('app.color.paint_thumbnail_bg'))
+    // 面板圆角：dump CornerRadius 为空（直角），取 4 与控件圆角一致的轻微圆角
     .borderRadius(4)
     .border({ width: 1, color: $r('app.color.paint_thumbnail_border') })
     .shadow({ radius: 16, color: $r('app.color.paint_dialog_shadow'), offsetY: 6 })

@@ -25,7 +25,7 @@ export struct BrushFlyoutRow {
         .backgroundColor(this.selected ? ACCENT : Color.Transparent)
         .margin({ left: 6, right: 10 })
       Text(this.item.label)
-        .fontSize(14)
+        .fontSize($r('app.float.paint_font_body'))
         .fontColor(TEXT_MAIN)
         .constraintSize({ minWidth: 62 })
         .textAlign(TextAlign.Start)
@@ -34,7 +34,7 @@ export struct BrushFlyoutRow {
     }
     .width(237)
     .height(42)
-    .borderRadius(4)
+    .borderRadius($r('app.float.paint_radius_control'))
     .backgroundColor(this.selected ? $r('app.color.paint_select_bg_alt') : (this.hov ? HOVER_BG : Color.Transparent))
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
