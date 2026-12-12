@@ -14,7 +14,7 @@ import { ShapesGroup } from './ribbon/groups/ShapesGroup';
 import { ColorsGroup } from './ribbon/groups/ColorsGroup';
 import { CopilotGroup } from './ribbon/groups/CopilotGroup';
 import { LayersGroup } from './ribbon/groups/LayersGroup';
-import { VDivider, BAR_BG } from './Common';
+import { VDivider } from './Common';
 import { paint } from '../model/PaintModel';
 
 @ComponentV2
@@ -56,7 +56,7 @@ export struct PaintRibbon {
     .scrollable(ScrollDirection.Horizontal)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.None)
-    .backgroundColor(BAR_BG)
+    .backgroundColor($r('app.color.fluent_layer_bg_default'))
   }
 
   build() {

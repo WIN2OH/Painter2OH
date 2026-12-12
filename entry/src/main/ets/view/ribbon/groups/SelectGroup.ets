@@ -246,7 +246,8 @@ export struct SelectGroup {
         .bindPopup(this.selectPopup, {
           builder: this.selectMenuContent,
           placement: Placement.Bottom,
-          popupColor: SURFACE,
+          popupColor: Color.Transparent,
+          backgroundBlurStyle:BlurStyle.Thick,
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
