@@ -1,6 +1,6 @@
 /**
- * 浮动选区（移动选区内容）：把选区内的像素「抬起」，拖动期间由预览层绘制
- * 「原位白色底色 + 目标位置像素图」，松开时以 MoveSelectionCommand 提交（可撤销）。
+ * 浮动选区（移动/缩放/旋转选区内容）：把选区内的像素「抬起」，拖动期间由预览层绘制
+ * 「原位白色底色 + 目标位置像素图（可含缩放/旋转变换）」，松开时提交为可撤销命令。
  * 仅在拖动期间存在：按下选区内不立即捕获像素，首次移动才 getPixelMap（避免单击也做内存拷贝）。
  * 渲染由 Preview.render 追加调用（本文件不依赖 Preview，避免循环导入）。
  */
@@ -8,7 +8,7 @@ import { image } from '@kit.ImageKit';
 import { history, PaintCommand, RenderContext } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
 
-/** 移动选区内容的可撤销命令：原位填白 + 目标位置还原像素图 */
+/** 变换选区内容的可撤销命令：原位填白 + 目标位置绘制（平移 + 可选缩放/旋转） */
 export class MoveSelectionCommand extends PaintCommand {
   private readonly image: image.PixelMap;
   private readonly sx: number;
@@ -17,8 +17,13 @@ export class MoveSelectionCommand extends PaintCommand {
   private readonly sh: number;
   private readonly dx: number;
   private readonly dy: number;
+  private readonly dw: number;
+  private readonly dh: number;
+  /** 围绕目标矩形中心的旋转角（弧度） */
+  private readonly rot: number;
 
-  constructor(img: image.PixelMap, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number) {
+  constructor(img: image.PixelMap, sx: number, sy: number, sw: number, sh: number,
+    dx: number, dy: number, dw: number, dh: number, rot: number) {
     super();
     this.image = img;
     this.sx = sx;
@@ -27,6 +32,9 @@ export class MoveSelectionCommand extends PaintCommand {
     this.sh = sh;
     this.dx = dx;
     this.dy = dy;
+    this.dw = dw;
+    this.dh = dh;
+    this.rot = rot;
     this.label = 'move-selection';
   }
 
@@ -35,10 +43,20 @@ export class MoveSelectionCommand extends PaintCommand {
     if (rc.ctx === null) {
       return;
     }
-    // 原位清空（画布底色白）+ 目标位置绘制
+    // 原位清空（画布底色白）
     rc.ctx.fillStyle = '#FFFFFF';
     rc.ctx.fillRect(this.sx, this.sy, this.sw, this.sh);
-    rc.ctx.drawImage(this.image, this.dx, this.dy, this.sw, this.sh);
+    // 目标位置绘制（含缩放/旋转）
+    rc.ctx.save();
+    if (this.rot !== 0) {
+      const cx = this.dx + this.dw / 2;
+      const cy = this.dy + this.dh / 2;
+      rc.ctx.translate(cx, cy);
+      rc.ctx.rotate(this.rot);
+      rc.ctx.translate(-cx, -cy);
+    }
+    rc.ctx.drawImage(this.image, this.dx, this.dy, this.dw, this.dh);
+    rc.ctx.restore();
   }
 
   revert(): void {
@@ -58,6 +76,13 @@ export class SelectionFloat {
   /** 相对原位的位移（画布像素） */
   static dx: number = 0;
   static dy: number = 0;
+  /** 目标尺寸（缩放后；与 srcW/H 相等 = 未缩放） */
+  static dstW: number = 0;
+  static dstH: number = 0;
+  /** 旋转角（弧度，围绕目标矩形中心） */
+  static rot: number = 0;
+  /** 正在拖动变换（缩放/旋转期间选区框跟随目标矩形，鼠标不在框内判定范围） */
+  static transforming: boolean = false;
 
   /** 抬起当前选区像素；失败返回 false（此时退化为只移动选框框） */
   static begin(): boolean {
@@ -88,6 +113,9 @@ export class SelectionFloat {
       SelectionFloat.srcH = sh;
       SelectionFloat.dx = 0;
       SelectionFloat.dy = 0;
+      SelectionFloat.dstW = sw;
+      SelectionFloat.dstH = sh;
+      SelectionFloat.rot = 0;
       SelectionFloat.active = true;
       return true;
     } catch (e) {
@@ -104,6 +132,26 @@ export class SelectionFloat {
     }
     SelectionFloat.dx = Math.round(x) - SelectionFloat.srcX;
     SelectionFloat.dy = Math.round(y) - SelectionFloat.srcY;
+  }
+
+  /** 缩放到目标尺寸（画布像素；保持左上角跟随选区框） */
+  static scaleTo(w: number, h: number): void {
+    if (!SelectionFloat.active) {
+      return;
+    }
+    SelectionFloat.dstW = Math.max(1, Math.round(w));
+    SelectionFloat.dstH = Math.max(1, Math.round(h));
+    // 缩放期间浮块左上角跟随选区框左上角（PaintCanvasArea 同步 paint.selX/Y）
+    SelectionFloat.dx = paint.selX - SelectionFloat.srcX;
+    SelectionFloat.dy = paint.selY - SelectionFloat.srcY;
+  }
+
+  /** 旋转到目标角度（弧度，围绕目标矩形中心） */
+  static rotateTo(rot: number): void {
+    if (!SelectionFloat.active) {
+      return;
+    }
+    SelectionFloat.rot = rot;
   }
 
   /**
@@ -150,33 +198,47 @@ export class SelectionFloat {
     }
   }
 
-  /** 预览层绘制：原位白底 + 目标位置像素图（ctx 已带缩放变换） */
+  /** 预览层绘制：原位白底 + 目标位置像素图（含缩放/旋转变换；ctx 已带缩放变换） */
   static renderPreview(ctx: CanvasRenderer): void {
     if (!SelectionFloat.active || SelectionFloat.image === null) {
       return;
     }
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH);
-    ctx.drawImage(SelectionFloat.image, SelectionFloat.srcX + SelectionFloat.dx, SelectionFloat.srcY + SelectionFloat.dy, SelectionFloat.srcW, SelectionFloat.srcH);
+    ctx.save();
+    if (SelectionFloat.rot !== 0) {
+      const cx = SelectionFloat.srcX + SelectionFloat.dx + SelectionFloat.dstW / 2;
+      const cy = SelectionFloat.srcY + SelectionFloat.dy + SelectionFloat.dstH / 2;
+      ctx.translate(cx, cy);
+      ctx.rotate(SelectionFloat.rot);
+      ctx.translate(-cx, -cy);
+    }
+    ctx.drawImage(SelectionFloat.image,
+      SelectionFloat.srcX + SelectionFloat.dx, SelectionFloat.srcY + SelectionFloat.dy,
+      SelectionFloat.dstW, SelectionFloat.dstH);
+    ctx.restore();
   }
 
-  /** 提交移动（无位移则不产生历史）；调用方负责清理预览层 */
+  /** 提交变换（无实际变化则不产生历史）；调用方负责清理预览层 */
   static commit(): boolean {
     if (!SelectionFloat.active || SelectionFloat.image === null) {
       SelectionFloat.reset();
       return false;
     }
-    const moved = SelectionFloat.dx !== 0 || SelectionFloat.dy !== 0;
+    const moved = SelectionFloat.dx !== 0 || SelectionFloat.dy !== 0
+      || SelectionFloat.dstW !== SelectionFloat.srcW || SelectionFloat.dstH !== SelectionFloat.srcH
+      || SelectionFloat.rot !== 0;
     if (moved) {
       history.execute(new MoveSelectionCommand(
         SelectionFloat.image, SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH,
-        SelectionFloat.srcX + SelectionFloat.dx, SelectionFloat.srcY + SelectionFloat.dy));
+        SelectionFloat.srcX + SelectionFloat.dx, SelectionFloat.srcY + SelectionFloat.dy,
+        SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot));
     }
     SelectionFloat.reset();
     return moved;
   }
 
-  /** 放弃移动（未提交，画布像素未变，只需清预览） */
+  /** 放弃变换（未提交，画布像素未变，只需清预览） */
   static cancel(): void {
     SelectionFloat.reset();
   }
@@ -186,5 +248,9 @@ export class SelectionFloat {
     SelectionFloat.image = null;
     SelectionFloat.dx = 0;
     SelectionFloat.dy = 0;
+    SelectionFloat.dstW = 0;
+    SelectionFloat.dstH = 0;
+    SelectionFloat.rot = 0;
+    SelectionFloat.transforming = false;
   }
 }

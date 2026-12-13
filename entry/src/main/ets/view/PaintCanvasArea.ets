@@ -19,6 +19,8 @@ import { CANVAS_BG, ACCENT } from './Common';
 
 /** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
 const SLIDER_MAX_LEN = 316;
+/** Scroll 内容层四周装饰余量（vp）：旋转钮/句柄/画布控制柄在画布边缘外仍完整可见可拖 */
+const DECOR_PAD = 24;
 /** 浮动滑条卡片除滑条外的固定占用：上下内边距 12+14 + 图标 16 + 图标下间距 8 */
 const SLIDER_CARD_CHROME = 50;
 /** 滑条卡片与画布视口上下的留白总量（vp）；最小长度略大于滑块盘直径，保证滑块仍可拖动 */
@@ -53,7 +55,7 @@ export struct PaintCanvasArea {
   private rightDownY: number = 0;
   /** 右键按下已在 onMouse 中处理：若 onClick 也因右键触发，跳过一次避免重复落笔 */
   private suppressClick: boolean = false;
-  /** 拖拽模式：0=工具手势，1=选区缩放，2=画布缩放 */
+  /** 拖拽模式：0=工具手势，1=选区缩放，2=画布缩放，3=选区内容旋转 */
   private dragMode: number = 0;
   /** 缩放句柄索引：0 左上/1 上/2 右上/3 左/4 右/5 左下/6 下/7 右下 */
   private resizeHandle: number = -1;
@@ -63,6 +65,11 @@ export struct PaintCanvasArea {
   private resizeBaseY: number = 0;
   private resizeBaseW: number = 0;
   private resizeBaseH: number = 0;
+  /** 选区缩放是否已抬起像素（首次拖动捕获，缩放的是内容而非只缩框） */
+  private selResizeFloating: boolean = false;
+  /** 旋转起始角（按下点相对选区中心）与按下时累计角 */
+  private rotStartAngle: number = 0;
+  private rotBaseAngle: number = 0;
   /** 画布缩放拖动中的预览尺寸（画布逻辑像素；松手才应用） */
   @Local private canvasResizeActive: boolean = false;
   @Local private canvasResizeW: number = 0;
@@ -152,11 +159,12 @@ export struct PaintCanvasArea {
 
   /** 画布内容尺寸（vp，随缩放变化） */
   private contentW(): number {
-    return paint.canvasW * paint.zoom / 100;
+    // 画布 + Scroll 内容层四周 24vp 装饰余量（DECOR_PAD，与 build 中 .padding(24) 一致）
+    return paint.canvasW * paint.zoom / 100 + DECOR_PAD * 2;
   }
 
   private contentH(): number {
-    return paint.canvasH * paint.zoom / 100;
+    return paint.canvasH * paint.zoom / 100 + DECOR_PAD * 2;
   }
 
   /**
@@ -270,6 +278,11 @@ export struct PaintCanvasArea {
     return [[x0, y0], [xm, y0], [x1, y0], [x0, ym], [x1, ym], [x0, y1], [xm, y1], [x1, y1]];
   }
 
+  /** 旋转手柄位置（画布逻辑坐标：选框上缘正中外 14 逻辑像素，覆盖层 28vp 圆钮折算） */
+  private selectionRotateHandlePoint(): number[] {
+    return [paint.selX + paint.selW / 2, paint.selY - 14 / this.scaleFactor()];
+  }
+
   /** 画布 8 个缩放句柄的位置（画布逻辑坐标；显示在画布边框上） */
   private canvasHandlePoints(): number[][] {
     const w = paint.canvasW;
@@ -277,10 +290,28 @@ export struct PaintCanvasArea {
     return [[0, 0], [w / 2, 0], [w, 0], [0, h / 2], [w, h / 2], [0, h], [w / 2, h], [w, h]];
   }
 
-  /** 判断按下点是否抓住句柄；抓住则进入对应拖拽模式（返回 true 表示已接管本次手势） */
+  /** 按下点相对 (cx, cy) 的角度（弧度，atan2） */
+  private pointAngle(x: number, y: number, cx: number, cy: number): number {
+    return Math.atan2(y - cy, x - cx);
+  }
+
+  /** 判断按下点是否抓住句柄/旋转手柄；抓住则进入对应拖拽模式（返回 true 表示已接管本次手势） */
   private beginHandleDrag(ev: ToolEvent): boolean {
     const radius = 10 / this.scaleFactor();
     if (paint.selectionActive && !paint.selDrafting) {
+      // 旋转手柄优先（覆盖层圆钮在选框外，先于缩放句柄命中）
+      const rp = this.selectionRotateHandlePoint();
+      if (Math.hypot(ev.x - rp[0], ev.y - rp[1]) <= Math.max(radius, 14 / this.scaleFactor())) {
+        this.dragMode = 3;
+        const cx = paint.selX + paint.selW / 2;
+        const cy = paint.selY + paint.selH / 2;
+        this.rotStartAngle = this.pointAngle(ev.x, ev.y, cx, cy);
+        this.rotBaseAngle = 0;
+        // 旋转内容：先抬起像素（失败则只旋转选框角度不可行 → 退化为不动）
+        this.selResizeFloating = SelectionFloat.begin();
+        SelectionFloat.transforming = this.selResizeFloating;
+        return true;
+      }
       const si = this.nearestHandle(ev, this.selectionHandlePoints(), radius);
       if (si >= 0) {
         this.dragMode = 1;
@@ -291,6 +322,9 @@ export struct PaintCanvasArea {
         this.resizeBaseY = paint.selY;
         this.resizeBaseW = paint.selW;
         this.resizeBaseH = paint.selH;
+        // 缩放内容：先抬起像素（失败退化为只缩选框框）
+        this.selResizeFloating = SelectionFloat.begin();
+        SelectionFloat.transforming = this.selResizeFloating;
         return true;
       }
     }
@@ -312,7 +346,7 @@ export struct PaintCanvasArea {
     return false;
   }
 
-  /** 拖动选区句柄：以对角/对边为锚点缩放选区（实时更新） */
+  /** 拖动选区句柄：以对角/对边为锚点缩放（抬起成功时连内容一起缩放，失败只缩选框） */
   private applySelectionResize(ev: ToolEvent): void {
     const dx = ev.x - this.resizeStartX;
     const dy = ev.y - this.resizeStartY;
@@ -367,6 +401,31 @@ export struct PaintCanvasArea {
     x1 = Math.max(x0 + 2, Math.min(paint.canvasW, x1));
     y1 = Math.max(y0 + 2, Math.min(paint.canvasH, y1));
     paint.setSelectionRect(x0, y0, x1 - x0, y1 - y0);
+    if (this.selResizeFloating) {
+      // 内容跟随选框缩放（目标矩形 = 新选框）
+      SelectionFloat.scaleTo(paint.selW, paint.selH);
+      Preview.render();
+    }
+  }
+
+  /** 拖动旋转手柄：按指针围绕选区中心的角度增量旋转内容（选框/句柄保持轴对齐不变） */
+  private applySelectionRotate(ev: ToolEvent): void {
+    if (!this.selResizeFloating) {
+      return;
+    }
+    const cx = paint.selX + paint.selW / 2;
+    const cy = paint.selY + paint.selH / 2;
+    const now = this.pointAngle(ev.x, ev.y, cx, cy);
+    let delta = now - this.rotStartAngle;
+    // 归一到 (-π, π]
+    while (delta > Math.PI) {
+      delta -= 2 * Math.PI;
+    }
+    while (delta < -Math.PI) {
+      delta += 2 * Math.PI;
+    }
+    SelectionFloat.rotateTo(this.rotBaseAngle + delta);
+    Preview.render();
   }
 
   /** 拖动画布句柄：更新预览尺寸（右/下边自然增减；左/上边反向，画布左上角为锚点） */
@@ -419,6 +478,17 @@ export struct PaintCanvasArea {
     if (this.canvasResizeW !== paint.canvasW || this.canvasResizeH !== paint.canvasH) {
       // 画布尺寸变化进入历史（可撤销/重做）
       history.execute(new CanvasResizeCommand(paint.canvasW, paint.canvasH, this.canvasResizeW, this.canvasResizeH));
+    }
+  }
+
+  /** 松手提交选区内容变换（缩放/旋转；抬起失败则只是改了选框，无历史） */
+  private commitSelectionTransform(): void {
+    this.dragMode = 0;
+    this.resizeHandle = -1;
+    if (this.selResizeFloating) {
+      this.selResizeFloating = false;
+      SelectionFloat.commit();
+      Preview.clear();
     }
   }
 
@@ -501,6 +571,10 @@ export struct PaintCanvasArea {
         Row() {
           // 画布滚动区
           Scroll(this.scroller) {
+        // 选区装饰余量（原版行为）：Scroll 内容层四周常驻 36vp——画布顶缘贴视口顶时
+        // 旋转手柄/上侧句柄/画布控制柄仍完整可见可拖（旋转钮在选框上缘外 28vp）。
+        // Stack 内 position 负坐标不参与布局尺寸，故余量必须由 Scroll 内容层的 padding 提供。
+        Stack() {
         Stack() {
           // 主画布（已提交命令的像素）
           Canvas(this.ctx)
@@ -516,10 +590,11 @@ export struct PaintCanvasArea {
             .width(paint.canvasW * paint.zoom / 100)
             .height(paint.canvasH * paint.zoom / 100)
             .hitTestBehavior(HitTestMode.Transparent)
-          // 选区覆盖层（虚线选框 + 句柄 + 旋转手柄；声明式绘制，事件穿透）
+          // 选区覆盖层（虚线选框 + 句柄 + 旋转手柄；声明式绘制，事件穿透；
+          // 内容变换中（缩放/旋转浮动）只保留选框，不显示句柄——框即目标矩形）
           SelectionOverlay({
             active: paint.selectionActive,
-            drafting: paint.selDrafting,
+            drafting: paint.selDrafting || SelectionFloat.transforming,
             selX: paint.selX,
             selY: paint.selY,
             selW: paint.selW,
@@ -585,6 +660,7 @@ export struct PaintCanvasArea {
               })
           }
         }
+        .align(Alignment.Center)
         .width(paint.canvasW * paint.zoom / 100)
         .height(paint.canvasH * paint.zoom / 100)
         .shadow({ radius: 7, color: $r('app.color.paint_canvas_shadow'), offsetY: 1 })
@@ -685,6 +761,10 @@ export struct PaintCanvasArea {
                 this.updateCanvasResize(ev);
                 return;
               }
+              if (this.dragMode === 3) {
+                this.applySelectionRotate(ev);
+                return;
+              }
               ToolRegistry.current().onMove(ev);
             })
             .onActionEnd(() => {
@@ -692,12 +772,15 @@ export struct PaintCanvasArea {
                 return;
               }
               if (this.dragMode === 1) {
-                this.dragMode = 0;
-                this.resizeHandle = -1;
+                this.commitSelectionTransform();
                 return;
               }
               if (this.dragMode === 2) {
                 this.commitCanvasResize();
+                return;
+              }
+              if (this.dragMode === 3) {
+                this.commitSelectionTransform();
                 return;
               }
               this.dragMode = 0;
@@ -706,12 +789,24 @@ export struct PaintCanvasArea {
             .onActionCancel(() => {
               if (this.dragMode === 2) {
                 this.commitCanvasResize();
+              } else if (this.dragMode === 1 || this.dragMode === 3) {
+                // 取消变换：放弃浮动像素（画布未变）
+                if (this.selResizeFloating) {
+                  SelectionFloat.cancel();
+                  Preview.clear();
+                }
+                this.selResizeFloating = false;
               }
               this.dragMode = 0;
               this.resizeHandle = -1;
             })
         )
-      }
+        }
+        .align(Alignment.Center)
+        // 四周常驻装饰余量（DECOR_PAD）：旋转钮/上侧句柄/画布控制柄永远完整可见（对齐原版画布外圈留白）；
+        // contentW/H 与 hasHBar/hasVBar 均含此余量，滚动到边时四周留白对称可见
+        .padding(DECOR_PAD)
+        }
       .layoutWeight(1)
       .height('100%')
       // 原生滚动条关闭，由自定义滚动条驱动同一 Scroller（原版为 12vp 经典滚动条）
@@ -783,6 +878,8 @@ export struct PaintCanvasArea {
         })
       }
     }
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)
     .width('100%')
     .layoutWeight(1)
 
@@ -806,6 +903,8 @@ export struct PaintCanvasArea {
       .height(SCROLL_BAR_SIZE)
     }
   }
+  .justifyContent(FlexAlign.Center)
+  .alignItems(HorizontalAlign.Center)
   .width('100%')
   .height('100%')
   .onAreaChange((_oldValue: Area, newValue: Area) => {
