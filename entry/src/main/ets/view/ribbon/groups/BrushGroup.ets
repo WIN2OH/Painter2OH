@@ -1,9 +1,10 @@
 /**
- * 画笔组：折叠(L3+)时单项下拉；展开为带下拉的画笔按钮
- * 弹窗用系统 bindPopup（Placement.Bottom 紧贴按钮，定位由系统管理，无坐标系换算）。
+ * 画笔组：展开 = 画笔图标按钮（点=只切换到画笔工具）+ 下方独立下拉箭头条（点=开画笔样式菜单），
+ * 与选择组同款拆分逻辑（用户要求：主按钮不弹菜单）；折叠(L3+)时单项下拉（点=开菜单，选中笔刷即切工具）。
+ * 弹窗用系统 bindPopup（Placement.Bottom 紧贴箭头，定位由系统管理，无坐标系换算）。
  */
 import { paint, PaintTool, BrushItem, BRUSH_ITEMS } from '../../../model/PaintModel';
-import { DropButton, GroupCaption, ACCENT, HOVER_BG, TEXT_MAIN } from '../../Common';
+import { IconButton, GroupCaption, ACCENT, HOVER_BG, TEXT_MAIN } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { BrushPreview } from '../../widgets/BrushPreview';
 
@@ -55,11 +56,6 @@ export struct BrushGroup {
     this.brushPopup = false;
   }
 
-  private toggle(): void {
-    paint.setTool(PaintTool.Brush);
-    this.brushPopup = !this.brushPopup;
-  }
-
   @Builder
   private brushFlyoutContent() {
     Column({ space: 0 }) {
@@ -85,7 +81,8 @@ export struct BrushGroup {
           CollapsedItem({
             icon: $r('app.media.paint_brush_icon'),
             onTap: () => {
-              this.toggle();
+              // 折叠态单项：点=开菜单（选中笔刷即切工具），不直接切工具
+              this.brushPopup = !this.brushPopup;
             }
           })
         }
@@ -109,20 +106,31 @@ export struct BrushGroup {
     } else {
       Column() {
         Blank()
-        Stack({ alignContent: Alignment.TopStart }) {
-          DropButton({
-            icon: $r('app.media.paint_brush_icon'),
-            iconSize: 22,
-            btnW: 44,
-            btnH: 52,
-            selected: paint.tool === PaintTool.Brush,
-            onTap: () => {
-              this.toggle();
-            }
-          })
+        // 主按钮：只切换到画笔工具（不弹菜单，与选择组同款逻辑）
+        IconButton({
+          icon: $r('app.media.paint_brush_icon'),
+          iconSize: 22,
+          btnW: 38,
+          btnH: 38,
+          selected: paint.tool === PaintTool.Brush,
+          onTap: () => {
+            paint.setTool(PaintTool.Brush);
+          }
+        })
+        // 下拉箭头条：点开画笔样式菜单（独立下拉按钮，与选择组同款）
+        Row() {
+          Image($r('app.media.paint_caret'))
+            .width(12)
+            .height(8)
+            .draggable(false)
+            .opacity(0.9)
         }
-        .width(44)
-        .height(52)
+        .justifyContent(FlexAlign.Center)
+        .width(38)
+        .height(18)
+        .borderRadius($r('app.float.paint_radius_control'))
+        .backgroundColor(Color.Transparent)
+        .hoverEffect(HoverEffect.None)
         .bindPopup(this.brushPopup, {
           builder: this.brushFlyoutContent,
           placement: Placement.Bottom,
@@ -136,7 +144,10 @@ export struct BrushGroup {
             }
           }
         })
-
+        .onClick(() => {
+          // 与系统 light-dismiss 互斥：菜单打开时点外部收起后，第二下才重新展开
+          this.brushPopup = !this.brushPopup;
+        })
         Blank()
         GroupCaption({ label: '画笔' })
       }

@@ -153,7 +153,11 @@ export struct CompactDropButton {
     .width(this.btnW)
     .height(this.btnH)
     .borderRadius(5)
-    .backgroundColor(this.hov && !this.disabled ? HOVER_BG : Color.Transparent)
+    .backgroundColor(Color.Transparent)
+    .border({
+      width: this.hov ? 1 : 0,
+      color: this.hov ? $r('app.color.fluent_control_stroke_secondary') : Color.Transparent
+    })
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
       this.hov = h;

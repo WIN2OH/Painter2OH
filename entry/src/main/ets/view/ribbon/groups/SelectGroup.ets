@@ -238,7 +238,7 @@ export struct SelectGroup {
         .width(38)
         .height(18)
         .borderRadius($r('app.float.paint_radius_control'))
-        .backgroundColor(this.selectPopup ? SURFACE : (this.caretHov ? HOVER_BG : Color.Transparent))
+        .backgroundColor(Color.Transparent)
         .hoverEffect(HoverEffect.None)
         .onHover((h: boolean) => {
           this.caretHov = h;
