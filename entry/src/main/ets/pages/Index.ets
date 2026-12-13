@@ -76,6 +76,8 @@ struct Index {
             TextToolbar()
           }
           .scrollable(ScrollDirection.Horizontal)
+          .borderRadius($r('app.float.paint_radius_card'))
+          .shadow({ radius: 14, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
           Blank()
             .hitTestBehavior(HitTestMode.Transparent)
         }

@@ -193,7 +193,6 @@ export struct TextToolbar {
     .padding({ left: 8, right: 8 })
     .borderRadius($r('app.float.paint_radius_card'))
     .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
-    .shadow({ radius: 14, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
   }
 }
 

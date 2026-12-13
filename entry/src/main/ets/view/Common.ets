@@ -22,9 +22,9 @@ export const DIVIDER = $r('app.color.paint_divider');
 export const BAR_BG = $r('app.color.paint_bar_bg');
 export const TITLE_BG = $r('app.color.paint_title_bg');
 export const CANVAS_BG = $r('app.color.paint_canvas_bg');
-export const SURFACE = $r('app.color.paint_surface_white');
+export const SURFACE = $r('app.color.paint_hover_bg');
 
-/** 方形图标按钮（悬停高亮；选中态 = 白底 + 1px 强调色描边，与原版一致） */
+/** 方形图标按钮（悬停高亮；选中态 = 半透明 + 1px 强调色描边，与原版一致） */
 @ComponentV2
 export struct IconButton {
   @Param icon: Resource = $r('app.media.paint_caret');
@@ -59,10 +59,10 @@ export struct IconButton {
     .width(this.btnW)
     .height(this.btnH)
     .borderRadius(this.radius)
-    .backgroundColor(this.selected ? SURFACE : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
+    .backgroundColor(this.selected ? SURFACE : Color.Transparent)
     .border({
-      width: this.selected ? 1 : 0,
-      color: this.selected ? ACCENT : Color.Transparent
+      width: this.selected ? 1 : this.hov? 1 : 0,
+      color: this.selected ? ACCENT : this.hov ? $r('app.color.fluent_control_stroke_secondary') : Color.Transparent
     })
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
@@ -107,10 +107,10 @@ export struct DropButton {
     .width(this.btnW)
     .height(this.btnH)
     .borderRadius(5)
-    .backgroundColor(this.selected ? SURFACE : (this.hov && !this.disabled ? HOVER_BG : Color.Transparent))
+    .backgroundColor(Color.Transparent)
     .border({
-      width: this.selected ? 1 : 0,
-      color: this.selected ? ACCENT : Color.Transparent
+      width: this.selected ? 1 : this.hov ? 1 : 0,
+      color: this.selected ? ACCENT : this.hov ? $r('app.color.fluent_control_stroke_secondary') : Color.Transparent
     })
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {

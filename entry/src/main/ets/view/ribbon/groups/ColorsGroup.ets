@@ -162,6 +162,7 @@ export struct ColorsGroup {
           builder: this.paletteFlyoutContent,
           placement: Placement.Bottom,
           popupColor: $r('app.color.fluent_solid_bg_tertiary'),
+          backgroundBlurStyle:BlurStyle.NONE,
           radius: 8,
           enableArrow: false,
           autoCancel: true,

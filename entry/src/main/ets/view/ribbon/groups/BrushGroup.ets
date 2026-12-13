@@ -92,7 +92,8 @@ export struct BrushGroup {
         .bindPopup(this.brushPopup, {
           builder: this.brushFlyoutContent,
           placement: Placement.Bottom,
-          popupColor: $r('app.color.paint_surface_white'),
+          popupColor: Color.Transparent,
+          backgroundBlurStyle:BlurStyle.Thick,
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
@@ -125,7 +126,8 @@ export struct BrushGroup {
         .bindPopup(this.brushPopup, {
           builder: this.brushFlyoutContent,
           placement: Placement.Bottom,
-          popupColor: $r('app.color.paint_surface_white'),
+          popupColor: Color.Transparent,
+          backgroundBlurStyle:BlurStyle.Thick,
           enableArrow: false,
           autoCancel: true,
           onStateChange: (e: PopupStateChangeParam) => {
