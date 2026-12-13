@@ -90,7 +90,7 @@ export struct SelectionOverlay {
 
         // 旋转手柄（选框上缘正中外侧）：白色圆形背景 + 旋转图标（深色画布上也清晰）
         Stack() {
-          Image($r('app.media.paint_selection_rotate'))
+          Image($r('app.media.Paint_Fluent_Icons_Regular_Rotate'))
             .width(18)
             .height(18)
             .draggable(false)
