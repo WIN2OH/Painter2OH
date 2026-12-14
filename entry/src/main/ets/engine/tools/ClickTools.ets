@@ -28,7 +28,7 @@ export class PickerTool extends ToolHandler {
     if (rc.ctx === null) {
       return;
     }
-    const c = PixelOps.pickColor(rc.ctx, rc.canvasW, rc.canvasH, ev.x, ev.y);
+    const c = PixelOps.pickColor(rc.ctx, paint.canvasW, paint.canvasH, ev.x, ev.y);
     if (c === '') {
       return;
     }

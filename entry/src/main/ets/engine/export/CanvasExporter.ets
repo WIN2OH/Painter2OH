@@ -1,45 +1,32 @@
 /**
- * 文档导出：把当前文档（按命令栈重放）渲染成 1:1 的 PixelMap / PNG 字节。
+ * 文档导出：当前文档 → 1:1 PixelMap / PNG 字节。
  *
- * 设计要点：
- * - 用 OffscreenCanvas + 密度反向缩放（尺寸 w/d vp、transform 1/d），
- *   使导出的像素尺寸严格等于文档像素（实测含奇数边 201×101 也精确），不依赖视图缩放；
- * - 先铺白底（主画布白底来自组件背景，导出必须显式填充）；
- * - 重放期间临时替换 RenderContext.ctx（CanvasRenderer 抽象），结束后恢复，屏幕画布不受影响；
- * - 不改 zoom / 画布尺寸，导出不依赖当前视口。
+ * 位图显示管线（2026-12-14）：导出直接合成自 DocumentBitmap 快照
+ * （与屏幕显示同一位图源，所见即所得），不再重放命令栈：
+ * - 快照为透明底（白底来自组件背景），导出必须显式铺白底再叠加；
+ * - 合成离屏画布尺寸 w/d vp + transform 1/d（密度反向缩放），输出严格 w×h 像素；
+ * - 全程 imageSmoothingEnabled=false，1:1 无重采样；
+ * - 浮点 vp 与解码器取整导致 ±1px 时拉伸回文档像素（保证保存尺寸 = 状态栏尺寸）。
  */
 import { image } from '@kit.ImageKit';
-import { display } from '@kit.ArkUI';
 import { paint } from '../../model/PaintModel';
-import { history, PaintCommand, RenderContext } from '../PaintCommand';
+import { DocumentBitmap, screenDensity } from '../render/DocumentBitmap';
 
-/** 屏幕密度（vp → px 系数）；导出尺寸 = 文档像素 / 密度 vp */
-function screenDensity(): number {
-  const d = display.getDefaultDisplaySync().densityPixels;
-  return d > 0 ? d : 1;
-}
-
-/** 当前文档 → PixelMap（白底 + 全部已提交命令） */
+/** 当前文档 → PixelMap（白底 + 文档位图内容，与屏幕显示一致） */
 export async function renderDocumentPixelMap(): Promise<image.PixelMap> {
   const w = Math.max(1, Math.round(paint.canvasW));
   const h = Math.max(1, Math.round(paint.canvasH));
+  DocumentBitmap.ensure();
+  const src = DocumentBitmap.snapshot();
   const d = screenDensity();
   const off = new OffscreenCanvas(w / d, h / d);
   const ctx = off.getContext('2d', new RenderingContextSettings(true));
-  // 与屏幕画布一致：最近邻插值（1:1 重放时保持像素原样，不做平滑）
   ctx.imageSmoothingEnabled = false;
-  // 文档逻辑坐标 → 离屏物理像素：1 逻辑像素 = 1 输出像素
   ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, w, h);
-  const saved = RenderContext.instance.ctx;
-  RenderContext.instance.ctx = ctx;
-  try {
-    for (const cmd of history.undoStack) {
-      (cmd as PaintCommand).apply();
-    }
-  } finally {
-    RenderContext.instance.ctx = saved;
+  if (src !== null) {
+    ctx.drawImage(src, 0, 0, w, h);
   }
   const pm = ctx.getPixelMap(0, 0, w / d, h / d);
   // 浮点 vp 与解码器取整导致 ±1px 时，拉伸回文档像素（保证保存尺寸 = 状态栏尺寸）

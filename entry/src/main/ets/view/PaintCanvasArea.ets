@@ -4,12 +4,13 @@
  * 绘制逻辑全部在 engine/（工具、渲染注册表、命令）。
  */
 import { paint, PaintTool, TEXT_BOX_W } from '../model/PaintModel';
-import { history, RenderContext, PaintCommand } from '../engine/PaintCommand';
+import { history, PaintCommand } from '../engine/PaintCommand';
 import { ToolRegistry, ToolEvent } from '../engine/tools/ToolRegistry';
 import { AllTools } from '../engine/tools/AllTools';
 import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
-import { StrokeRenderers } from '../engine/render/RendererRegistry';
 import { Preview } from '../engine/render/Preview';
+import { DocumentBitmap } from '../engine/render/DocumentBitmap';
+import { MainCanvas } from '../engine/render/MainCanvas';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
 import { VSlider } from './widgets/VSlider';
@@ -77,12 +78,11 @@ export struct PaintCanvasArea {
 
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
-    // 最近邻插值（像素锯齿）：缩放/移动像素图（图片、选区内容）时不做双线性平滑，
-    // 放大精确编辑时边缘保持硬像素、避免整片模糊，同时比平滑采样更省性能。
-    this.ctx.imageSmoothingEnabled = false;
-    this.previewCtx.imageSmoothingEnabled = false;
-    RenderContext.instance.ctx = this.ctx;
-    Preview.ctx = this.previewCtx;
+    // 位图显示管线：命令渲染进文档分辨率离屏位图（DocumentBitmap，经 RenderContext 注入），
+    // 屏幕主画布/预览层只做最近邻位图投递（MainCanvas/Preview）——
+    // 放大 = 像素锯齿（对齐原版 DIB 语义），100% 时与矢量直绘逐像素等价。
+    MainCanvas.screenCtx = this.ctx;
+    Preview.screenCtx = this.previewCtx;
     history.subscribe(() => this.onHistoryChange());
   }
 
@@ -90,25 +90,31 @@ export struct PaintCanvasArea {
     return paint.zoom / 100;
   }
 
-  /** 历史变化：撤销/重做置 needsReplay 时全量重放（execute 已增量渲染） */
+  /** 历史变化：撤销/重做/新建/清空置 needsReplay 时全量重放文档位图；
+   *  其余变化（execute/redo 增量命令已直接画进位图）只需重投屏幕 */
   private onHistoryChange(): void {
     if (history.needsReplay) {
       history.needsReplay = false;
       this.replayAll();
+    } else {
+      MainCanvas.refresh();
     }
   }
 
-  /** 全量重放：清空主画布并按序重放命令栈 */
+  /** 全量重放：清空文档位图并按序重放命令栈，重投屏幕与预览层（撤销/新建/文档尺寸变化） */
   private replayAll(): void {
-    const z = this.scaleFactor();
-    // 画布尺寸/重建后属性可能复位：每次重放前重申最近邻插值
-    this.ctx.imageSmoothingEnabled = false;
-    this.previewCtx.imageSmoothingEnabled = false;
-    this.ctx.setTransform(z, 0, 0, z, 0, 0);
-    this.ctx.clearRect(0, 0, paint.canvasW, paint.canvasH);
+    DocumentBitmap.ensure();
+    const ctx = DocumentBitmap.ctx;
+    if (ctx === null) {
+      return;
+    }
+    const d = DocumentBitmap.density;
+    ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
+    ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
     for (const cmd of history.undoStack) {
       (cmd as PaintCommand).apply();
     }
+    MainCanvas.refresh();
     Preview.render();
   }
 
@@ -582,7 +588,14 @@ export struct PaintCanvasArea {
             .height(paint.canvasH * paint.zoom / 100)
             .backgroundColor($r('app.color.paint_surface_white'))
             .onAreaChange(() => {
-              this.replayAll();
+              // 画布组件尺寸变化（缩放/文档尺寸）：文档位图未重建（纯缩放）则只重投屏幕；
+              // 文档尺寸变化时 ensure 重建空位图 → 全量重放命令栈
+              if (DocumentBitmap.ensure()) {
+                this.replayAll();
+              } else {
+                MainCanvas.refresh();
+                Preview.render();
+              }
               this.recenterAfterResize();
             })
           // 预览层（活跃笔画：自由绘制/形状拖拽；透明）

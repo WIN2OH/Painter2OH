@@ -50,9 +50,11 @@ export class StrokeRenderers {
   }
 
   private static registerBuiltinRenderers(): void {
-    // 自由绘制（铅笔基线 / 画笔圆头）：单路径重绘，半透明叠加均匀无接缝
+    // 自由绘制：铅笔 = **硬像素（无 AA，对齐原版 mspaint）**——路径吸附文档像素网格 +
+    // Bresenham 像素线 + 硬圆图章；最细 1px 时单击恰好编辑单个文档像素（精确像素编辑）。
+    // 画笔（brush:N）/橡皮（pencil:eraser）仍走平滑 AA 路径——与原版差异一致（笔刷保持柔和）。
     StrokeRenderers.register('pencil', (ctx, s) => {
-      StrokeRenderers.baseStroke(ctx, s, s.alpha);
+      StrokeRenderers.pixelStroke(ctx, s);
     });
 
     // 橡皮（白色不透明圆头笔画）
@@ -166,7 +168,7 @@ export class StrokeRenderers {
     }
   }
 
-  /** 单路径描边（铅笔/橡皮及笔刷骨架共用） */
+  /** 单路径描边（橡皮及笔刷骨架共用；铅笔已改硬像素路径 pixelStroke） */
   static baseStroke(ctx: CanvasRenderer, s: StrokeItem, alpha: number): void {
     ctx.globalAlpha = alpha;
     ctx.lineWidth = s.width;
@@ -186,5 +188,81 @@ export class StrokeRenderers {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * 硬像素笔画（铅笔专用，对齐原版 mspaint 的 1px 铅笔语义）：
+   * - 路径点吸附到文档像素网格（floor）——光标落在哪个像素就画哪个像素；
+   * - 相邻像素间 Bresenham 连线（经典像素阶梯，无抗锯齿）；
+   * - 每个线点盖「硬圆图章」（w=1 时恰好单个像素）；
+   * - 全部像素去重后逐个 fillRect：轴对齐整数矩形在位图变换(1/密度)下恰好覆盖
+   *   整数物理像素，光栅天然无 AA；且每个像素只画一次（半透明笔画均匀、无叠加加深）。
+   * 画笔/橡皮不共用本路径（保留平滑 AA）。
+   */
+  static pixelStroke(ctx: CanvasRenderer, s: StrokeItem): void {
+    const n = s.pts.length;
+    if (n < 2) {
+      return;
+    }
+    const w = Math.max(1, Math.round(s.width));
+    const pixels: Set<string> = new Set<string>();
+    let px = Math.floor(s.pts[0]);
+    let py = Math.floor(s.pts[1]);
+    StrokeRenderers.pixelStamp(pixels, px, py, w);
+    for (let i = 2; i + 1 < n; i += 2) {
+      const nx = Math.floor(s.pts[i]);
+      const ny = Math.floor(s.pts[i + 1]);
+      if (nx !== px || ny !== py) {
+        StrokeRenderers.pixelLine(pixels, px, py, nx, ny, w);
+        px = nx;
+        py = ny;
+      }
+    }
+    ctx.globalAlpha = s.alpha;
+    ctx.fillStyle = s.color;
+    pixels.forEach((k: string) => {
+      const c = k.indexOf(',');
+      ctx.fillRect(parseInt(k.substring(0, c)), parseInt(k.substring(c + 1)), 1, 1);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  /** 硬圆图章：以像素 (cx,cy) 为中心、距离² ≤ (w/2)² 的像素加入集合（w=1 仅中心像素） */
+  static pixelStamp(pixels: Set<string>, cx: number, cy: number, w: number): void {
+    const r = Math.floor(w / 2);
+    const r2 = (w / 2) * (w / 2);
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy <= r2) {
+          pixels.add((cx + dx).toString() + ',' + (cy + dy).toString());
+        }
+      }
+    }
+  }
+
+  /** Bresenham 像素线：从 (x0,y0) 到 (x1,y1) 逐像素盖图章（经典像素阶梯） */
+  static pixelLine(pixels: Set<string>, x0: number, y0: number, x1: number, y1: number, w: number): void {
+    const ax = Math.abs(x1 - x0);
+    const ay = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1;
+    const sy = y0 < y1 ? 1 : -1;
+    let err = ax - ay;
+    let x = x0;
+    let y = y0;
+    while (true) {
+      StrokeRenderers.pixelStamp(pixels, x, y, w);
+      if (x === x1 && y === y1) {
+        break;
+      }
+      const e2 = 2 * err;
+      if (e2 > -ay) {
+        err -= ay;
+        x += sx;
+      }
+      if (e2 < ax) {
+        err += ax;
+        y += sy;
+      }
+    }
   }
 }

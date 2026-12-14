@@ -3,6 +3,7 @@
  */
 import { PaintCommand, RenderContext, history } from '../PaintCommand';
 import { PixelOps } from '../ops/PixelOps';
+import { paint } from '../../model/PaintModel';
 
 export class FillCommand extends PaintCommand {
   readonly seedX: number;
@@ -23,7 +24,8 @@ export class FillCommand extends PaintCommand {
   apply(): void {
     const rc = RenderContext.instance;
     if (rc.ctx !== null) {
-      PixelOps.floodFill(rc.ctx, rc.canvasW, rc.canvasH, this.seedX, this.seedY, this.color, this.tolerance);
+      // 画布尺寸直读模型（RenderContext.canvasW 从不维护、恒为初值 1024×768 的历史遗留坑）
+      PixelOps.floodFill(rc.ctx, paint.canvasW, paint.canvasH, this.seedX, this.seedY, this.color, this.tolerance);
     }
   }
 

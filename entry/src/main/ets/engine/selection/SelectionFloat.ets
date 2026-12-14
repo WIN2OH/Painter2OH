@@ -93,14 +93,14 @@ export class SelectionFloat {
     if (rc.ctx === null) {
       return false;
     }
-    const z = paint.zoom / 100;
     const sx = paint.selX;
     const sy = paint.selY;
     const sw = paint.selW;
     const sh = paint.selH;
     try {
-      // getPixelMap 使用画布 vp 坐标（不受画布变换影响），按当前缩放折算
-      const pm = rc.ctx.getPixelMap(sx * z, sy * z, sw * z, sh * z);
+      // 渲染目标已切换为文档位图（DocumentBitmap）：vp 坐标即文档像素，与缩放无关
+      // （getPixelMap 忽略当前变换，按画布原生 vp 坐标取区域）
+      const pm = rc.ctx.getPixelMap(sx, sy, sw, sh);
       // 画布像素本身是透明底（白色来自组件背景）。默认「不透明选择」= 把选区合成到白底上，
       // 移动时连同白色背景一起搬运（会遮挡下层内容）；开启「透明选择」则保留原始透明像素。
       if (!paint.transparentSelection) {

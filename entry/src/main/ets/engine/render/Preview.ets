@@ -1,28 +1,82 @@
 /**
- * 预览层渲染：活跃笔画（ToolSession.preview）绘制到透明覆盖 Canvas
- * 由 PaintCanvasArea 注入 previewCtx 与缩放；工具每次变更后调用 render()。
+ * 预览层渲染（位图显示管线，2026-12-14）：
+ * 活跃笔画（ToolSession.preview）+ 浮动选区（SelectionFloat）先渲染到
+ * **文档分辨率的离屏预览位图**（与 DocumentBitmap 同尺寸同坐标系），
+ * 再经 transferToImageBitmap 最近邻投递到屏幕预览 Canvas。
+ * 效果：编辑中笔画与提交后的像素外观在任何缩放下逐像素一致
+ * （放大时同样呈现像素锯齿，对齐原版画图）；100% 时与旧矢量直绘等价。
  */
-import { ToolSession, RenderContext } from '../PaintCommand';
+import { ToolSession } from '../PaintCommand';
 import { StrokeRenderers } from './RendererRegistry';
 import { SelectionFloat } from '../selection/SelectionFloat';
 import { paint } from '../../model/PaintModel';
+import { display } from '@kit.ArkUI';
+
+function previewDensity(): number {
+  const d = display.getDefaultDisplaySync().densityPixels;
+  return d > 0 ? d : 1;
+}
 
 export class Preview {
-  static ctx: CanvasRenderingContext2D | null = null;
+  /** 屏幕预览层上下文（PaintCanvasArea 注入） */
+  static screenCtx: CanvasRenderingContext2D | null = null;
+  private static off: OffscreenCanvas | null = null;
+  private static ctx: OffscreenCanvasRenderingContext2D | null = null;
+  private static density: number = 1;
+  private static docW: number = 0;
+  private static docH: number = 0;
 
-  /** 清空预览层并重绘当前预览笔画（含缩放变换）；浮动选区（移动内容）叠加绘制 */
+  /** 确保预览位图与当前文档同尺寸（文档像素分辨率，与主位图一致） */
+  private static ensure(): void {
+    const w = Math.max(1, Math.round(paint.canvasW));
+    const h = Math.max(1, Math.round(paint.canvasH));
+    if (Preview.ctx !== null && Preview.docW === w && Preview.docH === h) {
+      return;
+    }
+    const d = previewDensity();
+    Preview.density = d;
+    Preview.off = new OffscreenCanvas(w / d, h / d);
+    Preview.ctx = Preview.off.getContext('2d', new RenderingContextSettings(true));
+    Preview.ctx.imageSmoothingEnabled = false;
+    Preview.ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
+    Preview.docW = w;
+    Preview.docH = h;
+  }
+
+  /** 清空预览位图并重绘当前预览笔画 + 浮动选区，然后投屏（含缩放） */
   static render(): void {
+    Preview.ensure();
     const ctx = Preview.ctx;
     if (ctx === null) {
       return;
     }
-    const z = paint.zoom / 100;
-    ctx.setTransform(z, 0, 0, z, 0, 0);
-    ctx.clearRect(0, 0, paint.canvasW, paint.canvasH);
+    const w = Preview.docW;
+    const h = Preview.docH;
+    // 1) 文档分辨率重绘（AA 落在文档像素上，与提交后的位图内容同源）
+    ctx.setTransform(1 / Preview.density, 0, 0, 1 / Preview.density, 0, 0);
+    ctx.clearRect(0, 0, w, h);
     if (ToolSession.preview !== null) {
       StrokeRenderers.render(ctx, ToolSession.preview);
     }
     SelectionFloat.renderPreview(ctx);
+    // 2) 最近邻投屏（与主画布同一条像素管线）
+    const sc = Preview.screenCtx;
+    if (sc === null) {
+      return;
+    }
+    const z = paint.zoom / 100;
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.imageSmoothingEnabled = false;
+    sc.clearRect(0, 0, w * z, h * z);
+    try {
+      sc.drawImage(ctx.transferToImageBitmap(), 0, 0, w * z, h * z);
+    } catch (e) {
+      // 兜底：transfer 不可用时退回 PixelMap 快照投递
+      try {
+        sc.drawImage(ctx.getPixelMap(0, 0, w / Preview.density, h / Preview.density), 0, 0, w * z, h * z);
+      } catch (e2) {
+      }
+    }
   }
 
   /** 清空预览层（笔画已提交到主画布后调用） */
