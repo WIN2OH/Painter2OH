@@ -1,6 +1,7 @@
 /**
  * Windows 画图 (MS Paint) 风格鸿蒙应用 —— 全局状态与数据模型
  */
+import { CanvasSizeStore } from '../engine/persist/CanvasSizeStore';
 
 export enum PaintTool {
   Select = 0,
@@ -265,6 +266,8 @@ export class PaintState {
     const clamp = (v: number): number => Math.max(1, Math.min(10000, Math.round(v)));
     this.canvasW = clamp(pw);
     this.canvasH = clamp(ph);
+    // 尺寸持久化（Context 由 EntryAbility 注入的应用级上下文，见 engine/persist/CanvasSizeStore）
+    CanvasSizeStore.save(undefined, this.canvasW, this.canvasH);
     this.dpi = d;
     // 画布尺寸变化后选区失效
     this.clearSelection();

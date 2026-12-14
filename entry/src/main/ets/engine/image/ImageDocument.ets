@@ -17,6 +17,7 @@ import { ImageCommand } from '../commands/ImageCommand';
 import { decodeImage, DecodedImage } from './ImageLoader';
 import { isPickerCancel, pickImageUri } from './ImagePicker';
 import { resetSaveTarget } from '../export/ImageSaver';
+import { CanvasSizeStore } from '../persist/CanvasSizeStore';
 
 /** 解码长边上限：2560² RGBA ≈ 26MB，足以覆盖 3120×2080 模拟器截图且不拖垮模拟器 */
 export const MAX_IMAGE_DIM: number = 2560;
@@ -52,12 +53,13 @@ function pickOpenZoom(): void {
 }
 
 /** 打开：画布换成图片像素尺寸，清空历史，图片作为基础命令（可撤销） */
-function applyDocument(img: DecodedImage): void {
+function applyDocument(context: common.Context, img: DecodedImage): void {
   paint.textEditing = false;
   paint.clearSelection();
   resetSaveTarget();
   paint.canvasW = img.width;
   paint.canvasH = img.height;
+  CanvasSizeStore.save(context, paint.canvasW, paint.canvasH);
   pickOpenZoom();
   history.clear();
   history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
@@ -71,13 +73,13 @@ function applyImport(img: DecodedImage): void {
   history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
 }
 
-async function loadAndApply(uri: string, asDocument: boolean): Promise<void> {
+async function loadAndApply(context: common.Context, uri: string, asDocument: boolean): Promise<void> {
   paint.busyText = asDocument ? '正在打开图片…' : '正在导入图片…';
   paint.busy = true;
   try {
     if (asDocument) {
       const img = await decodeImage(uri, MAX_IMAGE_DIM, 0, 0);
-      applyDocument(img);
+      applyDocument(context, img);
     } else {
       const img = await decodeImage(uri, MAX_IMAGE_DIM, paint.canvasW, paint.canvasH);
       applyImport(img);
@@ -98,7 +100,7 @@ export async function openImageDocument(context: common.Context, uiContext: UICo
     if (uri.length === 0) {
       return;
     }
-    await loadAndApply(uri, true);
+    await loadAndApply(context, uri, true);
   } catch (e) {
     const be = e as BusinessError;
     hilog.error(0x0000, 'testTag', 'open failed code=%{public}d msg=%{public}s',
@@ -123,7 +125,7 @@ export async function importImageToCanvas(context: common.Context, uiContext: UI
     if (uri.length === 0) {
       return;
     }
-    await loadAndApply(uri, false);
+    await loadAndApply(context, uri, false);
   } catch (e) {
     if (!isPickerCancel(e)) {
       toast(uiContext, `导入图片失败：${errorText(e)}`);
@@ -134,21 +136,23 @@ export async function importImageToCanvas(context: common.Context, uiContext: UI
 }
 
 /** 新建文档：恢复默认画布尺寸/缩放/DPI，清空历史与保存目标，标题复位（原版 Ctrl+N 语义） */
-export function newImageDocument(): void {
+export function newImageDocument(context: common.Context): void {
   paint.resetDocument();
+  // 新建 = 显式回到默认尺寸，持久化记录同步重置（下次启动恢复默认）
+  CanvasSizeStore.save(context, paint.canvasW, paint.canvasH);
   history.clear();
   resetSaveTarget();
   paint.title = '无标题 - 画图';
 }
 
 /** 请求新建文档：有未保存修改先弹保存提示（保存/不保存通过后自动新建，取消则不动），否则直接新建 */
-export function requestNewDocument(): void {
+export function requestNewDocument(context: common.Context): void {
   if (paint.modified) {
     paint.savePromptAction = 'new';
     paint.savePromptOpen = true;
     return;
   }
-  newImageDocument();
+  newImageDocument(context);
 }
 
 /** 请求打开图片：有未保存修改先弹保存提示（保存/不保存通过后自动拉起选择器，取消则不动），否则直接打开 */

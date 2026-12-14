@@ -3,12 +3,22 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { paint } from '../model/PaintModel';
+import { CanvasSizeStore, StoreContext } from '../engine/persist/CanvasSizeStore';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
+    // 画布尺寸持久化（用户要求：保持上次正常退出时的图片尺寸）：
+    // UI 创建前恢复——PaintState 单例此刻尚未被视图消费，直接改字段即可生效；
+    // 同时注入应用级 Context（模型/命令层 save 时取不到组件 Context 用）
+    StoreContext.appContext = this.context.getApplicationContext();
+    const saved = CanvasSizeStore.load(this.context);
+    if (saved !== null) {
+      paint.canvasW = saved[0];
+      paint.canvasH = saved[1];
+    }
   }
 
   onDestroy(): void {

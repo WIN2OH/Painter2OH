@@ -52,7 +52,7 @@ export class KeyboardShortcuts {
         history.redo();
         break;
       case KeyCode.KEYCODE_N:
-        requestNewDocument();
+        requestNewDocument(context);
         break;
       case KeyCode.KEYCODE_O:
         requestOpenDocument(context, ui);

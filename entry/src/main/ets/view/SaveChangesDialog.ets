@@ -25,7 +25,7 @@ export struct SaveChangesDialog {
     paint.savePromptOpen = false;
     paint.savePromptAction = 'exit';
     if (action === 'new') {
-      newImageDocument();
+      newImageDocument(context);
       return;
     }
     if (action === 'open') {

@@ -18,7 +18,8 @@ export struct FileMenuContent {
 
   private doNew(): void {
     this.onAction();
-    requestNewDocument();
+    const context = getContext(this) as common.UIAbilityContext;
+    requestNewDocument(context);
   }
 
   private doExit(): void {

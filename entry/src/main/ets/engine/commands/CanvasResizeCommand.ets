@@ -8,6 +8,7 @@
  */
 import { PaintCommand, history } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
+import { CanvasSizeStore } from '../persist/CanvasSizeStore';
 
 export class CanvasResizeCommand extends PaintCommand {
   private readonly oldW: number;
@@ -28,6 +29,8 @@ export class CanvasResizeCommand extends PaintCommand {
     paint.canvasW = this.newW;
     paint.canvasH = this.newH;
     paint.clearSelection();
+    // 尺寸持久化跟随最新状态（undo/redo 都会经过 apply）
+    CanvasSizeStore.save(undefined, this.newW, this.newH);
     if (history.undoStack.length > 0) {
       // redo 路径：全量重放重建位图（execute 路径由 onAreaChange 触发，不在此重复）
       history.needsReplay = true;
@@ -38,6 +41,7 @@ export class CanvasResizeCommand extends PaintCommand {
     paint.canvasW = this.oldW;
     paint.canvasH = this.oldH;
     paint.clearSelection();
+    CanvasSizeStore.save(undefined, this.oldW, this.oldH);
     history.needsReplay = true;
   }
 }
