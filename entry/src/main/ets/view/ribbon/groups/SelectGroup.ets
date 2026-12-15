@@ -242,6 +242,7 @@ export struct SelectGroup {
         Stack() {
           CollapsedItem({
             icon: $r('app.media.paint_rectangular_selection_large'),
+            selected: paint.tool === PaintTool.Select,
             onTap: () => {
               this.selectPopup = !this.selectPopup;
             }

@@ -128,6 +128,7 @@ export struct BrushGroup {
         Stack() {
           CollapsedItem({
             icon: $r('app.media.paint_brush_icon'),
+            selected: paint.tool === PaintTool.Brush,
             onTap: () => {
               // 折叠态单项：点=开菜单（选中笔刷即切工具），不直接切工具
               this.brushPopup = !this.brushPopup;
