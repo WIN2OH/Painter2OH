@@ -1,7 +1,16 @@
 /**
  * 像素操作库：扫描线洪水填充 / 取色（纯函数，无组件依赖）
  * 从 view/PaintCanvasArea.ets 抽出。
+ *
+ * 位图管线坐标语义（2026-12-15 修正）：
+ * getImageData/putImageData 与 getPixelMap 同为 **vp 原生坐标**（忽略 setTransform）。
+ * 渲染目标 = 文档位图（物理像素 = 文档像素×density，vp 尺寸 = w/density）——
+ * 文档坐标必须除以 density 换算成位图 vp 坐标再取/放像素，否则区域偏移 density 倍
+ * （旧代码直传文档坐标：getImageData 被位图边界 clamp 后恰好退化正常，
+ * 但 putImageData(0,0) 在大文档上会错位/丢像素，getPixelMap 选区捕获则明确偏移）。
+ * seed 坐标同样按返回 ImageData 实际尺寸归一换算，与请求区域无关（自洽）。
  */
+import { DocumentBitmap } from '../render/DocumentBitmap';
 
 export class PixelOps {
   /** 扫描线洪水填充：直接改写 ctx 像素（入档/通知由调用方负责）
@@ -9,9 +18,12 @@ export class PixelOps {
   static floodFill(ctx: CanvasRenderer, canvasW: number, canvasH: number,
     x: number, y: number, hex: string, tolerance: number): void {
     try {
-      const img = ctx.getImageData(0, 0, canvasW, canvasH);
+      // 文档像素 → 位图 vp 坐标（getImageData/putImageData 均按 vp 原生坐标）
+      const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
+      const img = ctx.getImageData(0, 0, canvasW / d, canvasH / d);
       const w = img.width;
       const h = img.height;
+      // seed：文档坐标 → ImageData 实际像素网格（返回尺寸可能被解码器对齐，按比例归一）
       const sx = Math.floor(x * w / canvasW);
       const sy = Math.floor(y * h / canvasH);
       if (sx < 0 || sy < 0 || sx >= w || sy >= h) {
@@ -110,9 +122,14 @@ export class PixelOps {
   static pickColor(ctx: CanvasRenderer, canvasW: number, canvasH: number,
     x: number, y: number): string {
     try {
-      const img = ctx.getImageData(0, 0, canvasW, canvasH);
+      // 同 floodFill：位图 vp 坐标 = 文档坐标 / density
+      const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
+      const img = ctx.getImageData(0, 0, canvasW / d, canvasH / d);
       const sx = Math.floor(x * img.width / canvasW);
       const sy = Math.floor(y * img.height / canvasH);
+      if (sx < 0 || sy < 0 || sx >= img.width || sy >= img.height) {
+        return '';
+      }
       const idx = (sy * img.width + sx) * 4;
       const r = img.data[idx];
       const g = img.data[idx + 1];

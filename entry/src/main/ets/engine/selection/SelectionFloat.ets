@@ -7,6 +7,7 @@
 import { image } from '@kit.ImageKit';
 import { history, PaintCommand, RenderContext } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
+import { DocumentBitmap } from '../render/DocumentBitmap';
 
 /** 变换选区内容的可撤销命令：原位填白 + 目标位置绘制（平移 + 可选缩放/旋转） */
 export class MoveSelectionCommand extends PaintCommand {
@@ -98,9 +99,12 @@ export class SelectionFloat {
     const sw = paint.selW;
     const sh = paint.selH;
     try {
-      // 渲染目标已切换为文档位图（DocumentBitmap）：vp 坐标即文档像素，与缩放无关
-      // （getPixelMap 忽略当前变换，按画布原生 vp 坐标取区域）
-      const pm = rc.ctx.getPixelMap(sx, sy, sw, sh);
+      // 渲染目标是文档位图（OffscreenCanvas，物理像素 = 文档像素×density，vp 尺寸 = w/d）。
+      // getPixelMap 用**vp 原生坐标**（忽略 setTransform）：文档坐标 (sx,sy,sw,sh)
+      // 必须除以 density 换算成位图 vp 坐标，才能取到对应物理像素区域——
+      // 旧代码直传文档坐标导致捕获区域偏移 density 倍（选区内容错位，2026-12-15 用户反馈修复）。
+      const d = DocumentBitmap.density;
+      const pm = rc.ctx.getPixelMap(sx / d, sy / d, sw / d, sh / d);
       // 画布像素本身是透明底（白色来自组件背景）。默认「不透明选择」= 把选区合成到白底上，
       // 移动时连同白色背景一起搬运（会遮挡下层内容）；开启「透明选择」则保留原始透明像素。
       if (!paint.transparentSelection) {
