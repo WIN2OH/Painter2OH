@@ -18,7 +18,7 @@ import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
 import { paint, PaintTool } from '../model/PaintModel';
 import { KeyboardShortcuts } from '../engine/input/KeyboardShortcuts';
 import { AppWindow } from '../engine/window/AppWindow';
-import { ACCENT } from '../view/Common';
+import { ACCENT, hostContextOf } from '../view/Common';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 
@@ -160,7 +160,10 @@ struct Index {
     .focusable(true)
     .defaultFocus(true)
     .onKeyEvent((e: KeyEvent) => {
-      KeyboardShortcuts.handle(e, getContext(this) as common.UIAbilityContext, this.getUIContext());
+      const context = hostContextOf(this);
+      if (context !== null) {
+        KeyboardShortcuts.handle(e, context, this.getUIContext());
+      }
     })
   }
 }

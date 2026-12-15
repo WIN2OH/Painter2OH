@@ -58,7 +58,9 @@ export class KeyboardShortcuts {
         requestOpenDocument(context, ui);
         break;
       case KeyCode.KEYCODE_S:
-        saveImage(context, ui, shiftDown);
+        saveImage(context, ui, shiftDown).catch(() => {
+          // 保存失败已在内部 toast；此处仅消费 Promise 抑制未处理拒绝
+        });
         break;
       case KeyCode.KEYCODE_E:
         paint.imagePropsOpen = true;

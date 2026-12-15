@@ -118,6 +118,15 @@ export struct PaintCanvasArea {
     Preview.render();
   }
 
+  /** px2fp 安全包装（全局 px2fp 已 deprecated；改走 UIContext 实例方法，失败回退原值） */
+  private safePx2fp(v: number): number {
+    try {
+      return this.getUIContext().px2fp(v);
+    } catch (e) {
+      return v;
+    }
+  }
+
   /** 逻辑坐标换算（物理事件 -> 画布逻辑坐标）；secondary = 鼠标右键 */
   private logical(lx: number, ly: number, secondary: boolean = false): ToolEvent {
     const k = this.scaleFactor();
@@ -651,10 +660,9 @@ export struct PaintCanvasArea {
           // TextArea 仅承载输入与光标：文字透明、背景透明、px2fp 强制像素字号（免受系统字体缩放影响）。
           if (paint.textEditing && paint.tool === PaintTool.Text) {
             TextArea({ text: paint.textStr, placeholder: '' })
-              .key(`te_${paint.textX}_${paint.textY}`)
               .width(TEXT_BOX_W * this.scaleFactor())
-              .fontSize(px2fp(paint.fontSize * this.scaleFactor()))
-              .lineHeight(px2fp(paint.fontSize * this.scaleFactor() * 1.25))
+              .fontSize(this.safePx2fp(paint.fontSize * this.scaleFactor()))
+              .lineHeight(this.safePx2fp(paint.fontSize * this.scaleFactor() * 1.25))
               .fontFamily(paint.fontFamily)
               .fontWeight(paint.bold ? 700 : 400)
               .fontStyle(paint.italic ? FontStyle.Italic : FontStyle.Normal)

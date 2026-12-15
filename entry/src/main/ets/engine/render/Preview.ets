@@ -13,8 +13,12 @@ import { paint } from '../../model/PaintModel';
 import { display } from '@kit.ArkUI';
 
 function previewDensity(): number {
-  const d = display.getDefaultDisplaySync().densityPixels;
-  return d > 0 ? d : 1;
+  try {
+    const d = display.getDefaultDisplaySync().densityPixels;
+    return d > 0 ? d : 1;
+  } catch (e) {
+    return 1;
+  }
 }
 
 export class Preview {

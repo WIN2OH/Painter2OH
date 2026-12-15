@@ -77,19 +77,30 @@ export struct ThumbnailPanel {
     }
     this.rendering = true;
     this.loading = true;
-    renderDocumentPixelMap().then(async (p: image.PixelMap) => {
-      // 超大文档降采样（缩览最多 640px 宽足够，避免万级像素画图驻留显存）
-      const info = p.getImageInfoSync();
-      if (info.size.width > MAX_PM_W) {
-        await p.scale(MAX_PM_W / info.size.width, MAX_PM_W / info.size.width);
+    renderDocumentPixelMap().then(async (p: image.PixelMap | null) => {
+      if (p === null) {
+        // 导出失败（PixelMap 合成不可用）：本次跳过，等待下次历史变化重试
+        this.loading = false;
+        this.rendering = false;
+        return;
       }
-      const sized = p.getImageInfoSync();
-      this.lastSig = sig;
-      this.imgW = sized.size.width;
-      this.imgH = sized.size.height;
-      this.pm = p;
-      this.loading = false;
-      this.rendering = false;
+      try {
+        // 超大文档降采样（缩览最多 640px 宽足够，避免万级像素画图驻留显存）
+        const info = p.getImageInfoSync();
+        if (info.size.width > MAX_PM_W) {
+          await p.scale(MAX_PM_W / info.size.width, MAX_PM_W / info.size.width);
+        }
+        const sized = p.getImageInfoSync();
+        this.lastSig = sig;
+        this.imgW = sized.size.width;
+        this.imgH = sized.size.height;
+        this.pm = p;
+        this.loading = false;
+        this.rendering = false;
+      } catch (e) {
+        this.loading = false;
+        this.rendering = false;
+      }
     }).catch(() => {
       this.loading = false;
       this.rendering = false;

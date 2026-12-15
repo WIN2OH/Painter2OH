@@ -11,7 +11,7 @@ import { paint } from '../model/PaintModel';
 import { documentBaseName } from '../engine/export/DocName';
 import { saveImage } from '../engine/export/ImageSaver';
 import { newImageDocument, openImageDocument } from '../engine/image/ImageDocument';
-import { TEXT_MAIN } from './Common';
+import { TEXT_MAIN, hostContextOf } from './Common';
 import { DialogFrame } from './widgets/DialogFrame';
 import { PaintButton } from './widgets/PaintButton';
 
@@ -29,10 +29,14 @@ export struct SaveChangesDialog {
       return;
     }
     if (action === 'open') {
-      openImageDocument(context, ui);
+      openImageDocument(context, ui).catch(() => {
+      });
       return;
     }
-    context.terminateSelf();
+    try {
+      context.terminateSelf();
+    } catch (e) {
+    }
   }
 
   /** 保存成功后继续待办动作；保存取消/失败则留在当前文档（与原版一致） */
@@ -40,15 +44,21 @@ export struct SaveChangesDialog {
     if (this.acting) {
       return;
     }
+    const context = hostContextOf(this);
+    if (context === null) {
+      return;
+    }
     this.acting = true;
-    const context = getContext(this) as common.UIAbilityContext;
     const ui = this.getUIContext();
     paint.savePromptOpen = false;
-    const ok = await saveImage(context, ui, false);
-    this.acting = false;
-    if (ok) {
-      this.performPending(context, ui);
-    }
+    saveImage(context, ui, false).then((ok: boolean) => {
+      this.acting = false;
+      if (ok) {
+        this.performPending(context, ui);
+      }
+    }).catch(() => {
+      this.acting = false;
+    });
   }
 
   @Builder
@@ -74,7 +84,10 @@ export struct SaveChangesDialog {
       label: '不保存',
       weight: 1,
       onTap: () => {
-        this.performPending(getContext(this) as common.UIAbilityContext, this.getUIContext());
+        const c = hostContextOf(this);
+        if (c !== null) {
+          this.performPending(c, this.getUIContext());
+        }
       }
     })
     PaintButton({

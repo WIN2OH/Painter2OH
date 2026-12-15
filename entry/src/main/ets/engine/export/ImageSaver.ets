@@ -30,17 +30,26 @@ export function resetSaveTarget(): void {
   savedName = '';
 }
 
+/** 写文件（fs.open/fs.write 可抛；包 try 转成 Error 上抛，由 saveImage 统一 toast） */
 async function writeFile(uri: string, buffer: ArrayBuffer): Promise<void> {
-  const file = await fs.open(uri, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+  let fd = -1;
   try {
-    await fs.write(file.fd, buffer);
+    const file = await fs.open(uri, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+    fd = file.fd;
+    await fs.write(fd, buffer);
+  } catch (e) {
+    throw new Error(errorText(e));
   } finally {
-    try {
-      await fs.close(file);
-    } catch (e) {
+    if (fd >= 0) {
+      try {
+        await fs.close(fd);
+      } catch (e) {
+      }
     }
   }
 }
+
+
 
 /** 弹系统保存选择器；用户取消返回空串 */
 async function pickSaveUri(context: common.Context, fileName: string): Promise<string> {
@@ -48,11 +57,18 @@ async function pickSaveUri(context: common.Context, fileName: string): Promise<s
   options.newFileNames = [fileName];
   options.fileSuffixChoices = ['.png'];
   const viewPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(context);
-  const uris: string[] = await viewPicker.save(options);
-  if (uris === null || uris === undefined || uris.length === 0) {
-    return '';
+  try {
+    const uris: string[] = await viewPicker.save(options);
+    if (uris === null || uris === undefined || uris.length === 0) {
+      return '';
+    }
+    return uris[0];
+  } catch (e) {
+    if (isPickerCancel(e)) {
+      return '';
+    }
+    throw new Error(errorText(e));
   }
-  return uris[0];
 }
 
 async function saveTo(uri: string, fileName: string, buffer: ArrayBuffer, ui: UIContext): Promise<void> {
@@ -80,6 +96,9 @@ export async function saveImage(context: common.UIAbilityContext, ui: UIContext,
     // 编辑中的文字先提交，保证保存内容与屏幕一致
     commitEditingText();
     const buffer = await renderDocumentPng();
+    if (buffer === null) {
+      throw new Error('导出图片失败');
+    }
     // 直接覆盖已有目标；失败（如临时授权失效）则退回弹框
     if (!saveAs && savedUri.length > 0) {
       try {
@@ -91,15 +110,7 @@ export async function saveImage(context: common.UIAbilityContext, ui: UIContext,
       }
     }
     const fileName = savedName.length > 0 && saveAs ? savedName : `${documentBaseName()}.png`;
-    let uri = '';
-    try {
-      uri = await pickSaveUri(context, fileName);
-    } catch (e) {
-      if (isPickerCancel(e)) {
-        return false;
-      }
-      throw new Error(errorText(e));
-    }
+    const uri = await pickSaveUri(context, fileName);
     if (uri.length === 0) {
       return false;
     }

@@ -81,9 +81,16 @@ export default class EntryAbility extends UIAbility {
       } catch (e) {
       }
       try {
+        // 窗口背景色全设备可用
         mainWindow.setWindowBackgroundColor('#D0F3F3F3');
-        mainWindow.setWindowContainerColor('#00FFFFFF', '#808080');
       } catch (e) {
+      }
+      if (deviceInfo.deviceType === '2in1' || deviceInfo.deviceType === 'tablet') {
+        // setWindowContainerColor 仅 2in1/平板可用（phone 无此 API）
+        try {
+          mainWindow.setWindowContainerColor('#00FFFFFF', '#808080');
+        } catch (e) {
+        }
       }
     });
 

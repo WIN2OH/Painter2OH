@@ -23,7 +23,10 @@ let lastSharePath: string = '';
 /** 面板存活期间持有控制器引用 */
 let activeController: systemShare.ShareController | null = null;
 
-async function writeShareFile(context: common.UIAbilityContext, buffer: ArrayBuffer): Promise<string> {
+async function writeShareFile(context: common.UIAbilityContext, buffer: ArrayBuffer | null): Promise<string> {
+  if (buffer === null) {
+    throw new Error('导出图片失败');
+  }
   if (lastSharePath.length > 0) {
     try {
       await fs.unlink(lastSharePath);
@@ -31,14 +34,18 @@ async function writeShareFile(context: common.UIAbilityContext, buffer: ArrayBuf
     }
   }
   const path = `${context.cacheDir}/paint_share_${Date.now()}.png`;
-  const file = await fs.open(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
   try {
-    await fs.write(file.fd, buffer);
-  } finally {
+    const file = await fs.open(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
     try {
-      await fs.close(file);
-    } catch (e) {
+      await fs.write(file.fd, buffer);
+    } finally {
+      try {
+        await fs.close(file);
+      } catch (e) {
+      }
     }
+  } catch (e) {
+    throw new Error(errorText(e));
   }
   lastSharePath = path;
   return path;
@@ -55,6 +62,9 @@ export async function shareImage(context: common.UIAbilityContext, ui: UIContext
   try {
     commitEditingText();
     const buffer = await renderDocumentPng();
+    if (buffer === null) {
+      throw new Error('导出图片失败');
+    }
     const path = await writeShareFile(context, buffer);
     const fileName = `${documentBaseName()}.png`;
     const record: systemShare.SharedRecord = {
@@ -71,7 +81,12 @@ export async function shareImage(context: common.UIAbilityContext, ui: UIContext
     const options: systemShare.ShareControllerOptions = {
       selectionMode: systemShare.SelectionMode.SINGLE
     };
-    await controller.show(context, options);
+    try {
+      await controller.show(context, options);
+    } catch (e) {
+      activeController = null;
+      throw new Error(errorText(e));
+    }
   } catch (e) {
     hilog.error(0x0000, 'testTag', 'share failed %{public}s', errorText(e));
     toast(ui, `分享失败：${errorText(e)}`);

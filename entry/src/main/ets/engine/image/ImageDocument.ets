@@ -162,5 +162,7 @@ export function requestOpenDocument(context: common.Context, uiContext: UIContex
     paint.savePromptOpen = true;
     return;
   }
-  openImageDocument(context, uiContext);
+  openImageDocument(context, uiContext).catch(() => {
+    // 打开失败已在内部 toast；此处仅消费 Promise 抑制未处理拒绝
+  });
 }

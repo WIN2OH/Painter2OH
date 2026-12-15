@@ -10,6 +10,7 @@ import { saveImage } from '../../engine/export/ImageSaver';
 import { shareImage } from '../../engine/export/ImageSharer';
 import { AppWindow } from '../../engine/window/AppWindow';
 import { MenuRow, MenuCheckRow, MenuSep } from './MenuRows';
+import { hostContextOf } from '../Common';
 
 /** 文件菜单（12 项 + 4 分隔线，顺序与原版一致） */
 @ComponentV2
@@ -18,8 +19,10 @@ export struct FileMenuContent {
 
   private doNew(): void {
     this.onAction();
-    const context = getContext(this) as common.UIAbilityContext;
-    requestNewDocument(context);
+    const context = hostContextOf(this);
+    if (context !== null) {
+      requestNewDocument(context);
+    }
   }
 
   private doExit(): void {
@@ -30,35 +33,51 @@ export struct FileMenuContent {
       paint.savePromptOpen = true;
       return;
     }
-    const context = getContext(this) as common.UIAbilityContext;
-    context.terminateSelf();
+    const context = hostContextOf(this);
+    if (context !== null) {
+      try {
+        context.terminateSelf();
+      } catch (e) {
+      }
+    }
   }
 
   /** 关闭菜单后请求打开（有未保存修改先弹保存提示，通过后拉起系统图片选择器） */
   private doOpen(): void {
     this.onAction();
-    const context = getContext(this) as common.UIAbilityContext;
-    requestOpenDocument(context, this.getUIContext());
+    const context = hostContextOf(this);
+    if (context !== null) {
+      requestOpenDocument(context, this.getUIContext());
+    }
   }
 
   private doImport(): void {
     this.onAction();
-    const context = getContext(this) as common.UIAbilityContext;
-    importImageToCanvas(context, this.getUIContext());
+    const context = hostContextOf(this);
+    if (context !== null) {
+      importImageToCanvas(context, this.getUIContext()).catch(() => {
+      });
+    }
   }
 
   private doSave(saveAs: boolean): void {
     const ui = this.getUIContext();
     this.onAction();
-    const context = getContext(this) as common.UIAbilityContext;
-    saveImage(context, ui, saveAs);
+    const context = hostContextOf(this);
+    if (context !== null) {
+      saveImage(context, ui, saveAs).catch(() => {
+      });
+    }
   }
 
   private doShare(): void {
     const ui = this.getUIContext();
     this.onAction();
-    const context = getContext(this) as common.UIAbilityContext;
-    shareImage(context, ui);
+    const context = hostContextOf(this);
+    if (context !== null) {
+      shareImage(context, ui).catch(() => {
+      });
+    }
   }
 
   build() {

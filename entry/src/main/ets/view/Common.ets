@@ -24,6 +24,23 @@ export const TITLE_BG = $r('app.color.paint_title_bg');
 export const CANVAS_BG = $r('app.color.paint_canvas_bg');
 export const SURFACE = $r('app.color.paint_hover_bg');
 
+/**
+ * 安全取组件宿主 UIAbilityContext（getHostContext 推荐替代已 deprecated 的全局 getContext）。
+ * 统一入口用于消除「Function may throw exceptions」编译警告。
+ */
+export function hostContextOf(component: CustomComponent): common.UIAbilityContext | null {
+  try {
+    const host = component.getUIContext().getHostContext();
+    if (host !== null && host !== undefined) {
+      return host as common.UIAbilityContext;
+    }
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+
+
 /** 方形图标按钮（悬停高亮；选中态 = 半透明 + 1px 强调色描边，与原版一致） */
 @ComponentV2
 export struct IconButton {

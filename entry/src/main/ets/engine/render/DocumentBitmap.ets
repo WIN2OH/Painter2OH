@@ -14,10 +14,14 @@ import { display } from '@kit.ArkUI';
 import { paint } from '../../model/PaintModel';
 import { RenderContext } from '../PaintCommand';
 
-/** 屏幕密度（vp → px 系数）；位图物理尺寸 = 文档像素 × 密度 */
+/** 屏幕密度（vp → px 系数）；位图物理尺寸 = 文档像素 × 密度（读取失败兜底 1） */
 export function screenDensity(): number {
-  const d = display.getDefaultDisplaySync().densityPixels;
-  return d > 0 ? d : 1;
+  try {
+    const d = display.getDefaultDisplaySync().densityPixels;
+    return d > 0 ? d : 1;
+  } catch (e) {
+    return 1;
+  }
 }
 
 export class DocumentBitmap {

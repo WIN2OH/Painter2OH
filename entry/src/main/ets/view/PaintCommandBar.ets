@@ -5,9 +5,8 @@ import { paint } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
 import { saveImage } from '../engine/export/ImageSaver';
 import { shareImage } from '../engine/export/ImageSharer';
-import { IconButton, TextMenuButton, VDivider } from './Common';
+import { IconButton, TextMenuButton, VDivider, hostContextOf } from './Common';
 import { FileMenuContent, EditMenuContent, ViewMenuContent } from './menubar/CommandMenus';
-import { common } from '@kit.AbilityKit';
 
 @ComponentV2
 export struct PaintCommandBar {
@@ -34,13 +33,19 @@ export struct PaintCommandBar {
 
   /** 命令栏快捷图标：保存（保存）/ 共享（系统分享面板） */
   private doSave(): void {
-    const context = getContext(this) as common.UIAbilityContext;
-    saveImage(context, this.getUIContext(), false);
+    const context = hostContextOf(this);
+    if (context !== null) {
+      saveImage(context, this.getUIContext(), false).catch(() => {
+      });
+    }
   }
 
   private doShare(): void {
-    const context = getContext(this) as common.UIAbilityContext;
-    shareImage(context, this.getUIContext());
+    const context = hostContextOf(this);
+    if (context !== null) {
+      shareImage(context, this.getUIContext()).catch(() => {
+      });
+    }
   }
 
   @Builder
