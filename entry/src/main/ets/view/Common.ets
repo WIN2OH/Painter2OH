@@ -53,6 +53,8 @@ export struct IconButton {
   @Param btnH: number = 34;
   @Param radius: number = 5;
   @Param selected: boolean = false;
+  /** 拆分按钮（图标+下拉箭头组合）的左半：选中描边由外层整体容器负责，本按钮不画选中态（hover 保留） */
+  @Param bare: boolean = false;
   @Param disabled: boolean = false;
   /** 点击回调（透传 ClickEvent，可从 e.target.area.globalPosition 读锚点；无参写法仍兼容） */
   @Param onTap: (e: ClickEvent) => void = (_e: ClickEvent) => {};
@@ -76,10 +78,10 @@ export struct IconButton {
     .width(this.btnW)
     .height(this.btnH)
     .borderRadius(this.radius)
-    .backgroundColor(this.selected ? SURFACE : Color.Transparent)
+    .backgroundColor(this.selected && !this.bare ? SURFACE : Color.Transparent)
     .border({
-      width: this.selected ? 1 : this.hov? 1 : 0,
-      color: this.selected ? ACCENT : this.hov ? $r('app.color.fluent_control_stroke_secondary') : Color.Transparent
+      width: this.selected && !this.bare ? 1 : this.hov ? 1 : 0,
+      color: this.selected && !this.bare ? ACCENT : this.hov ? $r('app.color.fluent_control_stroke_secondary') : Color.Transparent
     })
     .hoverEffect(HoverEffect.None)
     .onHover((h: boolean) => {
@@ -90,6 +92,34 @@ export struct IconButton {
         this.onTap(e);
       }
     })
+  }
+}
+
+/**
+ * 拆分按钮选中框（选择 / 画笔组）：选中态对整个组合（图标 + 下方下拉箭头）描边——
+ * 对齐原版（原版 1px 强调色圆角框包住两部分，而非只框图标半侧）。
+ * 作为**背景层**叠在按钮组合下方（外层 Stack），不承载子内容：
+ * 选中态必须经 @Param 传入——V2 在 build 修饰符里直接读跨组件 @Trace 单例属性时
+ * 依赖收集不可靠（坑 7），会出现「工具已切换但描边不刷新」。
+ */
+@ComponentV2
+export struct SplitButtonFrame {
+  @Param selected: boolean = false;
+  /** 外框宽（= 图标按钮宽，38） */
+  @Param frameW: number = 38;
+  /** 外框高（= 图标 38 + 下拉箭头 18 = 56） */
+  @Param frameH: number = 56;
+
+  build() {
+    Column()
+      .width(this.frameW)
+      .height(this.frameH)
+      .borderRadius($r('app.float.paint_radius_control'))
+      .backgroundColor(this.selected ? SURFACE : Color.Transparent)
+      .border({
+        width: this.selected ? 1 : 0,
+        color: this.selected ? ACCENT : Color.Transparent
+      })
   }
 }
 
