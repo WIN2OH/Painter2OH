@@ -950,9 +950,9 @@ export struct PaintCanvasArea {
               .margin({ bottom: 8 })
               .opacity(0.75)
             VSlider({
-              getValue: (): number => paint.brushSize,
+              getValue: (): number => paint.sizeOfTool(paint.tool),
               setValue: (v: number): void => {
-                paint.brushSize = Math.round(v);
+                paint.setSizeOfTool(paint.tool, Math.round(v));
               },
               len: this.sliderLen()
             })
@@ -973,9 +973,9 @@ export struct PaintCanvasArea {
               .margin({ bottom: 8 })
               .opacity(0.75)
             VSlider({
-              getValue: (): number => paint.opacity,
+              getValue: (): number => paint.opacityOfTool(paint.tool),
               setValue: (v: number): void => {
-                paint.opacity = Math.round(v);
+                paint.setOpacityOfTool(paint.tool, Math.round(v));
               },
               len: this.sliderLen()
             })

@@ -70,10 +70,42 @@ export class PaintState {
   @Trace activeColor: number = 1;
   @Trace color1: string = '#000000';
   @Trace color2: string = '#FFFFFF';
-  /** 左侧灰色竖滑条：大小 0-100（滑块越靠上值越大） */
+  /**
+   * 左侧灰色竖滑条：大小 0-100（滑块越靠上值越大）。
+   * 画笔与铅笔各自独立（pencilSize / brushSize），互不影响；橡皮沿用 brushSize。
+   */
   @Trace brushSize: number = 38;
-  /** 右侧蓝色竖滑条：不透明度 0-100 */
+  @Trace pencilSize: number = 38;
+  /** 右侧蓝色竖滑条：不透明度 0-100；画笔与铅笔各自独立，形状/文字仍用 opacity */
   @Trace opacity: number = 100;
+  @Trace brushOpacity: number = 100;
+  @Trace pencilOpacity: number = 100;
+
+  /** 工具专属大小：铅笔→pencilSize，其余（画笔/橡皮）→brushSize */
+  sizeOfTool(t: PaintTool): number {
+    return t === PaintTool.Pencil ? this.pencilSize : this.brushSize;
+  }
+
+  setSizeOfTool(t: PaintTool, v: number): void {
+    if (t === PaintTool.Pencil) {
+      this.pencilSize = v;
+    } else {
+      this.brushSize = v;
+    }
+  }
+
+  /** 工具专属不透明度：铅笔→pencilOpacity，其余（画笔）→brushOpacity */
+  opacityOfTool(t: PaintTool): number {
+    return t === PaintTool.Pencil ? this.pencilOpacity : this.brushOpacity;
+  }
+
+  setOpacityOfTool(t: PaintTool, v: number): void {
+    if (t === PaintTool.Pencil) {
+      this.pencilOpacity = v;
+    } else {
+      this.brushOpacity = v;
+    }
+  }
   /** 油漆桶填充宽容度 0-100（越大忽略越多颜色差异；像素差异容忍 = tolerance*10.2/1020 全量程） */
   @Trace fillTolerance: number = 10;
   @Trace zoom: number = 100;

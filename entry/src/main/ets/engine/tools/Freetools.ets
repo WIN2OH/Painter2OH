@@ -7,21 +7,24 @@ import { ToolSession, history } from '../PaintCommand';
 import { StrokeItem } from '../../model/StrokeItem';
 import { StrokeCommand } from '../commands/StrokeCommands';
 import { Preview } from '../render/Preview';
-import { paint } from '../../model/PaintModel';
+import { PaintTool, paint } from '../../model/PaintModel';
 
 export class FreehandTool extends ToolHandler {
   /** ''=铅笔基线 | 'brush'=笔刷 | 'eraser'=橡皮 */
   private style: string;
   private widthScale: number;
+  /** 所属工具：大小/不透明度按工具独立（铅笔与画笔互不影响） */
+  private tool: PaintTool;
 
-  constructor(style: string, widthScale: number) {
+  constructor(style: string, widthScale: number, tool: PaintTool) {
     super();
     this.style = style;
     this.widthScale = widthScale;
+    this.tool = tool;
   }
 
   private strokePx(): number {
-    return (1 + paint.brushSize / 100 * 29) * this.widthScale;
+    return (1 + paint.sizeOfTool(this.tool) / 100 * 29) * this.widthScale;
   }
 
   private makeStroke(x: number, y: number, secondary: boolean): StrokeItem {
@@ -34,7 +37,7 @@ export class FreehandTool extends ToolHandler {
     } else {
       // 左键用活动颜色，右键用另一个颜色
       s.color = paint.primaryColor(secondary);
-      s.alpha = paint.opacity / 100;
+      s.alpha = paint.opacityOfTool(this.tool) / 100;
     }
     if (this.style === 'brush') {
       s.brushKind = paint.brushKind;

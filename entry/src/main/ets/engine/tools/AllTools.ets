@@ -17,9 +17,9 @@ export class AllTools {
       return;
     }
     AllTools.registered = true;
-    ToolRegistry.register(PaintTool.Pencil, new FreehandTool('', 1));
-    ToolRegistry.register(PaintTool.Brush, new FreehandTool('brush', 1));
-    ToolRegistry.register(PaintTool.Eraser, new FreehandTool('eraser', 2.6));
+    ToolRegistry.register(PaintTool.Pencil, new FreehandTool('', 1, PaintTool.Pencil));
+    ToolRegistry.register(PaintTool.Brush, new FreehandTool('brush', 1, PaintTool.Brush));
+    ToolRegistry.register(PaintTool.Eraser, new FreehandTool('eraser', 2.6, PaintTool.Eraser));
     ToolRegistry.register(PaintTool.Shape, new ShapeTool());
     ToolRegistry.register(PaintTool.Fill, new FillTool());
     ToolRegistry.register(PaintTool.Picker, new PickerTool());
