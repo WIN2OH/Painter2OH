@@ -16,6 +16,10 @@ export abstract class HistoryCommand {
 export abstract class PaintCommand extends HistoryCommand {
   /** 执行（含重做重放：把效果渲染到画布像素，不得再触发通知） */
   abstract apply(): void;
+  /** 重建位图时只还原像素；仅改变文档状态的命令应覆盖为空操作。 */
+  replayPixels(): void {
+    this.apply();
+  }
   /** 撤销（笔画类命令只需置 needsReplay，由渲染层全量重放） */
   abstract revert(): void;
 }

@@ -112,7 +112,7 @@ export struct PaintCanvasArea {
     ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
     ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
     for (const cmd of history.undoStack) {
-      (cmd as PaintCommand).apply();
+      (cmd as PaintCommand).replayPixels();
     }
     MainCanvas.refresh();
     Preview.render();
@@ -934,7 +934,7 @@ export struct PaintCanvasArea {
     this.syncOffset();
   })
 
-      // 左侧浮动滑条（原版：铅笔/画笔=大小+不透明度；橡皮=仅大小；油漆桶=填充宽容度；其余工具无滑条；
+      // 左侧浮动滑条（原版：铅笔/画笔/橡皮=大小+不透明度；油漆桶=填充宽容度；其余工具无滑条；
       // 全屏查看模式隐藏——纯展示不响应画笔）
       if (!paint.fullscreen
         && (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush
@@ -963,8 +963,8 @@ export struct PaintCanvasArea {
           .borderRadius($r('app.float.paint_radius_slider_card'))
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
-        // 不透明度滑条（仅铅笔/画笔）
-        if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush) {
+        // 不透明度滑条（铅笔/画笔/橡皮——三者各自独立）
+        if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush || paint.tool === PaintTool.Eraser) {
           Column() {
             Image($r('app.media.paint_opacity_icon'))
               .width(16)

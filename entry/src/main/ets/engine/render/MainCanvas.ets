@@ -34,7 +34,7 @@ export class MainCanvas {
     const saved = RenderContext.instance.ctx;
     RenderContext.instance.ctx = ctx;
     for (const cmd of history.undoStack) {
-      (cmd as PaintCommand).apply();
+      (cmd as PaintCommand).replayPixels();
     }
     RenderContext.instance.ctx = saved;
   }

@@ -135,10 +135,9 @@ export async function importImageToCanvas(context: common.Context, uiContext: UI
   }
 }
 
-/** 新建文档：恢复默认画布尺寸/缩放/DPI，清空历史与保存目标，标题复位（原版 Ctrl+N 语义） */
+/** 新建空白文档，沿用当前宽高并清空历史与保存目标。 */
 export function newImageDocument(context: common.Context): void {
   paint.resetDocument();
-  // 新建 = 显式回到默认尺寸，持久化记录同步重置（下次启动恢复默认）
   CanvasSizeStore.save(context, paint.canvasW, paint.canvasH);
   history.clear();
   resetSaveTarget();

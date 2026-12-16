@@ -13,7 +13,7 @@ export class FreehandTool extends ToolHandler {
   /** ''=铅笔基线 | 'brush'=笔刷 | 'eraser'=橡皮 */
   private style: string;
   private widthScale: number;
-  /** 所属工具：大小/不透明度按工具独立（铅笔与画笔互不影响） */
+  /** 所属工具：大小/不透明度按工具独立（铅笔、画笔与橡皮互不影响） */
   private tool: PaintTool;
 
   constructor(style: string, widthScale: number, tool: PaintTool) {
@@ -31,14 +31,8 @@ export class FreehandTool extends ToolHandler {
     const s = new StrokeItem();
     s.kind = 'pencil';
     s.style = this.style;
-    if (this.style === 'eraser') {
-      s.color = '#FFFFFF';
-      s.alpha = 1;
-    } else {
-      // 左键用活动颜色，右键用另一个颜色
-      s.color = paint.primaryColor(secondary);
-      s.alpha = paint.opacityOfTool(this.tool) / 100;
-    }
+    s.color = this.style === 'eraser' ? '#FFFFFF' : paint.primaryColor(secondary);
+    s.alpha = paint.opacityOfTool(this.tool) / 100;
     if (this.style === 'brush') {
       s.brushKind = paint.brushKind;
     }

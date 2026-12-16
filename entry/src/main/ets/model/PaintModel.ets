@@ -72,36 +72,54 @@ export class PaintState {
   @Trace color2: string = '#FFFFFF';
   /**
    * 左侧灰色竖滑条：大小 0-100（滑块越靠上值越大）。
-   * 画笔与铅笔各自独立（pencilSize / brushSize），互不影响；橡皮沿用 brushSize。
+   * 画笔 / 铅笔 / 橡皮三者各自独立（brushSize / pencilSize / eraserSize），互不影响。
    */
   @Trace brushSize: number = 38;
   @Trace pencilSize: number = 38;
-  /** 右侧蓝色竖滑条：不透明度 0-100；画笔与铅笔各自独立，形状/文字仍用 opacity */
+  @Trace eraserSize: number = 38;
+  /** 右侧蓝色竖滑条：不透明度 0-100；画笔 / 铅笔 / 橡皮各自独立，形状/文字仍用 opacity */
   @Trace opacity: number = 100;
   @Trace brushOpacity: number = 100;
   @Trace pencilOpacity: number = 100;
+  @Trace eraserOpacity: number = 100;
 
-  /** 工具专属大小：铅笔→pencilSize，其余（画笔/橡皮）→brushSize */
+  /** 工具专属大小：铅笔→pencilSize，橡皮→eraserSize，其余（画笔）→brushSize */
   sizeOfTool(t: PaintTool): number {
-    return t === PaintTool.Pencil ? this.pencilSize : this.brushSize;
+    if (t === PaintTool.Pencil) {
+      return this.pencilSize;
+    }
+    if (t === PaintTool.Eraser) {
+      return this.eraserSize;
+    }
+    return this.brushSize;
   }
 
   setSizeOfTool(t: PaintTool, v: number): void {
     if (t === PaintTool.Pencil) {
       this.pencilSize = v;
+    } else if (t === PaintTool.Eraser) {
+      this.eraserSize = v;
     } else {
       this.brushSize = v;
     }
   }
 
-  /** 工具专属不透明度：铅笔→pencilOpacity，其余（画笔）→brushOpacity */
+  /** 工具专属不透明度：铅笔→pencilOpacity，橡皮→eraserOpacity，其余（画笔）→brushOpacity */
   opacityOfTool(t: PaintTool): number {
-    return t === PaintTool.Pencil ? this.pencilOpacity : this.brushOpacity;
+    if (t === PaintTool.Pencil) {
+      return this.pencilOpacity;
+    }
+    if (t === PaintTool.Eraser) {
+      return this.eraserOpacity;
+    }
+    return this.brushOpacity;
   }
 
   setOpacityOfTool(t: PaintTool, v: number): void {
     if (t === PaintTool.Pencil) {
       this.pencilOpacity = v;
+    } else if (t === PaintTool.Eraser) {
+      this.eraserOpacity = v;
     } else {
       this.brushOpacity = v;
     }
@@ -273,38 +291,20 @@ export class PaintState {
     }
   }
 
-  /** 新建文档：恢复默认画布尺寸/缩放/DPI（内容清理由 history.clear 负责） */
+  /** 新建文档沿用当前像素尺寸，重置缩放和 DPI，内容由 history.clear 清空。 */
   resetDocument(): void {
-    this.canvasW = DEFAULT_CANVAS_W;
-    this.canvasH = DEFAULT_CANVAS_H;
     this.setZoom(100);
     this.dpi = 120;
     this.textEditing = false;
     this.clearSelection();
   }
 
-  /** 应用图像属性尺寸（w/h 为当前单位；unit: 'px' | 'in' | 'cm'；换算用 DPI） */
-  applyImageSize(w: number, h: number, unit: string, dpi: number): void {
-    const d = dpi > 0 && !isNaN(dpi) ? dpi : 120;
-    let pw = w;
-    let ph = h;
-    if (unit === 'in') {
-      pw = w * d;
-      ph = h * d;
-    } else if (unit === 'cm') {
-      pw = w * d / 2.54;
-      ph = h * d / 2.54;
-    }
-    const clamp = (v: number): number => Math.max(1, Math.min(10000, Math.round(v)));
-    this.canvasW = clamp(pw);
-    this.canvasH = clamp(ph);
-    // 尺寸持久化（Context 由 EntryAbility 注入的应用级上下文，见 engine/persist/CanvasSizeStore）
-    CanvasSizeStore.save(undefined, this.canvasW, this.canvasH);
-    this.dpi = d;
-    // 画布尺寸变化后选区失效
+  /** 实际变更尺寸时同步选区和偏好设置，位图重放不调用。 */
+  applyImageSize(w: number, h: number): void {
+    this.canvasW = w;
+    this.canvasH = h;
     this.clearSelection();
-    // 改画布尺寸属于文档修改（退出/关闭前提示保存）
-    this.modified = true;
+    CanvasSizeStore.save(undefined, w, h);
   }
 
   /** 添加颜色到调色板最下方一行：先填第一个空槽；满后从 palettaWriteIdx 起循环覆盖 */

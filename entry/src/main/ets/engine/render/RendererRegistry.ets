@@ -52,14 +52,14 @@ export class StrokeRenderers {
   private static registerBuiltinRenderers(): void {
     // 自由绘制：铅笔 = **硬像素（无 AA，对齐原版 mspaint）**——路径吸附文档像素网格 +
     // Bresenham 像素线 + 硬圆图章；最细 1px 时单击恰好编辑单个文档像素（精确像素编辑）。
-    // 画笔（brush:N）/橡皮（pencil:eraser）仍走平滑 AA 路径——与原版差异一致（笔刷保持柔和）。
+    // 画笔（brush:N）仍走平滑 AA 路径——与原版差异一致（笔刷保持柔和）。
     StrokeRenderers.register('pencil', (ctx, s) => {
       StrokeRenderers.pixelStroke(ctx, s);
     });
 
-    // 橡皮（白色不透明圆头笔画）
+    // 橡皮（方头硬像素，无 AA/无插值：像素网格吸附 + 方形图章；对齐原版橡皮方块语义）
     StrokeRenderers.register('pencil:eraser', (ctx, s) => {
-      StrokeRenderers.baseStroke(ctx, s, 1);
+      StrokeRenderers.pixelStrokeSquare(ctx, s);
     });
 
     // 形状（原版语义：轮廓=描边宽 outlineWidth，填充=fillMode 用 fillColor，大小=纹理笔触 fillSize）
@@ -168,7 +168,7 @@ export class StrokeRenderers {
     }
   }
 
-  /** 单路径描边（橡皮及笔刷骨架共用；铅笔已改硬像素路径 pixelStroke） */
+  /** 单路径描边（平滑笔刷骨架；铅笔已改硬像素路径 pixelStroke） */
   static baseStroke(ctx: CanvasRenderer, s: StrokeItem, alpha: number): void {
     ctx.globalAlpha = alpha;
     ctx.lineWidth = s.width;
@@ -197,7 +197,7 @@ export class StrokeRenderers {
    * - 每个线点盖「硬圆图章」（w=1 时恰好单个像素）；
    * - 全部像素去重后逐个 fillRect：轴对齐整数矩形在位图变换(1/密度)下恰好覆盖
    *   整数物理像素，光栅天然无 AA；且每个像素只画一次（半透明笔画均匀、无叠加加深）。
-   * 画笔/橡皮不共用本路径（保留平滑 AA）。
+   * 橡皮使用方形图章。
    */
   static pixelStroke(ctx: CanvasRenderer, s: StrokeItem): void {
     const n = s.pts.length;
@@ -225,6 +225,24 @@ export class StrokeRenderers {
       ctx.fillRect(parseInt(k.substring(0, c)), parseInt(k.substring(c + 1)), 1, 1);
     });
     ctx.globalAlpha = 1;
+  }
+
+  /** 橡皮只在采样点盖整数方块，不插入过渡笔尖。合并为一次非零环绕填充，重叠处透明度不叠加。 */
+  static pixelStrokeSquare(ctx: CanvasRenderer, s: StrokeItem): void {
+    if (s.pts.length < 2 || s.alpha <= 0) {
+      return;
+    }
+    const w = Math.max(1, Math.round(s.width));
+    const half = Math.floor(w / 2);
+    ctx.save();
+    ctx.fillStyle = s.color;
+    ctx.globalAlpha = s.alpha;
+    ctx.beginPath();
+    for (let i = 0; i + 1 < s.pts.length; i += 2) {
+      ctx.rect(Math.floor(s.pts[i]) - half, Math.floor(s.pts[i + 1]) - half, w, w);
+    }
+    ctx.fill();
+    ctx.restore();
   }
 
   /** 硬圆图章：以像素 (cx,cy) 为中心、距离² ≤ (w/2)² 的像素加入集合（w=1 仅中心像素） */
