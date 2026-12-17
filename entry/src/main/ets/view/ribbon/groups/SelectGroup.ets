@@ -6,7 +6,7 @@
 import { paint, PaintTool } from '../../../model/PaintModel';
 import { IconButton, GroupCaption, SplitButtonFrame, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN, TEXT_SUB, DIVIDER } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
-import { selectAllPixels, deleteSelectionContent } from '../../../engine/selection/SelectionCommands';
+import { selectAllPixels, deleteSelectionContent, invertSelection } from '../../../engine/selection/SelectionCommands';
 
 /** 选择菜单行（对齐 UI_Dump\选择.txt：面板 176、行宽 174、图标 20 @x30、文字 @x58、无右侧对勾） */
 @ComponentV2
@@ -109,6 +109,14 @@ export struct SelectGroup {
     this.selectPopup = false;
   }
 
+  /** 自由格式（套索）选择：切到选择工具 + 自由格式方式 */
+  private pickFree(): void {
+    paint.selectionMode = 1;
+    paint.setTool(PaintTool.Select);
+    paint.clearSelection();
+    this.selectPopup = false;
+  }
+
   private pickAll(): void {
     selectAllPixels();
     this.selectPopup = false;
@@ -140,7 +148,10 @@ export struct SelectGroup {
         icon: $r('app.media.paint_free_form_selection_large'),
         label: '自由格式',
         rowH: 30,
-        disabled: true
+        selected: paint.tool === PaintTool.Select && paint.selectionMode === 1,
+        onTap: () => {
+          this.pickFree();
+        }
       })
       // 分隔线（原版：自由格式与全选之间）
       Row()
@@ -159,7 +170,12 @@ export struct SelectGroup {
       SelectMenuRow({
         icon: $r('app.media.paint_invert_selection'),
         label: '反向选择',
-        disabled: true
+        disabled: !paint.selectionActive,
+        selected: paint.selInverted,
+        onTap: () => {
+          invertSelection();
+          this.selectPopup = false;
+        }
       })
       SelectMenuRow({
         label: '透明选择',

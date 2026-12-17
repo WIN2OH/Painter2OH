@@ -12,6 +12,7 @@ import { PaintCanvasArea } from '../view/PaintCanvasArea';
 import { PaintStatusBar } from '../view/PaintStatusBar';
 import { TextToolbar } from '../view/TextToolbar';
 import { ImagePropsDialog } from '../view/ImagePropsDialog';
+import { ResizeDialog } from '../view/ResizeDialog';
 import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
@@ -103,6 +104,11 @@ struct Index {
       // 图像属性对话框（文件 → 图像属性 / Ctrl+E）
       if (paint.imagePropsOpen) {
         ImagePropsDialog()
+      }
+
+      // 重设大小和倾斜对话框（图像组 → 重设大小）
+      if (paint.resizeOpen) {
+        ResizeDialog()
       }
 
       // 编辑颜色对话框（颜色组 → 编辑颜色）

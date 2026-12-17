@@ -13,6 +13,7 @@ import { DocumentBitmap } from '../engine/render/DocumentBitmap';
 import { MainCanvas } from '../engine/render/MainCanvas';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
+import { DocumentTransformCommand } from '../engine/commands/DocumentTransformCommand';
 import { VSlider } from './widgets/VSlider';
 import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
 import { SelectionOverlay } from './SelectionOverlay';
@@ -111,12 +112,25 @@ export struct PaintCanvasArea {
     const d = DocumentBitmap.density;
     ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
     ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
-    for (const cmd of history.undoStack) {
-      (cmd as PaintCommand).replayPixels();
+    // 文档级变换（裁剪/翻转/旋转/重设大小）已把结果烘焙成整幅位图：
+    // 从最后一个变换命令开始重放，更早的命令不再重复绘制（否则会被覆盖错位）。
+    let start = 0;
+    for (let i = history.undoStack.length - 1; i >= 0; i--) {
+      if (history.undoStack[i] instanceof DocumentTransformCommand) {
+        start = i;
+        break;
+      }
+    }
+    for (let i = start; i < history.undoStack.length; i++) {
+      (history.undoStack[i] as PaintCommand).replayPixels();
     }
     MainCanvas.refresh();
     Preview.render();
   }
+
+  /** 最后一次手势/鼠标的逻辑坐标（onActionEnd 不带坐标，自由选区/形状抬手收口要用真实终点） */
+  private lastDocX: number = 0;
+  private lastDocY: number = 0;
 
   /** px2fp 安全包装（全局 px2fp 已 deprecated；改走 UIContext 实例方法，失败回退原值） */
   private safePx2fp(v: number): number {
@@ -621,6 +635,11 @@ export struct PaintCanvasArea {
             selY: paint.selY,
             selW: paint.selW,
             selH: paint.selH,
+            selPath: paint.selPath,
+            inverted: paint.selInverted,
+            maskVersion: paint.selMaskVersion,
+            canvasW: paint.canvasW,
+            canvasH: paint.canvasH,
             zoomRatio: this.scaleFactor()
           })
           // 画布缩放预览（拖动中显示虚线目标范围，松手才应用尺寸）
@@ -708,7 +727,7 @@ export struct PaintCanvasArea {
             if (this.rightDrawing) {
               this.rightDrawing = false;
               this.mouseRight = false;
-              ToolRegistry.current().onUp(new ToolEvent(0, 0, true));
+              ToolRegistry.current().onUp(new ToolEvent(this.lastDocX, this.lastDocY, true));
             }
             // 鼠标离开画布：状态栏位置显示清空
             paint.clearPointerPos();
@@ -762,6 +781,8 @@ export struct PaintCanvasArea {
                 return;
               }
               const ev = this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight);
+              this.lastDocX = ev.x;
+              this.lastDocY = ev.y;
               // 句柄优先：选区缩放 / 画布缩放（不进入工具手势）
               if (this.beginHandleDrag(ev)) {
                 return;
@@ -774,6 +795,8 @@ export struct PaintCanvasArea {
                 return;
               }
               const ev = this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight);
+              this.lastDocX = ev.x;
+              this.lastDocY = ev.y;
               if (this.dragMode === 1) {
                 this.applySelectionResize(ev);
                 return;
@@ -805,7 +828,8 @@ export struct PaintCanvasArea {
                 return;
               }
               this.dragMode = 0;
-              ToolRegistry.current().onUp(new ToolEvent(0, 0, this.mouseRight));
+              // 抬手事件不带坐标：用缓存的手势末点（自由选区收口、形状提交都要真实终点）
+              ToolRegistry.current().onUp(new ToolEvent(this.lastDocX, this.lastDocY, this.mouseRight));
             })
             .onActionCancel(() => {
               if (this.dragMode === 2) {
@@ -820,6 +844,8 @@ export struct PaintCanvasArea {
               }
               this.dragMode = 0;
               this.resizeHandle = -1;
+              // 手势被取消也要让工具收口（自由选区按已采样顶点成型，避免卡在描边态）
+              ToolRegistry.current().onUp(new ToolEvent(this.lastDocX, this.lastDocY, this.mouseRight));
             })
         )
         }

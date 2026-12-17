@@ -1,27 +1,31 @@
 /**
- * 选择工具（矩形选区）：
- * - 拖拽框选：拖动过程中只画虚线框（无句柄），松开后显示句柄/旋转按钮；
- * - 框内按下拖动 = 移动选区内容（像素）：首次移动才捕获像素（浮动选区），松开提交为可撤销命令；
+ * 选择工具（矩形 + 自由格式）：
+ * - 拖拽框选（矩形）/ 按住描边（自由格式）：拖动过程中只画选框（无句柄），松开后显示句柄/旋转按钮；
+ * - 选框内按下拖动 = 移动选区内容（像素）：首次移动才捕获像素（浮动选区），松开提交为可撤销命令；
+ *   掩码判定按 SelectionMask（自由格式 / 反向选择只搬运真正选中的像素）；
  * - 框外按下 = 取消旧选区并重新框选；框外单击/Esc 取消选区。
- * 选区状态在 paint.selectionActive/selX/selY/selW/selH，覆盖层见 view/SelectionOverlay.ets。
+ * 选区状态在 paint.selectionActive/selX/selY/selW/selH/selPath/selInverted，覆盖层见 view/SelectionOverlay.ets。
  */
 import { ToolEvent, ToolHandler } from './ToolRegistry';
 import { paint } from '../../model/PaintModel';
 import { SelectionFloat } from '../selection/SelectionFloat';
+import { SelectionMask } from '../selection/SelectionMask';
 import { Preview } from '../render/Preview';
 
-/** 按下点是否落在当前选区内 */
+/** 按下点是否落在当前选区内（矩形/自由格式/反向都按掩码判定） */
 function insideSelection(x: number, y: number): boolean {
-  return paint.selectionActive
-    && x >= paint.selX && x <= paint.selX + paint.selW
-    && y >= paint.selY && y <= paint.selY + paint.selH;
+  return SelectionMask.contains(x, y);
 }
 
 export class SelectTool extends ToolHandler {
   private x0: number = 0;
   private y0: number = 0;
-  /** 正在框选新选区 */
+  /** 正在框选新选区（矩形） */
   private dragging: boolean = false;
+  /** 正在描边（自由格式） */
+  private freeDrawing: boolean = false;
+  /** 自由格式顶点（扁平 x,y，文档坐标） */
+  private pathPts: number[] = [];
   /** 在选区内按下：拖动移动选区内容 */
   private moving: boolean = false;
   private moveOffX: number = 0;
@@ -35,6 +39,7 @@ export class SelectTool extends ToolHandler {
     if (insideSelection(ev.x, ev.y)) {
       this.moving = true;
       this.dragging = false;
+      this.freeDrawing = false;
       this.floating = false;
       this.frameOnly = false;
       this.moveOffX = ev.x - paint.selX;
@@ -42,12 +47,19 @@ export class SelectTool extends ToolHandler {
       return;
     }
     this.moving = false;
-    this.dragging = true;
-    // 框外按下：旧选区立即取消，开始新框选（拖动中不显示句柄）
+    // 框外按下：旧选区立即取消，开始新框选/描边（拖动中不显示句柄）
     paint.clearSelection();
     paint.selDrafting = true;
     this.x0 = ev.x;
     this.y0 = ev.y;
+    if (paint.selectionMode === 1) {
+      this.freeDrawing = true;
+      this.dragging = false;
+      this.pathPts = [ev.x, ev.y];
+      return;
+    }
+    this.dragging = true;
+    this.freeDrawing = false;
   }
 
   onMove(ev: ToolEvent): void {
@@ -68,6 +80,23 @@ export class SelectTool extends ToolHandler {
       Preview.render();
       return;
     }
+    if (this.freeDrawing) {
+      const n = this.pathPts.length;
+      if (n < 2) {
+        return;
+      }
+      const lx = this.pathPts[n - 2];
+      const ly = this.pathPts[n - 1];
+      // 采样间距 ≥ 1 像素才记录（避免顶点爆炸）。
+      // 注意：拖动中只更新包围盒虚线，**不写 paint.selPath**——每帧给 @Trace 数组赋值会
+      // 触发覆盖层整体重绘并中断正在进行的手势；顶点在抬手时一次性提交。
+      if (Math.abs(ev.x - lx) + Math.abs(ev.y - ly) >= 1) {
+        this.pathPts.push(ev.x, ev.y);
+        paint.setSelectionRect(Math.min(this.x0, ev.x), Math.min(this.y0, ev.y),
+          Math.abs(ev.x - this.x0), Math.abs(ev.y - this.y0));
+      }
+      return;
+    }
     if (!this.dragging) {
       return;
     }
@@ -75,7 +104,7 @@ export class SelectTool extends ToolHandler {
     paint.setSelectionRect(this.x0, this.y0, ev.x - this.x0, ev.y - this.y0);
   }
 
-  onUp(_ev: ToolEvent): void {
+  onUp(ev: ToolEvent): void {
     if (this.moving) {
       if (this.floating) {
         SelectionFloat.commit();
@@ -84,6 +113,20 @@ export class SelectTool extends ToolHandler {
       this.floating = false;
       this.frameOnly = false;
       Preview.clear();
+      return;
+    }
+    if (this.freeDrawing) {
+      this.freeDrawing = false;
+      // 松手收口：把抬手点补进顶点（拖动中只采样了 move 事件），再形成自由格式选区
+      if (ev !== null) {
+        const n = this.pathPts.length;
+        if (n < 2 || Math.abs(ev.x - this.pathPts[n - 2]) + Math.abs(ev.y - this.pathPts[n - 1]) > 0) {
+          this.pathPts.push(ev.x, ev.y);
+        }
+      }
+      paint.setFreeSelection(this.pathPts);
+      paint.selDrafting = false;
+      this.pathPts = [];
       return;
     }
     if (this.dragging) {

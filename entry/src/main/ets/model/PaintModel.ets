@@ -158,6 +158,8 @@ export class PaintState {
   /** 图像属性：分辨率（DPI，非像素单位换算用）与对话框开关 */
   @Trace dpi: number = 120;
   @Trace imagePropsOpen: boolean = false;
+  /** 「重设大小和倾斜」对话框（图像组 → 重设大小） */
+  @Trace resizeOpen: boolean = false;
 
   /** 编辑颜色对话框开关（颜色组「编辑颜色」按钮） */
   @Trace editColorsOpen: boolean = false;
@@ -229,8 +231,16 @@ export class PaintState {
   @Trace selY: number = 0;
   @Trace selW: number = 0;
   @Trace selH: number = 0;
-  /** 选择方式：0 = 矩形，1 = 自由格式（自由格式尚未实现，菜单项暂禁用） */
+  /**
+   * 选择方式：0 = 矩形，1 = 自由格式（套索）。
+   * 自由格式时 `selPath` 保存多边形顶点（扁平 x,y，文档坐标）；矩形时为空数组。
+   */
   @Trace selectionMode: number = 0;
+  @Trace selPath: number[] = [];
+  /** 反向选择：选区 = 当前几何之外的全部画布 */
+  @Trace selInverted: boolean = false;
+  /** 选区几何版本号（几何未变的语义变化如反选也自增，供覆盖层重绘） */
+  @Trace selMaskVersion: number = 0;
   /** 透明选择（菜单勾选项）：选区内容保留透明背景；当前仅记录状态，透明语义随浮动选区后续实现 */
   @Trace transparentSelection: boolean = false;
 
@@ -253,7 +263,75 @@ export class PaintState {
     this.selY = y0;
     this.selW = ww;
     this.selH = hh;
+    this.selPath = [];
+    this.selInverted = false;
     this.selectionActive = true;
+    this.selMaskVersion++;
+  }
+
+  /**
+   * 设置自由格式选区：points = 扁平顶点坐标（文档坐标）。
+   * 顶点数不足 3 或包围盒过小时清除选区；包围盒写入 selX/Y/W/H（裁剪到画布内）。
+   */
+  setFreeSelection(points: number[]): void {
+    const n = points.length;
+    if (n < 6) {
+      this.selectionActive = false;
+      this.selW = 0;
+      this.selH = 0;
+      return;
+    }
+    let minX = points[0];
+    let maxX = points[0];
+    let minY = points[1];
+    let maxY = points[1];
+    for (let i = 2; i + 1 < n; i += 2) {
+      if (points[i] < minX) {
+        minX = points[i];
+      }
+      if (points[i] > maxX) {
+        maxX = points[i];
+      }
+      if (points[i + 1] < minY) {
+        minY = points[i + 1];
+      }
+      if (points[i + 1] > maxY) {
+        maxY = points[i + 1];
+      }
+    }
+    const x0 = Math.max(0, Math.min(this.canvasW, Math.floor(minX)));
+    const y0 = Math.max(0, Math.min(this.canvasH, Math.floor(minY)));
+    const x1 = Math.max(0, Math.min(this.canvasW, Math.ceil(maxX)));
+    const y1 = Math.max(0, Math.min(this.canvasH, Math.ceil(maxY)));
+    if (x1 - x0 < 2 || y1 - y0 < 2) {
+      this.selectionActive = false;
+      this.selW = 0;
+      this.selH = 0;
+      return;
+    }
+    // 顶点裁剪到画布（越界部分不参与掩码判定）
+    const clamped: number[] = [];
+    for (let i = 0; i + 1 < n; i += 2) {
+      clamped.push(Math.max(0, Math.min(this.canvasW, points[i])));
+      clamped.push(Math.max(0, Math.min(this.canvasH, points[i + 1])));
+    }
+    this.selX = x0;
+    this.selY = y0;
+    this.selW = x1 - x0;
+    this.selH = y1 - y0;
+    this.selPath = clamped;
+    this.selInverted = false;
+    this.selectionActive = true;
+    this.selMaskVersion++;
+  }
+
+  /** 反向选择（无选区时无效）：选区 = 几何之外的全部画布 */
+  invertSelection(): void {
+    if (!this.selectionActive) {
+      return;
+    }
+    this.selInverted = !this.selInverted;
+    this.selMaskVersion++;
   }
 
   /** 只移动选区位置（不改变尺寸，用于拖动选区框） */
@@ -261,15 +339,34 @@ export class PaintState {
     if (!this.selectionActive) {
       return;
     }
-    this.selX = Math.max(0, Math.min(this.canvasW - this.selW, Math.floor(x)));
-    this.selY = Math.max(0, Math.min(this.canvasH - this.selH, Math.floor(y)));
+    const nx = Math.max(0, Math.min(this.canvasW - this.selW, Math.floor(x)));
+    const ny = Math.max(0, Math.min(this.canvasH - this.selH, Math.floor(y)));
+    const dx = nx - this.selX;
+    const dy = ny - this.selY;
+    this.selX = nx;
+    this.selY = ny;
+    if (this.selPath.length >= 6) {
+      const moved: number[] = [];
+      for (let i = 0; i + 1 < this.selPath.length; i += 2) {
+        moved.push(this.selPath[i] + dx);
+        moved.push(this.selPath[i + 1] + dy);
+      }
+      this.selPath = moved;
+    }
+    this.selMaskVersion++;
   }
 
   clearSelection(): void {
+    const wasActive = this.selectionActive;
     this.selectionActive = false;
     this.selDrafting = false;
     this.selW = 0;
     this.selH = 0;
+    this.selPath = [];
+    this.selInverted = false;
+    if (wasActive) {
+      this.selMaskVersion++;
+    }
   }
 
   /** 状态栏中栏：选区尺寸文本（无选区时为空，列宽仍占位） */
