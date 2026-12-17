@@ -150,6 +150,10 @@ export class MoveSelectionCommand extends PaintCommand {
   }
 
   revert(): void {
+    // 像素回到原位的同时，选框也要回到原位（只重放像素、不动选框会显得「框留在目标处」）
+    paint.setTool(PaintTool.Select);
+    paint.selDrafting = false;
+    paint.setSelectionRect(this.sx, this.sy, this.sw, this.sh);
     history.needsReplay = true;
   }
 }

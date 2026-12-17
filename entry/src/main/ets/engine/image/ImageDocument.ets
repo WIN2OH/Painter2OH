@@ -12,6 +12,7 @@ import { UIContext } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { paint } from '../../model/PaintModel';
+import { SelectionFloat } from '../selection/SelectionFloat';
 import { history } from '../PaintCommand';
 import { ImageCommand } from '../commands/ImageCommand';
 import { decodeImage, DecodedImage } from './ImageLoader';
@@ -137,6 +138,8 @@ export async function importImageToCanvas(context: common.Context, uiContext: UI
 
 /** 新建空白文档，沿用当前宽高并清空历史与保存目标。 */
 export function newImageDocument(context: common.Context): void {
+  // 浮动选区属于旧文档：新建时直接丢弃（否则浮动内容会被画到空白新图上）
+  SelectionFloat.cancel();
   paint.resetDocument();
   CanvasSizeStore.save(context, paint.canvasW, paint.canvasH);
   history.clear();
