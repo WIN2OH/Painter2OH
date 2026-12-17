@@ -1,12 +1,14 @@
 /**
  * 图像变换入口（图像组：裁剪 / 翻转 / 旋转 / 重设大小与倾斜）。
  *
- * 统一做法：取当前文档位图快照 → 在离屏画布上按「模式 + 数值参数」烘焙出变换结果
- * （不用闭包：渲染参数一律数值，见 AGENTS 坑 8/22）→ 交给 DocumentTransformCommand 入历史。
- * 裁剪以选区包围盒为目标；无选区时裁剪为整幅（无操作）。
- * 旋转/翻转/重设大小作用于整幅图像，并自动清除选区（与原版一致）。
+ * 实现方式：**纯像素运算**（`getImageData` 读文档位图 → 数组搬运/映射 → `putImageData` 写回）。
+ * 之所以不用「离屏画布 + drawImage + translate/rotate」：实测该路径在文档位图（OffscreenCanvas）
+ * 上会产出空白内容（裁剪/移动都出现目标区为空），而 getImageData/putImageData 通道
+ * 已被油漆桶（PixelOps.floodFill）长期验证可靠。
+ *
+ * 坐标语义：文档位图物理尺寸 = 文档像素（1:1），而 getImageData 按 vp 取区域
+ * （vp = 像素 / density），所以整幅读取用 (0,0,W/d,H/d)，拿到的 ImageData 正好是 W×H 像素。
  */
-import { image } from '@kit.ImageKit';
 import { history } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
@@ -14,59 +16,50 @@ import { DocumentTransformCommand } from '../commands/DocumentTransformCommand';
 import { SelectionMask } from '../selection/SelectionMask';
 
 export class ImageTransforms {
-  /**
-   * 烘焙变换结果。
-   * mode: 'translate' | 'rot90' | 'rot180' | 'rot270' | 'flipH' | 'flipV' | 'matrix'
-   * p0..p5：translate → (dx,dy)；matrix → (a,b,c,d,e,f)
-   */
-  private static bake(mode: string, oldW: number, oldH: number, newW: number, newH: number,
-    p0: number, p1: number, p2: number, p3: number, p4: number, p5: number): image.PixelMap | null {
-    const src = DocumentBitmap.snapshot();
-    if (src === null) {
+  /** 读整幅文档像素（无位图/失败返回 null） */
+  static docImage(): ImageData | null {
+    const ctx = DocumentBitmap.ctx;
+    if (ctx === null) {
       return null;
     }
     const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
+    const w = Math.max(1, Math.round(paint.canvasW));
+    const h = Math.max(1, Math.round(paint.canvasH));
     try {
-      const off = new OffscreenCanvas(newW / d, newH / d);
-      const c = off.getContext('2d', new RenderingContextSettings(true));
-      c.imageSmoothingEnabled = false;
-      c.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
-      c.clearRect(0, 0, newW, newH);
-      if (mode === 'translate') {
-        c.translate(p0, p1);
-      } else if (mode === 'rot90') {
-        c.translate(newW, 0);
-        c.rotate(Math.PI / 2);
-      } else if (mode === 'rot180') {
-        c.translate(newW, 0);
-        c.rotate(Math.PI);
-      } else if (mode === 'rot270') {
-        c.translate(0, newH);
-        c.rotate(-Math.PI / 2);
-      } else if (mode === 'flipH') {
-        c.translate(newW, 0);
-        c.scale(-1, 1);
-      } else if (mode === 'flipV') {
-        c.translate(0, newH);
-        c.scale(1, -1);
-      } else if (mode === 'matrix') {
-        c.transform(p0, p1, p2, p3, p4, p5);
-      }
-      c.drawImage(src, 0, 0, oldW, oldH);
-      return c.getPixelMap(0, 0, newW / d, newH / d);
-
+      return ctx.getImageData(0, 0, w / d, h / d);
     } catch (e) {
       return null;
     }
   }
 
-  /** 入历史并刷新（apply 内部重建位图/持久化尺寸） */
-  private static commit(pm: image.PixelMap | null, oldW: number, oldH: number,
+  /** 新建空白像素缓冲 */
+  private static blank(w: number, h: number): ImageData | null {
+    const ctx = DocumentBitmap.ctx;
+    if (ctx === null) {
+      return null;
+    }
+    try {
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+      for (let i = 0; i + 3 < data.length; i += 4) {
+        data[i] = 0;
+        data[i + 1] = 0;
+        data[i + 2] = 0;
+        data[i + 3] = 0;
+      }
+      return img;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** 提交变换（入历史；apply 内重建位图并写回像素） */
+  private static commit(img: ImageData | null, oldW: number, oldH: number,
     newW: number, newH: number, label: string): boolean {
-    if (pm === null) {
+    if (img === null) {
       return false;
     }
-    history.execute(new DocumentTransformCommand(pm, oldW, oldH, newW, newH, label));
+    history.execute(new DocumentTransformCommand(img, oldW, oldH, newW, newH, label));
     return true;
   }
 
@@ -77,67 +70,149 @@ export class ImageTransforms {
     }
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    const x = Math.max(0, Math.round(paint.selX));
-    const y = Math.max(0, Math.round(paint.selY));
+    const x = Math.max(0, Math.min(oldW - 1, Math.round(paint.selX)));
+    const y = Math.max(0, Math.min(oldH - 1, Math.round(paint.selY)));
     const w = Math.max(1, Math.min(oldW - x, Math.round(paint.selW)));
     const h = Math.max(1, Math.min(oldH - y, Math.round(paint.selH)));
     if (w === oldW && h === oldH && x === 0 && y === 0) {
       return false;
     }
-    // 直接按选区取图：getPixelMap 是 vp 原生坐标（忽略变换），文档像素需 /d 换算。
-    // 比「离屏 translate 后重绘」可靠——不涉及 drawImage 的坐标单位歧义。
-    const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
-    let pm: image.PixelMap | null = null;
-    const ctx = DocumentBitmap.ctx;
-    if (ctx !== null) {
-      try {
-        pm = ctx.getPixelMap(x / d, y / d, w / d, h / d);
-      } catch (e) {
-        pm = null;
+    const src = ImageTransforms.docImage();
+    if (src === null || src.width < 1) {
+      return false;
+    }
+    const out = ImageTransforms.blank(w, h);
+    if (out === null) {
+      return false;
+    }
+    const sw = src.width;
+    const sd = src.data;
+    const od = out.data;
+    for (let row = 0; row < h; row++) {
+      for (let col = 0; col < w; col++) {
+        const si = ((row + y) * sw + (col + x)) * 4;
+        const di = (row * w + col) * 4;
+        od[di] = sd[si];
+        od[di + 1] = sd[si + 1];
+        od[di + 2] = sd[si + 2];
+        od[di + 3] = sd[si + 3];
       }
     }
-    return ImageTransforms.commit(pm, oldW, oldH, w, h, 'crop');
+    return ImageTransforms.commit(out, oldW, oldH, w, h, 'crop');
   }
 
   /** 旋转（顺时针 90 / 180 / 270 度） */
   static rotate(degrees: number): boolean {
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    if (degrees === 180) {
-      const pm = ImageTransforms.bake('rot180', oldW, oldH, oldW, oldH, 0, 0, 0, 0, 0, 0);
-      return ImageTransforms.commit(pm, oldW, oldH, oldW, oldH, 'rotate-180');
+    const src = ImageTransforms.docImage();
+    if (src === null || src.width < 1) {
+      return false;
     }
-    // 90 / 270：宽高互换
-    const mode = degrees === 270 ? 'rot270' : 'rot90';
-    const pm = ImageTransforms.bake(mode, oldW, oldH, oldH, oldW, 0, 0, 0, 0, 0, 0);
-    return ImageTransforms.commit(pm, oldW, oldH, oldH, oldW, mode === 'rot90' ? 'rotate-90' : 'rotate-270');
+    const sw = src.width;
+    const sh = src.height;
+    const sd = src.data;
+    if (degrees === 180) {
+      const out = ImageTransforms.blank(sw, sh);
+      if (out === null) {
+        return false;
+      }
+      const od = out.data;
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          const si = (y * sw + x) * 4;
+          const di = ((sh - 1 - y) * sw + (sw - 1 - x)) * 4;
+          od[di] = sd[si];
+          od[di + 1] = sd[si + 1];
+          od[di + 2] = sd[si + 2];
+          od[di + 3] = sd[si + 3];
+        }
+      }
+      return ImageTransforms.commit(out, oldW, oldH, oldW, oldH, 'rotate-180');
+    }
+    // 90 / 270：宽高互换。顺时针 90：新(x', y') = 旧(x = y', y = sh-1-x')
+    const nw = sh;
+    const nh = sw;
+    const out = ImageTransforms.blank(nw, nh);
+    if (out === null) {
+      return false;
+    }
+    const od = out.data;
+    const clockwise = degrees !== 270;
+    for (let y = 0; y < nh; y++) {
+      for (let x = 0; x < nw; x++) {
+        const sx = clockwise ? y : (nh - 1 - y);
+        const sy = clockwise ? (sh - 1 - x) : x;
+        const si = (sy * sw + sx) * 4;
+        const di = (y * nw + x) * 4;
+        od[di] = sd[si];
+        od[di + 1] = sd[si + 1];
+        od[di + 2] = sd[si + 2];
+        od[di + 3] = sd[si + 3];
+      }
+    }
+    return ImageTransforms.commit(out, oldW, oldH, nw, nh, clockwise ? 'rotate-90' : 'rotate-270');
   }
 
   /** 翻转：horizontal=true 左右翻转，false 上下翻转 */
   static flip(horizontal: boolean): boolean {
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    const mode = horizontal ? 'flipH' : 'flipV';
-    const pm = ImageTransforms.bake(mode, oldW, oldH, oldW, oldH, 0, 0, 0, 0, 0, 0);
-    return ImageTransforms.commit(pm, oldW, oldH, oldW, oldH, mode === 'flipH' ? 'flip-h' : 'flip-v');
+    const src = ImageTransforms.docImage();
+    if (src === null || src.width < 1) {
+      return false;
+    }
+    const sw = src.width;
+    const sh = src.height;
+    const sd = src.data;
+    const out = ImageTransforms.blank(sw, sh);
+    if (out === null) {
+      return false;
+    }
+    const od = out.data;
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const sx = horizontal ? (sw - 1 - x) : x;
+        const sy = horizontal ? y : (sh - 1 - y);
+        const si = (sy * sw + sx) * 4;
+        const di = (y * sw + x) * 4;
+        od[di] = sd[si];
+        od[di + 1] = sd[si + 1];
+        od[di + 2] = sd[si + 2];
+        od[di + 3] = sd[si + 3];
+      }
+    }
+    return ImageTransforms.commit(out, oldW, oldH, oldW, oldH, horizontal ? 'flip-h' : 'flip-v');
   }
 
   /**
-   * 重设大小 + 倾斜（原版「重设大小和倾斜」对话框）：
-   * - width/height：目标像素尺寸（按比例缩放原图）；
-   * - skewX/skewY：水平/垂直倾斜角度（度，>0 向右/向下倾斜）；
-   * 倾斜会把内容推出原范围，画布自动扩大到恰好容纳倾斜后的结果。
+   * 重设大小 + 倾斜：目标像素尺寸缩放（最近邻，保持硬像素语义）+ 水平/垂直倾斜（度）。
+   * 倾斜会把内容推出原范围，画布自动扩大到恰好容纳倾斜后的结果（按反向映射保证像素对齐）。
    */
   static resizeSkew(width: number, height: number, skewX: number, skewY: number): boolean {
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    const sx = Math.max(1, Math.round(width)) / oldW;
-    const sy = Math.max(1, Math.round(height)) / oldH;
+    const src = ImageTransforms.docImage();
+    if (src === null || src.width < 1) {
+      return false;
+    }
+    const sw = src.width;
+    const sh = src.height;
+    const sd = src.data;
+    const tw = Math.max(1, Math.round(width));
+    const th = Math.max(1, Math.round(height));
+    const sxScale = tw / sw;
+    const syScale = th / sh;
     const tx = Math.tan(skewX * Math.PI / 180);
     const ty = Math.tan(skewY * Math.PI / 180);
-    // 四个角在「缩放+剪切」后的位置（未平移），取包围盒作为新画布
-    const xs: number[] = [0, sx * oldW, sx * tx * oldH, sx * oldW + sx * tx * oldH];
-    const ys: number[] = [0, sy * ty * oldW, sy * oldH, sy * ty * oldW + sy * oldH];
+    // 正变换：x' = sxScale*x + sxScale*tx*y ; y' = syScale*ty*x + syScale*y
+    const ax = sxScale;
+    const cx = sxScale * tx;
+    const by = syScale * ty;
+    const dy = syScale;
+    // 四个角 → 包围盒
+    const xs: number[] = [0, ax * (sw - 1), cx * (sh - 1), ax * (sw - 1) + cx * (sh - 1)];
+    const ys: number[] = [0, by * (sw - 1), dy * (sh - 1), by * (sw - 1) + dy * (sh - 1)];
     let minX = xs[0];
     let maxX = xs[0];
     let minY = ys[0];
@@ -156,11 +231,37 @@ export class ImageTransforms {
         maxY = ys[i];
       }
     }
-    const newW = Math.max(1, Math.round(maxX - minX));
-    const newH = Math.max(1, Math.round(maxY - minY));
-    // x' = sx*x + sx*tx*y - minX；y' = sy*ty*x + sy*y - minY
-    const pm = ImageTransforms.bake('matrix', oldW, oldH, newW, newH,
-      sx, sy * ty, sx * tx, sy, -minX, -minY);
-    return ImageTransforms.commit(pm, oldW, oldH, newW, newH, 'resize-skew');
+    const nw = Math.max(1, Math.round(maxX - minX) + 1);
+    const nh = Math.max(1, Math.round(maxY - minY) + 1);
+    const out = ImageTransforms.blank(nw, nh);
+    if (out === null) {
+      return false;
+    }
+    const od = out.data;
+    // 反向映射：目标像素 → 源像素（最近邻）
+    const det = ax * dy - cx * by;
+    if (Math.abs(det) < 1e-6) {
+      return false;
+    }
+    for (let y = 0; y < nh; y++) {
+      for (let x = 0; x < nw; x++) {
+        const px = x + minX;
+        const py = y + minY;
+        const u = (dy * px - cx * py) / det;
+        const v = (-by * px + ax * py) / det;
+        const ux = Math.round(u);
+        const vy = Math.round(v);
+        if (ux < 0 || vy < 0 || ux >= sw || vy >= sh) {
+          continue;
+        }
+        const si = (vy * sw + ux) * 4;
+        const di = (y * nw + x) * 4;
+        od[di] = sd[si];
+        od[di + 1] = sd[si + 1];
+        od[di + 2] = sd[si + 2];
+        od[di + 3] = sd[si + 3];
+      }
+    }
+    return ImageTransforms.commit(out, oldW, oldH, nw, nh, 'resize-skew');
   }
 }

@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-17 (2) 选区移动/裁剪渲染链路重写为纯像素运算（用户反馈：拖动选区内容尺寸不对、内容落在选框外或消失）。排查结论：drawImage(PixelMap) 画进文档位图（OffscreenCanvas）时内容不落地（目标区为空、原位已擦），而 getImageData/putImageData 通道（油漆桶 PixelOps.floodFill 长期在用）可靠。因此：① ImageTransforms 全部改为「整幅 getImageData → 数组搬运/映射（裁剪/翻转/旋转/重设大小与倾斜，最近邻反向映射）→ putImageData」，不再使用离屏 drawImage/translate/rotate；② MoveSelectionCommand 改为整幅读出 → 临时缓冲保存选区像素（按掩码）→ 原位擦白 → 按偏移写回 → putImageData，预览走同一函数；③ DocumentTransformCommand 存 ImageData 并用 putImageData 1:1 写回；④ 拖动选区时把目标位置统一夹取到画布内（SelectTool 只算一次坐标，paint.moveSelectionTo 与 SelectionFloat.moveTo 共用），提交时目标位置以当前选框为准，避免选框贴边后内容继续跟手造成错位。
+
 2026-12-17 选区/图像变换一轮修复（用户反馈：自由选区轮廓偏移且丢失包围盒与句柄；裁剪与移动的位置/大小往左上偏）。① 套索轮廓改 Canvas 命令式绘制：ArkUI 的 `Path` 组件会把 commands 归一化缩放，导致轮廓缩短并向左上偏移 —— 现用覆盖层内 Canvas 按「文档坐标×zoom」直接描边（白色实线打底 + 黑色虚线叠加），并保留包围盒虚线、8 个句柄与旋转手柄（自由格式不再隐藏句柄）。② 手势抬手坐标丢失修复：`PanGesture.onActionEnd` 原本传 `ToolEvent(0,0)`，自由格式选区与形状提交拿不到真实终点（表现为轮廓只画一半）—— 改为缓存 `lastDocX/lastDocY` 并在抬手/取消时使用；自由格式拖动中不再每帧写 `paint.selPath`（每帧给 @Trace 数组赋值会重绘覆盖层并打断手势），只更新包围盒虚线，顶点在抬手一次性提交。③ 裁剪改「直接区域取图」：`DocumentBitmap.ctx.getPixelMap(x/d, y/d, w/d, h/d)`（与浮动选区捕获同一 API 与同一密度换算），不再用「离屏 translate 后 drawImage」——后者实测产出空白画布。④ 变换结果贴图改走 vp 原生 1:1（与 MainCanvas 投递同一路径）：`setTransform(1,0,0,1,0,0)` + `drawImage(pm,0,0,newW/d,newH/d)`，贴完恢复文档坐标变换。已通过：旋转 90°/水平翻转/撤销重做（内容按预期位移）、裁剪后画布尺寸=选区尺寸、全选裁剪内容不丢失。
 
 2026-12-16 新建图片沿用当前画布的像素宽高，清空绘图内容、历史和保存目标。模拟器验证 100×100 画布直接新建和有笔画时选择“不保存”后新建，两种情况下均保持 100×100，测试笔画已清除。

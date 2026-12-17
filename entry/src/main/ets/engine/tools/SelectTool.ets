@@ -73,10 +73,14 @@ export class SelectTool extends ToolHandler {
           this.frameOnly = true;
         }
       }
+      // 目标位置先夹到画布内（与 paint.moveSelectionTo 同一规则），选框与内容共用同一个点：
+      // 否则越界拖动时选框停在边缘、内容继续跟手，两者错位（用户实测：内容跑到选框外）。
+      const cx = Math.max(0, Math.min(paint.canvasW - paint.selW, Math.floor(nx)));
+      const cy = Math.max(0, Math.min(paint.canvasH - paint.selH, Math.floor(ny)));
       if (this.floating) {
-        SelectionFloat.moveTo(nx, ny);
+        SelectionFloat.moveTo(cx, cy);
       }
-      paint.moveSelectionTo(nx, ny);
+      paint.moveSelectionTo(cx, cy);
       Preview.render();
       return;
     }
