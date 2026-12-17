@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-17 (6) 修复移动选区后手柄一直隐藏（用户反馈）：覆盖层隐藏句柄依赖 SelectionFloat.transforming，但它是普通 static 字段（不可观察），而且浮动选区常驻后没人复位，导致句柄永久隐藏。改为模型里新增 @Trace selMoving：拖动/缩放/旋转期间置 true（隐藏句柄），松手立即置 false（恢复句柄与旋转钮）；覆盖层 drafting 现在读 paint.selDrafting || paint.selMoving || SelectionFloat.transforming。实测：拖动内容放下后 8 个句柄与旋转钮立即恢复显示。
+
 2026-12-17 (5) 修两处浮动选区遗留问题（用户反馈）：① 撤销后选框不动——MoveSelectionCommand.revert() 之前只置 needsReplay，没把选框设回原位；现改为 revert 时切回选择工具、按原选框 setSelectionRect，并保留 replayPixels() 只还原像素不改选框。实测：拖动放下后撤销，像素与选框都回到原位。② 新建图片把浮动内容带进新图——浮动选区属于旧文档，新建/打开/导入时未清理；现于 newImageDocument() 与 loadAndApply() 开头调用 SelectionFloat.cancel()。实测：浮动状态下 文件→新建→不保存，新图完全空白。
 
 2026-12-17 (4) 选区改为**浮动模型**（用户反馈：连续拖动会在每个经过的位置都留白洞；撤销只恢复像素不恢复选框）。① 松手不再提交：选区内容继续浮动，只有「放下」（点击框外 / Esc / 切换工具 / 撤销重做前）才落地 —— 反复拖动只保留最初抬起处的一个空白；② 浮动内容改为画在**屏幕预览层**（普通 Canvas 上下文，drawImage 可靠；离屏文档分辨率位图的 drawImage 实测不落地），目标位置直接取当前选框，杜绝"幽灵偏移"；③ `MoveSelectionCommand` 记录原选框与目标选框：`apply` 把选框移到目标、`revert` 设回原位，并新增 `replayPixels()` 只还原像素不改选框（否则撤销后会被重放覆盖回目标位置）。实测：连续拖动仅一处白洞；单次拖动 +300,+300 落点精确（选区 1300–1500 → 空洞 1300–1499，内容落 1595–1779）；撤销后像素完整恢复。

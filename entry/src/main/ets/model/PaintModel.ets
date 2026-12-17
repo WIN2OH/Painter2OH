@@ -227,6 +227,8 @@ export class PaintState {
   @Trace selectionActive: boolean = false;
   /** 正在拖拽创建新选区：此时只画虚线框，不显示句柄/旋转按钮（松开后才显示） */
   @Trace selDrafting: boolean = false;
+  /** 正在拖动/缩放/旋转选区内容：同样暂时隐藏句柄（@Trace 才能驱动覆盖层刷新） */
+  @Trace selMoving: boolean = false;
   @Trace selX: number = 0;
   @Trace selY: number = 0;
   @Trace selW: number = 0;

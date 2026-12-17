@@ -630,7 +630,7 @@ export struct PaintCanvasArea {
           // 内容变换中（缩放/旋转浮动）只保留选框，不显示句柄——框即目标矩形）
           SelectionOverlay({
             active: paint.selectionActive,
-            drafting: paint.selDrafting || SelectionFloat.transforming,
+            drafting: paint.selDrafting || paint.selMoving || SelectionFloat.transforming,
             selX: paint.selX,
             selY: paint.selY,
             selW: paint.selW,

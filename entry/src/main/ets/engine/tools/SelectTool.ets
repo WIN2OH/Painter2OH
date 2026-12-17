@@ -76,6 +76,7 @@ export class SelectTool extends ToolHandler {
       }
       // 目标位置先夹到画布内（与 paint.moveSelectionTo 同一规则），选框与内容共用同一个点：
       // 否则越界拖动时选框停在边缘、内容继续跟手，两者错位（用户实测：内容跑到选框外）。
+      paint.selMoving = true;
       const cx = Math.max(0, Math.min(paint.canvasW - paint.selW, Math.floor(nx)));
       const cy = Math.max(0, Math.min(paint.canvasH - paint.selH, Math.floor(ny)));
       if (this.floating) {
@@ -119,6 +120,9 @@ export class SelectTool extends ToolHandler {
       this.moving = false;
       this.floating = false;
       this.frameOnly = false;
+      // 拖动结束：恢复手柄显示
+      paint.selMoving = false;
+      SelectionFloat.transforming = false;
       // 浮动内容继续显示（松手不提交、也不清预览），放下时才落地
       Preview.render();
       return;

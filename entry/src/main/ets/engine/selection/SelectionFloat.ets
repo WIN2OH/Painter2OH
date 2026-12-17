@@ -188,7 +188,6 @@ export class SelectionFloat {
     }
     // 已经浮动（上一次拖动还没放下）：沿用最初捕获的像素与原位，避免重复捕获/重复挖洞
     if (SelectionFloat.active) {
-      SelectionFloat.transforming = true;
       return true;
     }
     const rc = RenderContext.instance;
