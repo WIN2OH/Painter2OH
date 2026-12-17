@@ -12,6 +12,8 @@ import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 
 /** 变换选区内容的可撤销命令：原位填白 + 目标位置绘制（平移 + 可选缩放/旋转） */
 export class MoveSelectionCommand extends PaintCommand {
+  /** 矩形路径用：捕获的选区像素图 */
+  private readonly image: image.PixelMap;
   private readonly sx: number;
   private readonly sy: number;
   private readonly sw: number;
@@ -25,9 +27,10 @@ export class MoveSelectionCommand extends PaintCommand {
   /** 提交时的选区几何（自由格式/反向选择按掩码搬运，不能整框搬） */
   private readonly sel: SelectionSnapshot;
 
-  constructor(sx: number, sy: number, sw: number, sh: number,
+  constructor(img: image.PixelMap, sx: number, sy: number, sw: number, sh: number,
     dx: number, dy: number, dw: number, dh: number, rot: number, sel: SelectionSnapshot) {
     super();
+    this.image = img;
     this.sx = sx;
     this.sy = sy;
     this.sw = sw;
@@ -51,6 +54,27 @@ export class MoveSelectionCommand extends PaintCommand {
     if (rc.ctx === null) {
       return;
     }
+    // 简单矩形选区：沿用历史验证可靠的「原位 fillRect 擦白 + drawImage 贴图」路径。
+    // （2026-12-17 实测：把擦白换成 getImageData/putImageData 后，紧随其后的 drawImage 不再落地，
+    //   目标区变空白；矩形场景无需像素级擦除，直接走旧路径最稳。）
+    if (this.sel.path.length < 6 && !this.sel.inverted) {
+      rc.ctx.fillStyle = '#FFFFFF';
+      rc.ctx.fillRect(this.sx, this.sy, this.sw, this.sh);
+      rc.ctx.save();
+      if (this.rot !== 0) {
+        const cx = this.dx + this.dw / 2;
+        const cy = this.dy + this.dh / 2;
+        rc.ctx.translate(cx, cy);
+        rc.ctx.rotate(this.rot);
+        rc.ctx.translate(-cx, -cy);
+      }
+      if (this.image !== null) {
+        rc.ctx.drawImage(this.image, this.dx, this.dy, this.dw, this.dh);
+      }
+      rc.ctx.restore();
+      return;
+    }
+    // 自由格式/反向：按掩码逐像素搬运（整幅读写，getImageData/putImageData）
     const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
     const docW = Math.max(1, Math.round(paint.canvasW));
     const docH = Math.max(1, Math.round(paint.canvasH));
@@ -65,7 +89,6 @@ export class MoveSelectionCommand extends PaintCommand {
     const data = img.data;
     const sw = this.sw;
     const sh = this.sh;
-    // 1) 读出选区像素（掩码命中的才搬）
     const tmp = new Uint8ClampedArray(sw * sh * 4);
     for (let y = 0; y < sh; y++) {
       for (let x = 0; x < sw; x++) {
@@ -78,22 +101,12 @@ export class MoveSelectionCommand extends PaintCommand {
         tmp[ti + 1] = data[si + 1];
         tmp[ti + 2] = data[si + 2];
         tmp[ti + 3] = data[si + 3];
-      }
-    }
-    // 2) 原位置擦白（画布底色）
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        if (!SelectionMask.hit(this.sel, this.sx + x, this.sy + y)) {
-          continue;
-        }
-        const si = ((this.sy + y) * w + (this.sx + x)) * 4;
         data[si] = 255;
         data[si + 1] = 255;
         data[si + 2] = 255;
         data[si + 3] = 255;
       }
     }
-    // 3) 写到目标位置（越界像素丢弃）
     for (let y = 0; y < sh; y++) {
       const ty = this.dy + y;
       if (ty < 0 || ty >= h) {
@@ -115,7 +128,10 @@ export class MoveSelectionCommand extends PaintCommand {
         data[di + 3] = tmp[ti + 3];
       }
     }
-    rc.ctx.putImageData(img, 0, 0);
+    try {
+      rc.ctx.putImageData(img, 0, 0);
+    } catch (e2) {
+    }
   }
 
   revert(): void {
@@ -278,20 +294,22 @@ export class SelectionFloat {
     if (!SelectionFloat.active || SelectionFloat.image === null) {
       return;
     }
-    if (SelectionFloat.rot === 0 && SelectionFloat.dstW === SelectionFloat.srcW
-      && SelectionFloat.dstH === SelectionFloat.srcH) {
-      // 纯平移预览：整幅读出 → 擦源 → 贴目标（与提交同一 getImageData/putImageData 通道）
-      if (SelectionFloat.selSnap !== null) {
-        SelectionFloat.translateInCanvas(ctx, SelectionFloat.selSnap);
+    if (SelectionFloat.selSnap !== null && SelectionFloat.selSnap.path.length < 6
+      && !SelectionFloat.selSnap.inverted) {
+      // 矩形：原位填白 + 目标贴图（历史验证可靠）
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH);
+      if (SelectionFloat.image !== null) {
+        ctx.drawImage(SelectionFloat.image,
+          SelectionFloat.srcX + SelectionFloat.dx, SelectionFloat.srcY + SelectionFloat.dy,
+          SelectionFloat.dstW, SelectionFloat.dstH);
       }
       return;
     }
     if (SelectionFloat.selSnap !== null) {
-      SelectionMask.eraseSelected(ctx, SelectionFloat.selSnap);
-    } else {
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH);
+      SelectionFloat.translateInCanvas(ctx, SelectionFloat.selSnap);
     }
+    return;
     ctx.save();
     if (SelectionFloat.rot !== 0) {
       const cx = SelectionFloat.srcX + SelectionFloat.dx + SelectionFloat.dstW / 2;
@@ -321,6 +339,7 @@ export class SelectionFloat {
       || SelectionFloat.rot !== 0;
     if (moved) {
       history.execute(new MoveSelectionCommand(
+        SelectionFloat.image as image.PixelMap,
         SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH,
         SelectionFloat.srcX + dx, SelectionFloat.srcY + dy,
         SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot,
