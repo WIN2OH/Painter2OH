@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-17 (4) 选区改为**浮动模型**（用户反馈：连续拖动会在每个经过的位置都留白洞；撤销只恢复像素不恢复选框）。① 松手不再提交：选区内容继续浮动，只有「放下」（点击框外 / Esc / 切换工具 / 撤销重做前）才落地 —— 反复拖动只保留最初抬起处的一个空白；② 浮动内容改为画在**屏幕预览层**（普通 Canvas 上下文，drawImage 可靠；离屏文档分辨率位图的 drawImage 实测不落地），目标位置直接取当前选框，杜绝"幽灵偏移"；③ `MoveSelectionCommand` 记录原选框与目标选框：`apply` 把选框移到目标、`revert` 设回原位，并新增 `replayPixels()` 只还原像素不改选框（否则撤销后会被重放覆盖回目标位置）。实测：连续拖动仅一处白洞；单次拖动 +300,+300 落点精确（选区 1300–1500 → 空洞 1300–1499，内容落 1595–1779）；撤销后像素完整恢复。
+
 2026-12-17 (3) 修复拖动选区内容空白/错位（平板模拟器实测通过）：根因是"擦除源区"改用了 getImageData/putImageData，紧随其后的 drawImage 便不再落地（目标区空白、内容消失）。改为混合实现——**矩形选区仍走历史验证可靠的 `fillRect` 擦白 + `drawImage` 贴图**，只有自由格式/反向选择才用整幅像素搬运；同时保留"目标位置统一夹取、提交以当前选框为准"。裁剪/翻转/旋转/重设大小走纯像素链路（`getImageData` 整幅 → 数组映射（最近邻反向映射）→ `putImageData`），实测裁剪后画布尺寸=选区尺寸、内容位置正确。
 
 2026-12-17 (2) 选区移动/裁剪渲染链路重写为纯像素运算（用户反馈：拖动选区内容尺寸不对、内容落在选框外或消失）。排查结论：drawImage(PixelMap) 画进文档位图（OffscreenCanvas）时内容不落地（目标区为空、原位已擦），而 getImageData/putImageData 通道（油漆桶 PixelOps.floodFill 长期在用）可靠。因此：① ImageTransforms 全部改为「整幅 getImageData → 数组搬运/映射（裁剪/翻转/旋转/重设大小与倾斜，最近邻反向映射）→ putImageData」，不再使用离屏 drawImage/translate/rotate；② MoveSelectionCommand 改为整幅读出 → 临时缓冲保存选区像素（按掩码）→ 原位擦白 → 按偏移写回 → putImageData，预览走同一函数；③ DocumentTransformCommand 存 ImageData 并用 putImageData 1:1 写回；④ 拖动选区时把目标位置统一夹取到画布内（SelectTool 只算一次坐标，paint.moveSelectionTo 与 SelectionFloat.moveTo 共用），提交时目标位置以当前选框为准，避免选框贴边后内容继续跟手造成错位。

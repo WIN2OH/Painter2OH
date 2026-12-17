@@ -62,7 +62,7 @@ export class Preview {
     if (ToolSession.preview !== null) {
       StrokeRenderers.render(ctx, ToolSession.preview);
     }
-    SelectionFloat.renderPreview(ctx);
+    // 浮动选区内容改在屏幕层绘制（见下方 sc 分支），离屏位图上 drawImage 不落地
     // 2) 最近邻投屏（与主画布同一条像素管线）
     const sc = Preview.screenCtx;
     if (sc === null) {
@@ -80,6 +80,11 @@ export class Preview {
         sc.drawImage(ctx.getPixelMap(0, 0, w / Preview.density, h / Preview.density), 0, 0, w * z, h * z);
       } catch (e2) {
       }
+    }
+    // 浮动选区：直接画在屏幕预览层（原位挖白 + 目标贴图）
+    try {
+      SelectionFloat.renderOnScreen(sc, z);
+    } catch (e3) {
     }
   }
 

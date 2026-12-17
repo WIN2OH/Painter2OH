@@ -6,7 +6,7 @@
  */
 import { image } from '@kit.ImageKit';
 import { history, PaintCommand, RenderContext } from '../PaintCommand';
-import { paint } from '../../model/PaintModel';
+import { paint, PaintTool } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 
@@ -26,9 +26,12 @@ export class MoveSelectionCommand extends PaintCommand {
   private readonly rot: number;
   /** 提交时的选区几何（自由格式/反向选择按掩码搬运，不能整框搬） */
   private readonly sel: SelectionSnapshot;
+  /** 目标选框（撤销恢复原位选框、重做恢复目标选框） */
+  private readonly dstBox: number[];
 
   constructor(img: image.PixelMap, sx: number, sy: number, sw: number, sh: number,
-    dx: number, dy: number, dw: number, dh: number, rot: number, sel: SelectionSnapshot) {
+    dx: number, dy: number, dw: number, dh: number, rot: number, sel: SelectionSnapshot,
+    dstBox: number[]) {
     super();
     this.image = img;
     this.sx = sx;
@@ -41,6 +44,7 @@ export class MoveSelectionCommand extends PaintCommand {
     this.dh = dh;
     this.rot = rot;
     this.sel = sel;
+    this.dstBox = dstBox;
     this.label = 'move-selection';
   }
 
@@ -50,6 +54,17 @@ export class MoveSelectionCommand extends PaintCommand {
    * 实测 drawImage(PixelMap) 在文档位图上是空白，故不使用）。
    */
   apply(): void {
+    this.paintPixels();
+    // 选框跟随内容：重做回到目标位置（撤销时 revert 会设回原位）
+    paint.setSelectionRect(this.dstBox[0], this.dstBox[1], this.dstBox[2], this.dstBox[3]);
+  }
+
+  /** 重放只还原像素，不改选框（否则撤销后选框会被重放改回目标位置） */
+  replayPixels(): void {
+    this.paintPixels();
+  }
+
+  private paintPixels(): void {
     const rc = RenderContext.instance;
     if (rc.ctx === null) {
       return;
@@ -166,6 +181,11 @@ export class SelectionFloat {
   static begin(): boolean {
     if (!paint.selectionActive || paint.selW <= 0 || paint.selH <= 0) {
       return false;
+    }
+    // 已经浮动（上一次拖动还没放下）：沿用最初捕获的像素与原位，避免重复捕获/重复挖洞
+    if (SelectionFloat.active) {
+      SelectionFloat.transforming = true;
+      return true;
     }
     const rc = RenderContext.instance;
     if (rc.ctx === null) {
@@ -324,6 +344,45 @@ export class SelectionFloat {
     ctx.restore();
   }
 
+  /**
+   * 把浮动内容画到**屏幕预览层**（普通 Canvas 上下文，drawImage(PixelMap) 已验证可靠）。
+   * 离屏文档分辨率预览位图上的 drawImage 实测不落地，所以浮动内容单独走这条通道。
+   */
+  static renderOnScreen(sc: CanvasRenderingContext2D, zoom: number): void {
+    if (!SelectionFloat.active || SelectionFloat.image === null) {
+      return;
+    }
+    const z = zoom;
+    // 原位挖白（只有最初抬起的位置会被挖白，反复拖动不会留下新白洞）
+    sc.fillStyle = '#FFFFFF';
+    sc.fillRect(SelectionFloat.srcX * z, SelectionFloat.srcY * z,
+      SelectionFloat.srcW * z, SelectionFloat.srcH * z);
+    sc.save();
+    const bx = paint.selectionActive ? paint.selX : SelectionFloat.srcX + SelectionFloat.dx;
+    const by = paint.selectionActive ? paint.selY : SelectionFloat.srcY + SelectionFloat.dy;
+    const cx = (bx + SelectionFloat.dstW / 2) * z;
+    const cy = (by + SelectionFloat.dstH / 2) * z;
+    if (SelectionFloat.rot !== 0) {
+      sc.translate(cx, cy);
+      sc.rotate(SelectionFloat.rot);
+      sc.translate(-cx, -cy);
+    }
+    // 目标位置以「当前选框」为准（与用户看到的虚线框严格重合）
+    const tx = paint.selectionActive ? paint.selX : SelectionFloat.srcX + SelectionFloat.dx;
+    const ty = paint.selectionActive ? paint.selY : SelectionFloat.srcY + SelectionFloat.dy;
+    sc.drawImage(SelectionFloat.image, tx * z, ty * z,
+      SelectionFloat.dstW * z, SelectionFloat.dstH * z);
+    sc.restore();
+  }
+
+  /** 若仍有浮动内容则落地（点击框外 / Esc / 切换工具 / 撤销重做前调用） */
+  static commitIfActive(): boolean {
+    if (!SelectionFloat.active) {
+      return false;
+    }
+    return SelectionFloat.commit();
+  }
+
   /** 提交变换（无实际变化则不产生历史）；调用方负责清理预览层 */
   static commit(): boolean {
     if (!SelectionFloat.active || SelectionFloat.image === null) {
@@ -343,7 +402,8 @@ export class SelectionFloat {
         SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH,
         SelectionFloat.srcX + dx, SelectionFloat.srcY + dy,
         SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot,
-        SelectionFloat.selSnap !== null ? SelectionFloat.selSnap : SelectionSnapshot.capture()));
+        SelectionFloat.selSnap !== null ? SelectionFloat.selSnap : SelectionSnapshot.capture(),
+        [SelectionFloat.srcX + dx, SelectionFloat.srcY + dy, SelectionFloat.dstW, SelectionFloat.dstH]));
     }
     SelectionFloat.reset();
     return moved;

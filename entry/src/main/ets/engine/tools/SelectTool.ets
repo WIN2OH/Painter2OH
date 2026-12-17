@@ -47,7 +47,8 @@ export class SelectTool extends ToolHandler {
       return;
     }
     this.moving = false;
-    // 框外按下：旧选区立即取消，开始新框选/描边（拖动中不显示句柄）
+    // 框外按下：先把浮动的选区内容落地，再取消旧选区、开始新框选/描边
+    SelectionFloat.commitIfActive();
     paint.clearSelection();
     paint.selDrafting = true;
     this.x0 = ev.x;
@@ -110,13 +111,16 @@ export class SelectTool extends ToolHandler {
 
   onUp(ev: ToolEvent): void {
     if (this.moving) {
+      // 松手**不提交**：选区内容继续浮动（原版行为）——只有放下时才落地，
+      // 这样反复拖动只保留最初抬起处的空白，不会每拖一次留一个白洞。
       if (this.floating) {
-        SelectionFloat.commit();
+        SelectionFloat.moveTo(paint.selX, paint.selY);
       }
       this.moving = false;
       this.floating = false;
       this.frameOnly = false;
-      Preview.clear();
+      // 浮动内容继续显示（松手不提交、也不清预览），放下时才落地
+      Preview.render();
       return;
     }
     if (this.freeDrawing) {
@@ -143,7 +147,10 @@ export class SelectTool extends ToolHandler {
   /** 单击（未达拖拽阈值）：框外单击取消选区（原版行为） */
   onClick(ev: ToolEvent): void {
     if (!insideSelection(ev.x, ev.y)) {
+      // 点击框外 = 放下浮动内容（提交）并取消选区
+      SelectionFloat.commitIfActive();
       paint.clearSelection();
+      Preview.render();
     }
   }
 }

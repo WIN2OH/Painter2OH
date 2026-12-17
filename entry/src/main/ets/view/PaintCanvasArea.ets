@@ -788,6 +788,10 @@ export struct PaintCanvasArea {
                 return;
               }
               this.dragMode = 0;
+              // 换成非选择工具后再落笔：先把浮动的选区内容放下
+              if (paint.tool !== PaintTool.Select) {
+                SelectionFloat.commitIfActive();
+              }
               ToolRegistry.current().onDown(ev);
             })
             .onActionUpdate((e: GestureEvent) => {

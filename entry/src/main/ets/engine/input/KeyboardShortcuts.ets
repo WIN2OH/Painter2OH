@@ -42,6 +42,7 @@ export class KeyboardShortcuts {
   private static handleCtrl(e: KeyEvent, shiftDown: boolean, context: common.UIAbilityContext, ui: UIContext): void {
     switch (e.keyCode) {
       case KeyCode.KEYCODE_Z:
+        SelectionFloat.commitIfActive();
         if (shiftDown) {
           history.redo();
         } else {
@@ -49,6 +50,7 @@ export class KeyboardShortcuts {
         }
         break;
       case KeyCode.KEYCODE_Y:
+        SelectionFloat.commitIfActive();
         history.redo();
         break;
       case KeyCode.KEYCODE_N:
@@ -100,6 +102,7 @@ export class KeyboardShortcuts {
     if (paint.fullscreen) { AppWindow.setFullscreen(false); return; }
     if (paint.textEditing) { commitEditingText(); return; }
     if (SelectionFloat.active) { SelectionFloat.cancel(); Preview.clear(); return; }
+    if (SelectionFloat.active) { SelectionFloat.commitIfActive(); Preview.render(); return; }
     if (paint.selectionActive) { paint.clearSelection(); return; }
   }
 }
