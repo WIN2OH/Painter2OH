@@ -1,7 +1,7 @@
 /**
  * 选择组：矩形选择按钮 + 下方下拉箭头（菜单）；折叠(L1+)时单项下拉。
  * 菜单对齐 UI_Dump\选择.txt/.png：矩形 / 自由格式 / ─ / 全选 Ctrl+A / 反向选择 / 透明选择 / 删除。
- * 尚未实现的项（自由格式、反向选择）灰化；透明选择接入状态（勾选可见）。
+ * 自由格式（套索）与反向选择均已实现；透明选择接入状态（勾选可见）。
  */
 import { paint, PaintTool } from '../../../model/PaintModel';
 import { IconButton, GroupCaption, SplitButtonFrame, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN, TEXT_SUB, DIVIDER } from '../../Common';

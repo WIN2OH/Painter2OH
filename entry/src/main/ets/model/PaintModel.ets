@@ -158,6 +158,8 @@ export class PaintState {
   /** 图像属性：分辨率（DPI，非像素单位换算用）与对话框开关 */
   @Trace dpi: number = 120;
   @Trace imagePropsOpen: boolean = false;
+  /** 应用内图像剪贴板是否有内容（编辑菜单「粘贴」可用态） */
+  @Trace clipboardHas: boolean = false;
   /** 「重设大小和倾斜」对话框（图像组 → 重设大小） */
   @Trace resizeOpen: boolean = false;
 

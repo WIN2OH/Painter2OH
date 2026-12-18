@@ -14,6 +14,7 @@ import { history } from '../PaintCommand';
 import { commitEditingText } from '../tools/TextTool';
 import { SelectionFloat } from '../selection/SelectionFloat';
 import { selectAllPixels } from '../selection/SelectionCommands';
+import { SelectionClipboard } from '../selection/SelectionClipboard';
 import { Preview } from '../render/Preview';
 import { requestNewDocument, requestOpenDocument } from '../image/ImageDocument';
 import { saveImage } from '../export/ImageSaver';
@@ -63,6 +64,15 @@ export class KeyboardShortcuts {
         saveImage(context, ui, shiftDown).catch(() => {
           // 保存失败已在内部 toast；此处仅消费 Promise 抑制未处理拒绝
         });
+        break;
+      case KeyCode.KEYCODE_X:
+        SelectionClipboard.cut();
+        break;
+      case KeyCode.KEYCODE_C:
+        SelectionClipboard.copy();
+        break;
+      case KeyCode.KEYCODE_V:
+        SelectionClipboard.paste();
         break;
       case KeyCode.KEYCODE_E:
         paint.imagePropsOpen = true;

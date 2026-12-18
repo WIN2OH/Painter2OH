@@ -32,6 +32,12 @@ export class ImageTransforms {
     }
   }
 
+  /** 缓冲像素 ↔ 文档像素 的比例（getImageData 返回尺寸可能不等于文档像素数） */
+  private static ratio(img: ImageData, docSize: number): number {
+    const r = docSize / Math.max(1, img.width);
+    return r > 0 && isFinite(r) ? r : 1;
+  }
+
   /** 新建空白像素缓冲 */
   private static blank(w: number, h: number): ImageData | null {
     const ctx = DocumentBitmap.ctx;
@@ -81,24 +87,31 @@ export class ImageTransforms {
     if (src === null || src.width < 1) {
       return false;
     }
-    const out = ImageTransforms.blank(w, h);
+    // 文档坐标 → 缓冲像素
+    const fx = src.width / oldW;
+    const fy = src.height / oldH;
+    const bx = Math.round(x * fx);
+    const by = Math.round(y * fy);
+    const bw = Math.max(1, Math.round(w * fx));
+    const bh = Math.max(1, Math.round(h * fy));
+    const out = ImageTransforms.blank(bw, bh);
     if (out === null) {
       return false;
     }
     const sw = src.width;
     const sd = src.data;
     const od = out.data;
-    for (let row = 0; row < h; row++) {
-      for (let col = 0; col < w; col++) {
-        const si = ((row + y) * sw + (col + x)) * 4;
-        const di = (row * w + col) * 4;
+    for (let row = 0; row < bh; row++) {
+      for (let col = 0; col < bw; col++) {
+        const si = ((row + by) * sw + (col + bx)) * 4;
+        const di = (row * bw + col) * 4;
         od[di] = sd[si];
         od[di + 1] = sd[si + 1];
         od[di + 2] = sd[si + 2];
         od[di + 3] = sd[si + 3];
       }
     }
-    return ImageTransforms.commit(out, oldW, oldH, w, h, 'crop');
+    return ImageTransforms.commit(out, oldW, oldH, Math.max(1, Math.round(bw / fx)), Math.max(1, Math.round(bh / fy)), 'crop');
   }
 
   /** 旋转（顺时针 90 / 180 / 270 度） */
@@ -193,64 +206,48 @@ export class ImageTransforms {
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
     const src = ImageTransforms.docImage();
-    if (src === null || src.width < 1) {
+    if (src === null || src.width < 1 || src.height < 1) {
       return false;
     }
     const sw = src.width;
     const sh = src.height;
     const sd = src.data;
-    const tw = Math.max(1, Math.round(width));
-    const th = Math.max(1, Math.round(height));
-    const sxScale = tw / sw;
-    const syScale = th / sh;
-    const tx = Math.tan(skewX * Math.PI / 180);
-    const ty = Math.tan(skewY * Math.PI / 180);
-    // 正变换：x' = sxScale*x + sxScale*tx*y ; y' = syScale*ty*x + syScale*y
-    const ax = sxScale;
-    const cx = sxScale * tx;
-    const by = syScale * ty;
-    const dy = syScale;
-    // 四个角 → 包围盒
-    const xs: number[] = [0, ax * (sw - 1), cx * (sh - 1), ax * (sw - 1) + cx * (sh - 1)];
-    const ys: number[] = [0, by * (sw - 1), dy * (sh - 1), by * (sw - 1) + dy * (sh - 1)];
-    let minX = xs[0];
-    let maxX = xs[0];
-    let minY = ys[0];
-    let maxY = ys[0];
-    for (let i = 1; i < 4; i++) {
-      if (xs[i] < minX) {
-        minX = xs[i];
-      }
-      if (xs[i] > maxX) {
-        maxX = xs[i];
-      }
-      if (ys[i] < minY) {
-        minY = ys[i];
-      }
-      if (ys[i] > maxY) {
-        maxY = ys[i];
-      }
+    // 缓冲像素 / 文档像素（getImageData、createImageData 的宽度单位是**像素**，
+    // 而画布尺寸是文档像素；两者不一致时按比例换算，否则写回会错行、出现内容重复）
+    const fx = sw / oldW;
+    const fy = sh / oldH;
+    const pureSkew = (skewX !== 0 || skewY !== 0);
+    const docW = pureSkew ? oldW : Math.max(1, Math.min(10000, Math.round(width)));
+    const docH = pureSkew ? oldH : Math.max(1, Math.min(10000, Math.round(height)));
+    const nw = Math.max(1, Math.round(docW * fx));
+    const nh = Math.max(1, Math.round(docH * fy));
+    if (nw * nh > 40000000) {
+      return false;
     }
-    const nw = Math.max(1, Math.round(maxX - minX) + 1);
-    const nh = Math.max(1, Math.round(maxY - minY) + 1);
     const out = ImageTransforms.blank(nw, nh);
     if (out === null) {
       return false;
     }
     const od = out.data;
-    // 反向映射：目标像素 → 源像素（最近邻）
-    const det = ax * dy - cx * by;
+    const tx = Math.tan(skewX * Math.PI / 180);
+    const ty = Math.tan(skewY * Math.PI / 180);
+    // 缩放（缓冲空间内）+ 围绕中心倾斜，逆映射回源像素
+    const sxScale = nw / sw;
+    const syScale = nh / sh;
+    const det = sxScale * syScale - (sxScale * tx) * (syScale * ty);
     if (Math.abs(det) < 1e-6) {
       return false;
     }
+    const cx = sw / 2;
+    const cy = sh / 2;
     for (let y = 0; y < nh; y++) {
       for (let x = 0; x < nw; x++) {
-        const px = x + minX;
-        const py = y + minY;
-        const u = (dy * px - cx * py) / det;
-        const v = (-by * px + ax * py) / det;
-        const ux = Math.round(u);
-        const vy = Math.round(v);
+        const px = x - nw / 2;
+        const py = y - nh / 2;
+        const u0 = (syScale * px - sxScale * tx * py) / det;
+        const v0 = (-syScale * ty * px + sxScale * py) / det;
+        const ux = Math.round(u0 + cx);
+        const vy = Math.round(v0 + cy);
         if (ux < 0 || vy < 0 || ux >= sw || vy >= sh) {
           continue;
         }
@@ -262,6 +259,6 @@ export class ImageTransforms {
         od[di + 3] = sd[si + 3];
       }
     }
-    return ImageTransforms.commit(out, oldW, oldH, nw, nh, 'resize-skew');
+    return ImageTransforms.commit(out, oldW, oldH, docW, docH, 'resize-skew');
   }
 }

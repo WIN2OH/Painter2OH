@@ -4,6 +4,7 @@
  * onAction：任一可用项点击后由 PaintCommandBar 关闭主菜单。
  */
 import { common } from '@kit.AbilityKit';
+import { SelectionClipboard } from '../../engine/selection/SelectionClipboard';
 import { paint } from '../../model/PaintModel';
 import { importImageToCanvas, requestNewDocument, requestOpenDocument } from '../../engine/image/ImageDocument';
 import { saveImage } from '../../engine/export/ImageSaver';
@@ -108,16 +109,35 @@ export struct FileMenuContent {
   }
 }
 
-/** 编辑菜单（剪贴板 Phase 6 交付，当前全部置灰） */
+/** 编辑菜单：剪切 / 复制 / 粘贴 接应用内剪贴板（复制可见层依赖图层，暂置灰） */
 @ComponentV2
 export struct EditMenuContent {
   @Param onAction: () => void = () => {};
 
   build() {
     Column() {
-      MenuRow({ icon: $r('app.media.paint_cut'), label: '剪切', shortcut: 'Ctrl+X', disabled: true })
-      MenuRow({ icon: $r('app.media.paint_copy'), label: '复制', shortcut: 'Ctrl+C', disabled: true })
-      MenuRow({ icon: $r('app.media.paint_paste'), label: '粘贴', shortcut: 'Ctrl+V', disabled: true })
+      MenuRow({
+        icon: $r('app.media.paint_cut'), label: '剪切', shortcut: 'Ctrl+X',
+        onTap: () => {
+          SelectionClipboard.cut();
+          this.onAction();
+        }
+      })
+      MenuRow({
+        icon: $r('app.media.paint_copy'), label: '复制', shortcut: 'Ctrl+C',
+        onTap: () => {
+          SelectionClipboard.copy();
+          this.onAction();
+        }
+      })
+      MenuRow({
+        icon: $r('app.media.paint_paste'), label: '粘贴', shortcut: 'Ctrl+V',
+        disabled: !paint.clipboardHas,
+        onTap: () => {
+          SelectionClipboard.paste();
+          this.onAction();
+        }
+      })
       MenuRow({ icon: $r('app.media.paint_copy_visible'), label: '复制可见层', shortcut: 'Ctrl+Shift+C', disabled: true })
     }
     .width(220)

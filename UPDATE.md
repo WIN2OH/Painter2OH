@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-18 Phase 6 剪贴板（剪切/复制/粘贴）+ 倾斜临时下线。① 新增 engine/selection/SelectionClipboard.ets：复制=把选区像素（无选区时整幅）捕获为 PixelMap 存应用内剪贴板；剪切=复制+删除选区内容（可撤销）；粘贴=贴到文档左上角（超出画布等比缩小）并自动框选，作为 ImageCommand 入历史可撤销。模型新增 @Trace clipboardHas 驱动「粘贴」可用态；编辑菜单三项接真逻辑，快捷键 Ctrl+X / Ctrl+C / Ctrl+V 接入。实测：复制后「粘贴」由灰变可用；粘贴内容落在画布左上角并被 298×104 选框框住。② 反向选择补验：画布边缘出现相间虚线，删除后框内保留、框外整幅清空。③ 倾斜（斜切）临时下线：像素映射在「缓冲像素 vs 文档像素」比例上踩坑（内容重复、画布被撑大到数倍），对话框里倾斜输入置灰并标注「暂不可用」，应用时按 0 处理，仅保留尺寸缩放；斜切待重写后再放出。
+
 2026-12-17 (6) 修复移动选区后手柄一直隐藏（用户反馈）：覆盖层隐藏句柄依赖 SelectionFloat.transforming，但它是普通 static 字段（不可观察），而且浮动选区常驻后没人复位，导致句柄永久隐藏。改为模型里新增 @Trace selMoving：拖动/缩放/旋转期间置 true（隐藏句柄），松手立即置 false（恢复句柄与旋转钮）；覆盖层 drafting 现在读 paint.selDrafting || paint.selMoving || SelectionFloat.transforming。实测：拖动内容放下后 8 个句柄与旋转钮立即恢复显示。
 
 2026-12-17 (5) 修两处浮动选区遗留问题（用户反馈）：① 撤销后选框不动——MoveSelectionCommand.revert() 之前只置 needsReplay，没把选框设回原位；现改为 revert 时切回选择工具、按原选框 setSelectionRect，并保留 replayPixels() 只还原像素不改选框。实测：拖动放下后撤销，像素与选框都回到原位。② 新建图片把浮动内容带进新图——浮动选区属于旧文档，新建/打开/导入时未清理；现于 newImageDocument() 与 loadAndApply() 开头调用 SelectionFloat.cancel()。实测：浮动状态下 文件→新建→不保存，新图完全空白。
