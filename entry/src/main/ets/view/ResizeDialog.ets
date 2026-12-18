@@ -114,9 +114,8 @@ export struct ResizeDialog {
     const targetH = this.unit === 'percent' ? canvasH * h / 100 : h;
     const sx = Number(this.skewXStr);
     const sy = Number(this.skewYStr);
-    // 倾斜暂不可用（像素映射重写中）：按 0 处理，只做尺寸缩放
-    const skewX = 0;
-    const skewY = 0;
+    const skewX = isNaN(sx) ? 0 : Math.max(-89, Math.min(89, sx));
+    const skewY = isNaN(sy) ? 0 : Math.max(-89, Math.min(89, sy));
     const ok = ImageTransforms.resizeSkew(targetW, targetH, skewX, skewY);
     paint.resizeOpen = false;
     if (!ok) {
@@ -191,7 +190,7 @@ export struct ResizeDialog {
 
     Divider().color($r('app.color.paint_divider')).margin({ top: 14, bottom: 14 })
 
-    Text('倾斜 (度) — 暂不可用（像素映射重写中）')
+    Text('倾斜 (度)')
       .fontSize($r('app.float.paint_font_body'))
       .fontWeight(FontWeight.Medium)
       .fontColor($r('app.color.paint_text_secondary'))

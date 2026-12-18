@@ -38,14 +38,19 @@ export class ImageTransforms {
     return r > 0 && isFinite(r) ? r : 1;
   }
 
-  /** 新建空白像素缓冲 */
+  /**
+   * 新建空白像素缓冲（尺寸按文档像素给出）。实测 createImageData 参数按 vp 解释、
+   * 返回的 ImageData 是物理像素（createImageData(1152,648) → 2304x1296 @density2），
+   * 必须传 w/d、h/d 才能与 getImageData 的「文档像素」缓冲对齐，否则写回错行、内容重复。
+   */
   private static blank(w: number, h: number): ImageData | null {
     const ctx = DocumentBitmap.ctx;
     if (ctx === null) {
       return null;
     }
+    const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
     try {
-      const img = ctx.createImageData(w, h);
+      const img = ctx.createImageData(Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d)));
       const data = img.data;
       for (let i = 0; i + 3 < data.length; i += 4) {
         data[i] = 0;

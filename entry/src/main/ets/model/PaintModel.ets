@@ -270,7 +270,6 @@ export class PaintState {
     this.selPath = [];
     this.selInverted = false;
     this.selectionActive = true;
-    this.selMaskVersion++;
   }
 
   /**
@@ -326,7 +325,6 @@ export class PaintState {
     this.selPath = clamped;
     this.selInverted = false;
     this.selectionActive = true;
-    this.selMaskVersion++;
   }
 
   /** 反向选择（无选区时无效）：选区 = 几何之外的全部画布 */
@@ -357,7 +355,6 @@ export class PaintState {
       }
       this.selPath = moved;
     }
-    this.selMaskVersion++;
   }
 
   clearSelection(): void {
