@@ -4,7 +4,7 @@
  * 实现方式：**纯像素运算**（`getImageData` 读文档位图 → 数组搬运/映射 → `putImageData` 写回）。
  * 之所以不用「离屏画布 + drawImage + translate/rotate」：实测该路径在文档位图（OffscreenCanvas）
  * 上会产出空白内容（裁剪/移动都出现目标区为空），而 getImageData/putImageData 通道
- * 已被油漆桶（PixelOps.floodFill）长期验证可靠。
+ * 已被油漆桶（PixelOps.floodFill）长期验证可靠。倾斜的重采样/平移纯算法见 PixelShear。
  *
  * 坐标语义：文档位图物理尺寸 = 文档像素（1:1），而 getImageData 按 vp 取区域
  * （vp = 像素 / density），所以整幅读取用 (0,0,W/d,H/d)，拿到的 ImageData 正好是 W×H 像素。
@@ -14,6 +14,8 @@ import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { DocumentTransformCommand } from '../commands/DocumentTransformCommand';
 import { SelectionMask } from '../selection/SelectionMask';
+import { PixelShear } from './PixelShear';
+import { LengthMetricsUnit } from '@kit.ArkUI';
 
 export class ImageTransforms {
   /** 读整幅文档像素（无位图/失败返回 null） */
@@ -48,9 +50,10 @@ export class ImageTransforms {
     if (ctx === null) {
       return null;
     }
-    const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
     try {
-      const img = ctx.createImageData(Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d)));
+      // 显式 PX：createImageData 默认按 vp，会在 density=2 时得到 2×宽高；
+      // ImageData 的 PX 构造确保缓冲像素严格等于文档像素，连续倾斜不会缩放/错行。
+      const img = new ImageData(w, h, undefined, LengthMetricsUnit.PX);
       const data = img.data;
       for (let i = 0; i + 3 < data.length; i += 4) {
         data[i] = 0;
@@ -205,65 +208,42 @@ export class ImageTransforms {
 
   /**
    * 重设大小 + 倾斜：目标像素尺寸缩放（最近邻，保持硬像素语义）+ 水平/垂直倾斜（度）。
-   * 倾斜会把内容推出原范围，画布自动扩大到恰好容纳倾斜后的结果（按反向映射保证像素对齐）。
+   * 倾斜为**纯行列平移**（无重采样）：水平 = 逐行平移、垂直 = 逐列平移，画布按需要扩张，
+   * 连续倾斜不缩小、不裁切。读写走 getImageData/putImageData 通道（与裁剪/旋转/翻转同源，
+   * 文档位图上的 drawImage(PixelMap) 实测空白，故不用），纯平移算法在 PixelShear。
    */
   static resizeSkew(width: number, height: number, skewX: number, skewY: number): boolean {
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
+    const a = Math.max(-89, Math.min(89, isNaN(skewX) ? 0 : skewX));
+    const b = Math.max(-89, Math.min(89, isNaN(skewY) ? 0 : skewY));
+    // 非法宽高回退为当前尺寸（对话框已校验，此处防御非有限值导致 NaN 尺寸）
+    const tw = (isNaN(width) || width <= 0) ? oldW : Math.max(1, Math.min(10000, Math.round(width)));
+    const th = (isNaN(height) || height <= 0) ? oldH : Math.max(1, Math.min(10000, Math.round(height)));
     const src = ImageTransforms.docImage();
     if (src === null || src.width < 1 || src.height < 1) {
       return false;
     }
     const sw = src.width;
     const sh = src.height;
-    const sd = src.data;
-    // 缓冲像素 / 文档像素（getImageData、createImageData 的宽度单位是**像素**，
-    // 而画布尺寸是文档像素；两者不一致时按比例换算，否则写回会错行、出现内容重复）
-    const fx = sw / oldW;
-    const fy = sh / oldH;
-    const pureSkew = (skewX !== 0 || skewY !== 0);
-    const docW = pureSkew ? oldW : Math.max(1, Math.min(10000, Math.round(width)));
-    const docH = pureSkew ? oldH : Math.max(1, Math.min(10000, Math.round(height)));
-    const nw = Math.max(1, Math.round(docW * fx));
-    const nh = Math.max(1, Math.round(docH * fy));
-    if (nw * nh > 40000000) {
+    // 无变化：不产生空命令
+    if (tw === sw && th === sh && a === 0 && b === 0) {
+      return true;
+    }
+    const r = PixelShear.resizeAndShear(src.data, sw, sh, tw, th, a, b);
+    if (r === null) {
       return false;
     }
-    const out = ImageTransforms.blank(nw, nh);
+    const out = ImageTransforms.blank(r.w, r.h);
     if (out === null) {
       return false;
     }
+    // blank 返回的缓冲可能因 density 对齐而 ≥ r.w×r.h（奇数尺寸），只填 r.out 长度，其余保持透明
     const od = out.data;
-    const tx = Math.tan(skewX * Math.PI / 180);
-    const ty = Math.tan(skewY * Math.PI / 180);
-    // 缩放（缓冲空间内）+ 围绕中心倾斜，逆映射回源像素
-    const sxScale = nw / sw;
-    const syScale = nh / sh;
-    const det = sxScale * syScale - (sxScale * tx) * (syScale * ty);
-    if (Math.abs(det) < 1e-6) {
-      return false;
+    const n = Math.min(od.length, r.out.length);
+    for (let i = 0; i < n; i++) {
+      od[i] = r.out[i];
     }
-    const cx = sw / 2;
-    const cy = sh / 2;
-    for (let y = 0; y < nh; y++) {
-      for (let x = 0; x < nw; x++) {
-        const px = x - nw / 2;
-        const py = y - nh / 2;
-        const u0 = (syScale * px - sxScale * tx * py) / det;
-        const v0 = (-syScale * ty * px + sxScale * py) / det;
-        const ux = Math.round(u0 + cx);
-        const vy = Math.round(v0 + cy);
-        if (ux < 0 || vy < 0 || ux >= sw || vy >= sh) {
-          continue;
-        }
-        const si = (vy * sw + ux) * 4;
-        const di = (y * nw + x) * 4;
-        od[di] = sd[si];
-        od[di + 1] = sd[si + 1];
-        od[di + 2] = sd[si + 2];
-        od[di + 3] = sd[si + 3];
-      }
-    }
-    return ImageTransforms.commit(out, oldW, oldH, docW, docH, 'resize-skew');
+    return ImageTransforms.commit(out, oldW, oldH, r.w, r.h, 'resize-skew');
   }
 }
