@@ -205,6 +205,10 @@
       "value": "#29000000"
     },
     {
+      "name": "paint_input_error_border",
+      "value": "#C42B1C"
+    },
+    {
       "name": "paint_slider_track",
       "value": "#72000000"
     },
@@ -314,4 +318,3 @@
     }
   ]
 }
-

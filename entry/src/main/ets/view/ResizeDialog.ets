@@ -50,30 +50,118 @@ struct ResizeRadio {
   }
 }
 
-/** 带单位后缀的输入框（尺寸：% / px；倾斜：°） */
+/** 普通输入框（尺寸两列；原版只有倾斜列在框内显示 °，尺寸列不带后缀） */
 @ComponentV2
-struct UnitTextBox {
+struct SizeTextBox {
   @Param value: string = '';
-  @Param suffix: string = '';
   @Param boxW: number = 115;
   @Param onChange: (v: string) => void = () => {};
 
   build() {
-    Stack({ alignContent: Alignment.End }) {
-      PaintTextBox({
-        text: this.value,
-        boxWidth: this.boxW,
-        boxHeight: BOX_H,
-        onTextChange: (v: string) => this.onChange(v)
-      })
-      Text(this.suffix)
-        .fontSize($r('app.float.paint_font_body'))
-        .fontColor($r('app.color.paint_text_secondary'))
-        .margin({ right: 10 })
-        .hitTestBehavior(HitTestMode.None)
+    PaintTextBox({
+      text: this.value,
+      boxWidth: this.boxW,
+      boxHeight: BOX_H,
+      onTextChange: (v: string) => this.onChange(v)
+    })
+  }
+}
+
+/**
+ * 倾斜角度输入（对齐原版 NumberBox 行为）：
+ * - 父级持有**数值**（degree），本组件只负责显示与输入；
+ * - 未编辑：显示 `N°`（唯一带单位的地方）；
+ * - 聚焦编辑：显示裸数字，便于直接改；
+ * - 失焦：纯数字且在 -89..89 → 提交并显示 `N°`；空 → 红框 + 通知父级禁用「确定」；
+ *   其他无效内容 → **静默回退到上一个有效值**。
+ * 不用 @Monitor 同步父级字符串：父子双向回写会互相覆盖（实测会把刚输入的内容冲掉）。
+ */
+@ComponentV2
+struct AngleBox {
+  /** 当前有效角度（父级持有） */
+  @Param degree: number = 0;
+  /** 提交有效角度 */
+  @Param onCommit: (v: number) => void = (_v: number) => {};
+  /** 有效性变化（false = 用户清空/非法，父级据此禁用「确定」） */
+  @Param onValidChange: (valid: boolean) => void = (_ok: boolean) => {};
+  @Local private editing: boolean = false;
+  /** 编辑中的草稿文本 */
+  @Local private draft: string = '0';
+  /** 草稿是否非法（驱动红框） */
+  @Local private bad: boolean = false;
+  /** 用户手动清空并失焦：保持空显示 + 红框（原版：空值不可确定） */
+  @Local private cleared: boolean = false;
+
+  /** 展示文本：清空态显示空；编辑中显示草稿；其余显示 `N°` */
+  private shown(): string {
+    if (this.cleared) {
+      return '';
     }
-    .width(this.boxW)
-    .height(BOX_H)
+    return this.editing ? this.draft : `${this.degree}°`;
+  }
+
+  /** 解析角度：纯数字（可带负号、小数）且在 -89..89 内才算有效；返回 null 表示无效 */
+  private parse(raw: string): number | null {
+    const t = raw.replace(/°/g, '').trim();
+    if (t.length === 0) {
+      return null;
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(t)) {
+      return null;
+    }
+    const v = Number(t);
+    if (!Number.isFinite(v) || v < -89 || v > 89) {
+      return null;
+    }
+    return v;
+  }
+
+  /** 失焦：有效则提交；空保留红框；其他非法回退到当前有效值 */
+  private commitOnBlur(): void {
+    const v = this.parse(this.draft);
+    this.editing = false;
+    if (v !== null) {
+      this.cleared = false;
+      this.bad = false;
+      this.onValidChange(true);
+      this.onCommit(v);
+      return;
+    }
+    if (this.draft.trim().length === 0) {
+      // 手动清空：保持空显示 + 红框并禁用「确定」（原版行为）
+      this.cleared = true;
+      this.bad = true;
+      this.onValidChange(false);
+      return;
+    }
+    // 其他无效内容：静默回退到上一个有效值（draft 丢弃，显示态自动回到 N°）
+    this.cleared = false;
+    this.bad = false;
+    this.onValidChange(true);
+  }
+
+  build() {
+    PaintTextBox({
+      text: this.shown(),
+      boxWidth: COL_W_SKEW,
+      boxHeight: BOX_H,
+      invalid: this.bad,
+      onTextChange: (v: string): void => {
+        this.draft = v;
+        this.cleared = v.trim().length === 0;
+        this.bad = this.parse(v) === null;
+        this.onValidChange(!this.bad);
+      },
+      onFocusChange: (focused: boolean): void => {
+        if (focused) {
+          this.draft = this.cleared ? '' : `${this.degree}`;
+          this.bad = false;
+          this.editing = true;
+        } else {
+          this.commitOnBlur();
+        }
+      }
+    })
   }
 }
 
@@ -83,9 +171,18 @@ export struct ResizeDialog {
   @State private unit: string = 'percent';
   @State private widthStr: string = '100';
   @State private heightStr: string = '100';
-  @State private skewXStr: string = '0';
-  @State private skewYStr: string = '0';
+  /** 倾斜角度（数值；显示态由 AngleBox 负责补 °） */
+  @State private skewX: number = 0;
+  @State private skewY: number = 0;
   @State private keepRatio: boolean = true;
+  /** 倾斜输入是否无效（空值红框）：无效时禁用「确定」 */
+  @State private skewXBad: boolean = false;
+  @State private skewYBad: boolean = false;
+
+  /** 倾斜角度是否可提交（原版：空值/非法内容不允许确定） */
+  private angleOk(): boolean {
+    return !this.skewXBad && !this.skewYBad;
+  }
 
   aboutToAppear(): void {
     this.fillFromDocument();
@@ -175,12 +272,8 @@ export struct ResizeDialog {
     }
     const targetW = this.unit === 'percent' ? canvasW * w / 100 : w;
     const targetH = this.unit === 'percent' ? canvasH * h / 100 : h;
-    const sx = Number(this.skewXStr);
-    const sy = Number(this.skewYStr);
-    if (!Number.isFinite(sx) || !Number.isFinite(sy) || Math.abs(sx) > 89 || Math.abs(sy) > 89) {
-      this.toast('倾斜角度应在 -89 到 89 度之间');
-      return;
-    }
+    const sx = this.skewX;
+    const sy = this.skewY;
     if (targetW > 10000 || targetH > 10000) {
       this.toast('宽度和高度不能超过 10000 像素');
       return;
@@ -222,9 +315,8 @@ export struct ResizeDialog {
       Column() {
         Text('水平').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN)
           .height(LABEL_H).width('100%')
-        UnitTextBox({
+        SizeTextBox({
           value: this.widthStr,
-          suffix: this.unit === 'percent' ? '%' : 'px',
           boxW: COL_W_SIZE,
           onChange: (v: string): void => this.onWidthChange(v)
         })
@@ -242,9 +334,8 @@ export struct ResizeDialog {
       Column() {
         Text('垂直').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN)
           .height(LABEL_H).width('100%')
-        UnitTextBox({
+        SizeTextBox({
           value: this.heightStr,
-          suffix: this.unit === 'percent' ? '%' : 'px',
           boxW: COL_W_SIZE,
           onChange: (v: string): void => this.onHeightChange(v)
         })
@@ -269,12 +360,13 @@ export struct ResizeDialog {
       Column() {
         Text('水平').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN)
           .height(LABEL_H).width('100%')
-        UnitTextBox({
-          value: this.skewXStr,
-          suffix: '°',
-          boxW: COL_W_SKEW,
-          onChange: (v: string): void => {
-            this.skewXStr = v;
+        AngleBox({
+          degree: this.skewX,
+          onCommit: (v: number): void => {
+            this.skewX = v;
+          },
+          onValidChange: (ok: boolean): void => {
+            this.skewXBad = !ok;
           }
         })
       }
@@ -284,12 +376,13 @@ export struct ResizeDialog {
       Column() {
         Text('垂直').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN)
           .height(LABEL_H).width('100%')
-        UnitTextBox({
-          value: this.skewYStr,
-          suffix: '°',
-          boxW: COL_W_SKEW,
-          onChange: (v: string): void => {
-            this.skewYStr = v;
+        AngleBox({
+          degree: this.skewY,
+          onCommit: (v: number): void => {
+            this.skewY = v;
+          },
+          onValidChange: (ok: boolean): void => {
+            this.skewYBad = !ok;
           }
         })
       }
@@ -309,20 +402,13 @@ export struct ResizeDialog {
   @Builder
   private lockButton() {
     Stack() {
-      // 链环图标（两个交叠圆角矩形，白色描边）
-      Row() {
-        Column()
-          .width(7)
-          .height(6)
-          .borderRadius(3)
-          .border({ width: 1.4, color: this.keepRatio ? Color.White : TEXT_MAIN })
-        Column()
-          .width(7)
-          .height(6)
-          .borderRadius(3)
-          .border({ width: 1.4, color: this.keepRatio ? Color.White : TEXT_MAIN })
-          .margin({ left: -3 })
-      }
+      // 链环图标：PaintIcons.ttf U+E71B 提取的 SVG（12×12，dump：PaintFontIcon 613,300 12x12）；
+      // 选中态（强调色底）用白色着色，未选中用正文色
+      Image($r('app.media.paint_aspect_ratio'))
+        .width(12)
+        .height(12)
+        .fillColor(this.keepRatio ? Color.White : TEXT_MAIN)
+        .draggable(false)
     }
     .width(LOCK_SIZE)
     .height(LOCK_SIZE)
@@ -343,7 +429,13 @@ export struct ResizeDialog {
 
   @Builder
   private dialogFooter() {
-    PaintButton({ label: '确定', primary: true, weight: 1, onTap: () => this.apply() })
+    PaintButton({
+      label: '确定',
+      primary: true,
+      weight: 1,
+      disabled: !this.angleOk(),
+      onTap: () => this.apply()
+    })
     PaintButton({ label: '取消', weight: 1, onTap: () => { paint.resizeOpen = false; } })
   }
 

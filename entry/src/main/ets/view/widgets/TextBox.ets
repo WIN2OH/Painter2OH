@@ -6,6 +6,7 @@
  *   - 常态：填充 #B3FFFFFF，上/左/右 1px #0F000000 描边，底边 1px #72000000 加深；
  *   - hover：填充 #80F9F9F9（dump TextControlBackgroundPointerOver）；
  *   - 聚焦：填充 #FFFFFF（dump TextControlBackgroundFocused），底边 2px 强调色 #0067C0 下划线；
+ *   - 错误态：整框 1px 红色描边（聚焦时底边 2px），用于「内容无效」提示（原版 NumberBox 空值红框）；
  *   - 文字 #E4000000、占位符 #9E000000、选区 #0078D4（对齐 dump Foreground/SelectionHighlightColor）。
  * 尺寸/数字输入由调用方决定；视图只负责外观与输入转发。
  */
@@ -21,7 +22,11 @@ export struct PaintTextBox {
   @Param boxHeight: number = 33;
   /** true 时仅允许整数（RGB/HSV 数值框）；宽度/高度等可能含小数的框保持 false */
   @Param numeric: boolean = false;
+  /** 错误态：整框红描边（内容无效时由调用方置位） */
+  @Param invalid: boolean = false;
   @Param onTextChange: (value: string) => void = () => {};
+  /** 获得焦点回调（自定义组件不能靠外部挂 .onFocus，必须在内部转发） */
+  @Param onFocusChange: (focused: boolean) => void = (_f: boolean) => {};
 
   @Local private hovered: boolean = false;
   @Local private focused: boolean = false;
@@ -34,7 +39,14 @@ export struct PaintTextBox {
   }
 
   private pickBottomStroke(): ResourceColor {
+    if (this.invalid) {
+      return $r('app.color.paint_input_error_border');
+    }
     return this.focused ? ACCENT : $r('app.color.fluent_control_strong_stroke');
+  }
+
+  private pickSideStroke(): ResourceColor {
+    return this.invalid ? $r('app.color.paint_input_error_border') : $r('app.color.fluent_control_stroke_default');
   }
 
   build() {
@@ -51,11 +63,11 @@ export struct PaintTextBox {
       .borderRadius($r('app.float.paint_radius_control'))
       .backgroundColor(this.pickFill())
       .border({
-        width: { left: 1, right: 1, top: 1, bottom: this.focused ? 2 : 1 },
+        width: { left: 1, right: 1, top: 1, bottom: this.focused || this.invalid ? 2 : 1 },
         color: {
-          left: $r('app.color.fluent_control_stroke_default'),
-          right: $r('app.color.fluent_control_stroke_default'),
-          top: $r('app.color.fluent_control_stroke_default'),
+          left: this.pickSideStroke(),
+          right: this.pickSideStroke(),
+          top: this.pickSideStroke(),
           bottom: this.pickBottomStroke()
         }
       })
@@ -65,9 +77,11 @@ export struct PaintTextBox {
       })
       .onFocus(() => {
         this.focused = true;
+        this.onFocusChange(true);
       })
       .onBlur(() => {
         this.focused = false;
+        this.onFocusChange(false);
       })
       .onChange((value: string) => {
         this.onTextChange(value);
