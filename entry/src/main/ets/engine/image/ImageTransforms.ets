@@ -34,37 +34,18 @@ export class ImageTransforms {
     }
   }
 
-  /** 缓冲像素 ↔ 文档像素 的比例（getImageData 返回尺寸可能不等于文档像素数） */
-  private static ratio(img: ImageData, docSize: number): number {
-    const r = docSize / Math.max(1, img.width);
-    return r > 0 && isFinite(r) ? r : 1;
-  }
-
-  /**
-   * 新建空白像素缓冲（尺寸按文档像素给出）。实测 createImageData 参数按 vp 解释、
-   * 返回的 ImageData 是物理像素（createImageData(1152,648) → 2304x1296 @density2），
-   * 必须传 w/d、h/d 才能与 getImageData 的「文档像素」缓冲对齐，否则写回错行、内容重复。
-   */
-  private static blank(w: number, h: number): ImageData | null {
-    const ctx = DocumentBitmap.ctx;
-    if (ctx === null) {
-      return null;
-    }
+  /** 显式提供完整 RGBA 数组，像素行宽不经过 vp 取整。 */
+  private static blank(w: number, h: number, pixels?: Uint8ClampedArray): ImageData | null {
     try {
-      // 显式 PX：createImageData 默认按 vp，会在 density=2 时得到 2×宽高；
-      // ImageData 的 PX 构造确保缓冲像素严格等于文档像素，连续倾斜不会缩放/错行。
-      const img = new ImageData(w, h, undefined, LengthMetricsUnit.PX);
-      const data = img.data;
-      for (let i = 0; i + 3 < data.length; i += 4) {
-        data[i] = 0;
-        data[i + 1] = 0;
-        data[i + 2] = 0;
-        data[i + 3] = 0;
+      const data = pixels ?? new Uint8ClampedArray(w * h * 4);
+      const img = new ImageData(w, h, data, LengthMetricsUnit.PX);
+      if (img.width === w && img.height === h && img.data.length === w * h * 4) {
+        return img;
       }
-      return img;
     } catch (e) {
       return null;
     }
+    return null;
   }
 
   /** 提交变换（入历史；apply 内重建位图并写回像素） */
@@ -234,16 +215,7 @@ export class ImageTransforms {
     if (r === null) {
       return false;
     }
-    const out = ImageTransforms.blank(r.w, r.h);
-    if (out === null) {
-      return false;
-    }
-    // blank 返回的缓冲可能因 density 对齐而 ≥ r.w×r.h（奇数尺寸），只填 r.out 长度，其余保持透明
-    const od = out.data;
-    const n = Math.min(od.length, r.out.length);
-    for (let i = 0; i < n; i++) {
-      od[i] = r.out[i];
-    }
+    const out = ImageTransforms.blank(r.w, r.h, r.out);
     return ImageTransforms.commit(out, oldW, oldH, r.w, r.h, 'resize-skew');
   }
 }

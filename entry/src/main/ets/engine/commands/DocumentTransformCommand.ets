@@ -35,19 +35,23 @@ export class DocumentTransformCommand extends PaintCommand {
     CanvasSizeStore.save(undefined, this.newW, this.newH);
     // 尺寸变化 → 重建空文档位图，再 1:1 写回像素
     DocumentBitmap.ensure();
+    this.replayPixels();
+  }
+
+  /** 历史重绘仅写像素，不重置后续修改过的文档尺寸。 */
+  replayPixels(): void {
     const ctx = DocumentBitmap.ctx;
     if (ctx === null) {
       return;
     }
-    const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
-    ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
-    ctx.clearRect(0, 0, this.newW, this.newH);
-    ctx.putImageData(this.pixels, 0, 0);
-  }
-
-  /** 重放：直接写回烘焙好的像素（更早的命令由 replayAll 的起点控制跳过） */
-  replayPixels(): void {
-    this.apply();
+    ctx.save();
+    try {
+      ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.putImageData(this.pixels, 0, 0);
+    } finally {
+      ctx.restore();
+    }
   }
 
   revert(): void {

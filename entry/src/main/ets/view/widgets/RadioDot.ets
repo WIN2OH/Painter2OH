@@ -7,7 +7,7 @@ import { ACCENT } from '../Common';
 /** 纯圆点：checked 控制样式 */
 @Component
 export struct RadioDot {
-  checked: boolean = false;
+  @Prop checked: boolean = false;
   diameter: number = 20;
 
   build() {
@@ -31,7 +31,7 @@ export struct RadioDot {
 @Component
 export struct RadioOption {
   label: string = '';
-  checked: boolean = false;
+  @Prop checked: boolean = false;
   onTap: () => void = () => {};
 
   build() {

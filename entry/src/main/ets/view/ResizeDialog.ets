@@ -70,7 +70,7 @@ export struct ResizeDialog {
     }
     const ratio = paint.canvasH / Math.max(1, paint.canvasW);
     if (this.unit === 'percent') {
-      this.heightStr = `${Math.max(1, Math.round(w * ratio))}`;
+      this.heightStr = v;
     } else {
       this.heightStr = `${Math.max(1, Math.round(w * ratio))}`;
     }
@@ -88,7 +88,7 @@ export struct ResizeDialog {
     }
     const ratio = paint.canvasW / Math.max(1, paint.canvasH);
     if (this.unit === 'percent') {
-      this.widthStr = `${Math.max(1, Math.round(h * ratio))}`;
+      this.widthStr = v;
     } else {
       this.widthStr = `${Math.max(1, Math.round(h * ratio))}`;
     }
@@ -114,38 +114,19 @@ export struct ResizeDialog {
     const targetH = this.unit === 'percent' ? canvasH * h / 100 : h;
     const sx = Number(this.skewXStr);
     const sy = Number(this.skewYStr);
-    const skewX = isNaN(sx) ? 0 : Math.max(-89, Math.min(89, sx));
-    const skewY = isNaN(sy) ? 0 : Math.max(-89, Math.min(89, sy));
-    const ok = ImageTransforms.resizeSkew(targetW, targetH, skewX, skewY);
+    if (!Number.isFinite(sx) || !Number.isFinite(sy) || Math.abs(sx) > 89 || Math.abs(sy) > 89) {
+      this.toast('倾斜角度应在 -89 到 89 度之间');
+      return;
+    }
+    if (targetW > 10000 || targetH > 10000) {
+      this.toast('宽度和高度不能超过 10000 像素');
+      return;
+    }
+    if (!ImageTransforms.resizeSkew(targetW, targetH, sx, sy)) {
+      this.toast('无法处理图像，请减小尺寸或倾斜角度后重试');
+      return;
+    }
     paint.resizeOpen = false;
-    if (!ok) {
-      this.toast('图像尺寸无效，未执行重设');
-    }
-  }
-
-  /** 带百分号尾缀的输入列 */
-  @Builder
-  private sizeField(label: string, value: string, suffix: string, onChange: (v: string) => void) {
-    Column({ space: 4 }) {
-      Text(label).fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN).width('100%')
-      Row({ space: 6 }) {
-        PaintTextBox({
-          text: value,
-          boxWidth: '100%',
-          boxHeight: 33,
-          onTextChange: (v: string) => {
-            onChange(v);
-          }
-        })
-          .layoutWeight(1)
-        Text(suffix)
-          .fontSize($r('app.float.paint_font_body'))
-          .fontColor($r('app.color.paint_text_secondary'))
-      }
-      .width('100%')
-    }
-    .layoutWeight(1)
-    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -164,12 +145,26 @@ export struct ResizeDialog {
     .margin({ top: 10 })
 
     Row({ space: 16 }) {
-      this.sizeField('水平:', this.widthStr, this.unit === 'percent' ? '%' : 'px', (v: string) => {
-        this.onWidthChange(v);
-      })
-      this.sizeField('垂直:', this.heightStr, this.unit === 'percent' ? '%' : 'px', (v: string) => {
-        this.onHeightChange(v);
-      })
+      Column({ space: 4 }) {
+        Text('水平:').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN).width('100%')
+        Row({ space: 6 }) {
+          Column() {
+            PaintTextBox({ text: this.widthStr, boxWidth: '100%', onTextChange: (v: string) => this.onWidthChange(v) })
+          }.layoutWeight(1)
+          Text(this.unit === 'percent' ? '%' : 'px').fontSize($r('app.float.paint_font_body'))
+            .fontColor($r('app.color.paint_text_secondary'))
+        }.width('100%')
+      }.layoutWeight(1)
+      Column({ space: 4 }) {
+        Text('垂直:').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN).width('100%')
+        Row({ space: 6 }) {
+          Column() {
+            PaintTextBox({ text: this.heightStr, boxWidth: '100%', onTextChange: (v: string) => this.onHeightChange(v) })
+          }.layoutWeight(1)
+          Text(this.unit === 'percent' ? '%' : 'px').fontSize($r('app.float.paint_font_body'))
+            .fontColor($r('app.color.paint_text_secondary'))
+        }.width('100%')
+      }.layoutWeight(1)
     }
     .width('100%')
     .margin({ top: 12 })
@@ -182,6 +177,7 @@ export struct ResizeDialog {
         rowW: 160,
         onToggle: (v: boolean) => {
           this.keepRatio = v;
+          if (v) { this.onWidthChange(this.widthStr); }
         }
       })
     }

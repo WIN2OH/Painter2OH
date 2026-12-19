@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-19 修复重设大小对话框两处回归：RadioDot 的 checked 由普通字段改为 @Prop（此前单选切换不刷新，百分比/像素单位切换无反应）；ResizeDialog 勾选保持纵横比时百分比分支误乘画布宽高比（100% 被改成 180%），改为百分比直接同步两值。同时倾斜写回链路收敛：ImageTransforms.blank 改为显式传入完整 RGBA 数组并用 LengthMetricsUnit.PX 构造 ImageData，避免行宽取整导致错行；PixelShear 在分配中间缓冲前预检倾斜后的最终尺寸（防大角度撑爆内存）；DocumentTransformCommand.replayPixels 改为 putImageData 前 setTransform(1,0,0,1,0,0) 并在 finally 恢复，重放只写像素不改文档尺寸。平板实测：百分比↔像素切换显示 1152×648/100% 正确；30° 水平倾斜后内容完整、笔画粗细不变、画布 1387→1761 按需扩张、方向为「上边右移」；点击撤销按钮后画布回到 1387×648 且 L 形复原。
+
 2026-12-19 DeepSeek 修复倾斜像素链路：新增 `engine/image/PixelShear.ets`，用最近邻缩放 + 逐行/逐列整数平移实现水平/垂直倾斜，画布按位移范围自动扩张，连续倾斜不重采样、不缩小、不裁切；`ImageTransforms.resizeSkew` 接入该算法。最终发现并修复关键单位问题：HarmonyOS `createImageData(width,height)` 默认参数按 vp 解释，density=2 时会产生两倍宽高的缓冲，导致旋转/倾斜内容重复缩小；现用 `new ImageData(w,h,undefined,LengthMetricsUnit.PX)` 显式建立文档像素缓冲。平板实测：L 形倾斜方向正确、笔画粗细/长度保持；连续第二次倾斜不再缩小；画布尺寸按需要变化。
 
 2026-12-18 (2) 修三处（用户反馈）：① 创建选框时画面不停闪烁——setSelectionRect/setFreeSelection/moveSelectionTo 每帧都在自增 @Trace selMaskVersion，导致整块画布重建；现仅「反向选择」这类几何不变的语义变化才自增版本号，框选过程只更新几何字段。② 旋转结果完全错误（内容重复、画布被一起转）——根因是像素缓冲单位不一致：实测 getImageData(0,0,648/2,1152/2) 返回 648x1152（文档像素），而 createImageData(1152,648) 返回 2304x1296（参数按 vp、返回按物理像素）；两者宽度差 2 倍导致写回错行、内容重复。修法：新建缓冲统一传 w/d, h/d（见 ImageTransforms.blank）。③ 倾斜重新启用（同一根因已修）：纯倾斜时画布保持原尺寸、内容按中心斜切。实测：向右旋转 90 度后画布 1152x648 变 648x1152、内容无重复；水平倾斜 20 度后画布仍 1152x648、L 形笔画正确倾斜。

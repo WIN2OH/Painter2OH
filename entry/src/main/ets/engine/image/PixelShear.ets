@@ -28,7 +28,7 @@ export class PixelShear {
   /** 单像素字节数（仅支持 32 位格式） */
   static readonly BPP: number = 4;
   /** 单边尺寸上限（防止倾斜扩张失控） */
-  static readonly MAX_DIM: number = 16384;
+  static readonly MAX_DIM: number = 10000;
   /** 像素总量上限（≈160MB 单缓冲；resize+双倾斜峰值 ≤3 份） */
   static readonly MAX_PIXELS: number = 40000000;
 
@@ -128,6 +128,13 @@ export class PixelShear {
     let ch = sh;
     const tw = Math.max(1, Math.min(PixelShear.MAX_DIM, Math.round(targetW)));
     const th = Math.max(1, Math.min(PixelShear.MAX_DIM, Math.round(targetH)));
+    // 在分配任何中间缓冲之前检查两次平移的最大跨度。
+    const fw = tw + Math.abs(Math.round(Math.tan(skewX * Math.PI / 180) * (th - 1)));
+    const fh = th + Math.abs(Math.round(Math.tan(skewY * Math.PI / 180) * (fw - 1)));
+    if (!Number.isFinite(fw + fh) || fw > PixelShear.MAX_DIM || fh > PixelShear.MAX_DIM ||
+      fw * fh > PixelShear.MAX_PIXELS) {
+      return null;
+    }
     if (tw !== sw || th !== sh) {
       cur = PixelShear.nearestResize(src, sw, sh, tw, th);
       cw = tw;
