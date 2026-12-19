@@ -19,3 +19,5 @@
 /UI_Dump
 /.merkle-snapshot.json
 /doc
+.wiki-work/
+wiki.env
