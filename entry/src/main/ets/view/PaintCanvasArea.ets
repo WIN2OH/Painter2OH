@@ -780,7 +780,13 @@ export struct PaintCanvasArea {
               if (this.rightDrawing) {
                 return;
               }
-              const ev = this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight);
+              // 多指介入时 ArkUI 可能回调不含有效触点的手势事件。
+              // 只在存在首指时启动画布操作，避免读取 undefined.localX。
+              const finger = e.fingerList[0];
+              if (finger === undefined) {
+                return;
+              }
+              const ev = this.logical(finger.localX, finger.localY, this.mouseRight);
               this.lastDocX = ev.x;
               this.lastDocY = ev.y;
               // 句柄优先：选区缩放 / 画布缩放（不进入工具手势）
@@ -798,7 +804,13 @@ export struct PaintCanvasArea {
               if (this.rightDrawing) {
                 return;
               }
-              const ev = this.logical(e.fingerList[0].localX, e.fingerList[0].localY, this.mouseRight);
+              // 双指缩放会让单指 PanGesture 收到空 fingerList 的更新事件；忽略该帧，
+              // 后续 cancel/end 仍按现有逻辑收口当前笔画或变换。
+              const finger = e.fingerList[0];
+              if (finger === undefined) {
+                return;
+              }
+              const ev = this.logical(finger.localX, finger.localY, this.mouseRight);
               this.lastDocX = ev.x;
               this.lastDocY = ev.y;
               if (this.dragMode === 1) {
