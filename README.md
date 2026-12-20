@@ -4,6 +4,8 @@
 
 [![License: MIT + NO CLAUDE](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-red.svg)](./LICENSE)
 
+文档:[Gitee Wiki](https://gitee.com/system_administrator/mspaint2ohos/wiki) · [GitHub Wiki](https://github.com/WIN2OH/Painter2OH/wiki) · 内容源在仓库 `docs/`,由 `scripts/publish_wiki.py` 发布
+
 非官方学习研究项目:以原版画图为唯一视觉/交互标准,逐像素对齐 Ribbon 布局、笔刷笔触与下拉面板,探索 ArkUI 在复杂桌面级 UI 上的表达力。
 
 ## 功能特性
