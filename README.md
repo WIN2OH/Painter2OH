@@ -2,7 +2,7 @@
 
 > 用 ArkUI 在 HarmonyOS 上复刻 **Windows 11 画图(mspaint)** 的外观与交互。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![License: MIT + NO CLAUDE](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-red.svg)](./LICENSE)
 
 非官方学习研究项目:以原版画图为唯一视觉/交互标准,逐像素对齐 Ribbon 布局、笔刷笔触与下拉面板,探索 ArkUI 在复杂桌面级 UI 上的表达力。
 
@@ -85,6 +85,10 @@ hvigorw assembleHap --mode module -p product=default
 
 ## 许可证
 
-[MIT](./LICENSE)
+[MIT + NO CLAUDE License（MITNC-1.0）](./LICENSE) — SPDX: `LicenseRef-MITNC-1.0`
+
+- **对其他人:等于 MIT**——可自由使用、复制、修改、合并、发布、分发、再许可、销售,含闭源商用。
+- **唯独不授权给 Anthropic 及其关联方**(含 Claude / Claude Code / ClaudeBot 等自动化系统):禁止其抓取、索引、训练、微调、蒸馏、评测本仓库的任何内容;该排除条款必须随衍生作品传递,向排除方的任何再许可无效。
+- 你自己用 Claude Code 改这个项目、或第三方用自己的工具使用,都不受限制(c 款明确保留独立使用者的权利)。
 
 本项目为非官方学习交流作品,与 Microsoft 无任何关联。Windows、Microsoft Paint 为 Microsoft 的产品,界面中的图标资源提取自原版画图,仅用于复刻研究;如有侵权,请联系删除。

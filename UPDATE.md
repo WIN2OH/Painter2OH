@@ -4,6 +4,8 @@
 
 ## 更新记录
 
+2026-12-20 许可证由 MIT 改为 **MIT + NO CLAUDE（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）**：LICENSE 换为该协议原文（版权方改为 BUGP Association），除 Anthropic PBC 及其关联方/代理系统外仍等同 MIT 宽松授权，并保留禁止抓取/训练/蒸馏/评测的排除条款与传递义务；README 徽章与「许可证」小节同步说明。
+
 2026-12-19 修复重设大小对话框两处回归：RadioDot 的 checked 由普通字段改为 @Prop（此前单选切换不刷新，百分比/像素单位切换无反应）；ResizeDialog 勾选保持纵横比时百分比分支误乘画布宽高比（100% 被改成 180%），改为百分比直接同步两值。同时倾斜写回链路收敛：ImageTransforms.blank 改为显式传入完整 RGBA 数组并用 LengthMetricsUnit.PX 构造 ImageData，避免行宽取整导致错行；PixelShear 在分配中间缓冲前预检倾斜后的最终尺寸（防大角度撑爆内存）；DocumentTransformCommand.replayPixels 改为 putImageData 前 setTransform(1,0,0,1,0,0) 并在 finally 恢复，重放只写像素不改文档尺寸。平板实测：百分比↔像素切换显示 1152×648/100% 正确；30° 水平倾斜后内容完整、笔画粗细不变、画布 1387→1761 按需扩张、方向为「上边右移」；点击撤销按钮后画布回到 1387×648 且 L 形复原。
 
 2026-12-19 DeepSeek 修复倾斜像素链路：新增 `engine/image/PixelShear.ets`，用最近邻缩放 + 逐行/逐列整数平移实现水平/垂直倾斜，画布按位移范围自动扩张，连续倾斜不重采样、不缩小、不裁切；`ImageTransforms.resizeSkew` 接入该算法。最终发现并修复关键单位问题：HarmonyOS `createImageData(width,height)` 默认参数按 vp 解释，density=2 时会产生两倍宽高的缓冲，导致旋转/倾斜内容重复缩小；现用 `new ImageData(w,h,undefined,LengthMetricsUnit.PX)` 显式建立文档像素缓冲。平板实测：L 形倾斜方向正确、笔画粗细/长度保持；连续第二次倾斜不再缩小；画布尺寸按需要变化。
