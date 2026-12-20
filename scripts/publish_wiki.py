@@ -238,8 +238,12 @@ def build_home(pages, built, flat, platform, repo, branch):
 
 
 def build_sidebar(pages, flat):
-    lines = ["**目录**", ""]
+    """GitHub Wiki 左侧目录：首页排第一并指向 Home（首页源文件不生成独立页面）"""
+    home = home_source(pages)
+    lines = ["**目录**", "", "* [首页](Home)"]
     for rel in sorted(pages):
+        if rel == home:
+            continue
         key = page_key(rel, flat)
         lines.append("* [%s](%s)" % (page_title(pages[rel], rel.stem), key.split("/")[-1]))
     return "\n".join(lines) + "\n"

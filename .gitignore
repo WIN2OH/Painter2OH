@@ -21,3 +21,5 @@
 /doc
 .wiki-work/
 wiki.env
+__pycache__/
+*.pyc

@@ -15,7 +15,7 @@
 
 ## 项目状态
 
-- 许可：MIT
+- 许可：MIT + NO CLAUDE（MITNC-1.0，SPDX `LicenseRef-MITNC-1.0`）——除 Anthropic 及其关联方外等同 MIT 宽松授权，禁止其抓取/训练/蒸馏/评测本仓库内容
 - 目标设备：phone / tablet / 2in1（2in1 体验最接近原版）
 - 已完成：基线界面、笔刷体系、形状轮廓与填充、命令栏菜单与快捷键、文字工具、图片打开/导入、保存/另存为/分享、图像属性
 - 进行中：Phase 6 选择/剪贴板/图像操作（裁剪、旋转、调整大小）
@@ -23,7 +23,8 @@
 
 ## 相关链接
 
-- 源码仓库：<https://gitee.com/system_administrator/mspaint2ohos>
+- 源码仓库（Gitee 主仓库）：<https://gitee.com/system_administrator/mspaint2ohos>
+- 镜像仓库（GitHub）：<https://github.com/WIN2OH/Painter2OH>
 - 完整更新记录：仓库根目录 `UPDATE.md`
 - 工程说明：仓库根目录 `README.md`
 
