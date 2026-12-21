@@ -23,3 +23,5 @@
 wiki.env
 __pycache__/
 *.pyc
+/log/
+/.cache/

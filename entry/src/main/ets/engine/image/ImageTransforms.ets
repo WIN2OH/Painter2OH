@@ -15,6 +15,7 @@ import { DocumentBitmap } from '../render/DocumentBitmap';
 import { DocumentTransformCommand } from '../commands/DocumentTransformCommand';
 import { SelectionMask } from '../selection/SelectionMask';
 import { PixelShear } from './PixelShear';
+import { PixelRotate } from './PixelRotate';
 import { LengthMetricsUnit } from '@kit.ArkUI';
 
 export class ImageTransforms {
@@ -154,6 +155,41 @@ export class ImageTransforms {
       }
     }
     return ImageTransforms.commit(out, oldW, oldH, nw, nh, clockwise ? 'rotate-90' : 'rotate-270');
+  }
+
+  /**
+   * 旋转自定义：任意角度（**顺时针为正**，与「向右旋转 90°」一致），画布按外接矩形扩张。
+   * 90 的整数倍走上面的精确像素路径（宽高互换、无重采样）；其余角度走 PixelRotate 最近邻反解。
+   * 0° 视为无操作（返回 true，不产生空命令）。
+   */
+  static rotateCustom(degrees: number): boolean {
+    if (!Number.isFinite(degrees)) {
+      return false;
+    }
+    let a = degrees % 360;
+    if (a <= -180) {
+      a += 360;
+    } else if (a > 180) {
+      a -= 360;
+    }
+    if (a === 0) {
+      return true;
+    }
+    if (a === 90 || a === 180 || a === -90) {
+      return ImageTransforms.rotate(a === -90 ? 270 : a);
+    }
+    const oldW = Math.max(1, Math.round(paint.canvasW));
+    const oldH = Math.max(1, Math.round(paint.canvasH));
+    const src = ImageTransforms.docImage();
+    if (src === null || src.width < 1 || src.height < 1) {
+      return false;
+    }
+    const r = PixelRotate.rotate(src.data, src.width, src.height, a);
+    if (r === null) {
+      return false;
+    }
+    const out = ImageTransforms.blank(r.w, r.h, r.out);
+    return ImageTransforms.commit(out, oldW, oldH, r.w, r.h, 'rotate-custom');
   }
 
   /** 翻转：horizontal=true 左右翻转，false 上下翻转 */

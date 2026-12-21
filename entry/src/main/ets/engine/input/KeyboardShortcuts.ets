@@ -109,6 +109,7 @@ export class KeyboardShortcuts {
     if (paint.editColorsOpen) { paint.editColorsOpen = false; return; }
     if (paint.imagePropsOpen) { paint.imagePropsOpen = false; return; }
     if (paint.resizeOpen) { paint.resizeOpen = false; return; }
+    if (paint.rotateCustomOpen) { paint.rotateCustomOpen = false; return; }
     if (paint.fullscreen) { AppWindow.setFullscreen(false); return; }
     if (paint.textEditing) { commitEditingText(); return; }
     if (SelectionFloat.active) { SelectionFloat.cancel(); Preview.clear(); return; }

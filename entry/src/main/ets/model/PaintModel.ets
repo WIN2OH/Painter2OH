@@ -162,6 +162,8 @@ export class PaintState {
   @Trace clipboardHas: boolean = false;
   /** 「重设大小和倾斜」对话框（图像组 → 重设大小） */
   @Trace resizeOpen: boolean = false;
+  /** 「旋转自定义」对话框（图像组 → 旋转 → 旋转自定义；输入任意角度旋转整幅图像） */
+  @Trace rotateCustomOpen: boolean = false;
 
   /** 编辑颜色对话框开关（颜色组「编辑颜色」按钮） */
   @Trace editColorsOpen: boolean = false;

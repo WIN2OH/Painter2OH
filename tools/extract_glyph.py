@@ -29,3 +29,8 @@ glyph_to_svg(0xE70D, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\pai
 # 状态栏「适应窗口大小」：E45E=括号+空心圆（默认），E45D=实心圆（激活时叠在 E45E 上）
 glyph_to_svg(0xE45E, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_fit_view.svg')
 glyph_to_svg(0xE45D, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_fit_view_on.svg')
+# 旋转菜单（原版 旋转菜单.png / UI_Dump）：向右 90 / 向左 90 / 180 / 自定义（中性色字形，区别于功能区蓝色 RotateRight.svg）
+glyph_to_svg(0xE662, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_menu_rotate_right.svg')
+glyph_to_svg(0xE663, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_menu_rotate_left.svg')
+glyph_to_svg(0xE664, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_menu_rotate_180.svg')
+glyph_to_svg(0xE7AD, r'D:\DEV\homo\paint\entry\src\main\resources\base\media\paint_menu_rotate_custom.svg')

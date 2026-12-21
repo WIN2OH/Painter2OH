@@ -13,6 +13,7 @@ import { PaintStatusBar } from '../view/PaintStatusBar';
 import { TextToolbar } from '../view/TextToolbar';
 import { ImagePropsDialog } from '../view/ImagePropsDialog';
 import { ResizeDialog } from '../view/ResizeDialog';
+import { RotateCustomDialog } from '../view/RotateCustomDialog';
 import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
@@ -109,6 +110,11 @@ struct Index {
       // 重设大小和倾斜对话框（图像组 → 重设大小）
       if (paint.resizeOpen) {
         ResizeDialog()
+      }
+
+      // 旋转自定义对话框（图像组 → 旋转 → 旋转自定义）
+      if (paint.rotateCustomOpen) {
+        RotateCustomDialog()
       }
 
       // 编辑颜色对话框（颜色组 → 编辑颜色）
