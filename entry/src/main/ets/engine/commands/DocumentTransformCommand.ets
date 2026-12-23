@@ -9,6 +9,7 @@ import { history, PaintCommand } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { CanvasSizeStore } from '../persist/CanvasSizeStore';
+import { SelectionSnapshot } from '../selection/SelectionMask';
 
 export class DocumentTransformCommand extends PaintCommand {
   /** 变换后的整幅文档像素 */
@@ -17,6 +18,7 @@ export class DocumentTransformCommand extends PaintCommand {
   private readonly oldH: number;
   private readonly newW: number;
   private readonly newH: number;
+  private readonly selectionBefore: SelectionSnapshot;
 
   constructor(pixels: ImageData, oldW: number, oldH: number, newW: number, newH: number, label: string) {
     super();
@@ -25,6 +27,7 @@ export class DocumentTransformCommand extends PaintCommand {
     this.oldH = oldH;
     this.newW = newW;
     this.newH = newH;
+    this.selectionBefore = SelectionSnapshot.capture();
     this.label = label;
   }
 
@@ -57,7 +60,7 @@ export class DocumentTransformCommand extends PaintCommand {
   revert(): void {
     paint.canvasW = this.oldW;
     paint.canvasH = this.oldH;
-    paint.clearSelection();
+    this.selectionBefore.restore();
     CanvasSizeStore.save(undefined, this.oldW, this.oldH);
     history.needsReplay = true;
   }

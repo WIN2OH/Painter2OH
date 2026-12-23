@@ -6,7 +6,7 @@
  */
 import { image } from '@kit.ImageKit';
 import { history, PaintCommand, RenderContext } from '../PaintCommand';
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 
@@ -27,11 +27,11 @@ export class MoveSelectionCommand extends PaintCommand {
   /** 提交时的选区几何（自由格式/反向选择按掩码搬运，不能整框搬） */
   private readonly sel: SelectionSnapshot;
   /** 目标选框（撤销恢复原位选框、重做恢复目标选框） */
-  private readonly dstBox: number[];
+  private readonly target: SelectionSnapshot;
 
   constructor(img: image.PixelMap, sx: number, sy: number, sw: number, sh: number,
     dx: number, dy: number, dw: number, dh: number, rot: number, sel: SelectionSnapshot,
-    dstBox: number[]) {
+    target: SelectionSnapshot) {
     super();
     this.image = img;
     this.sx = sx;
@@ -44,7 +44,7 @@ export class MoveSelectionCommand extends PaintCommand {
     this.dh = dh;
     this.rot = rot;
     this.sel = sel;
-    this.dstBox = dstBox;
+    this.target = target;
     this.label = 'move-selection';
   }
 
@@ -56,7 +56,7 @@ export class MoveSelectionCommand extends PaintCommand {
   apply(): void {
     this.paintPixels();
     // 选框跟随内容：重做回到目标位置（撤销时 revert 会设回原位）
-    paint.setSelectionRect(this.dstBox[0], this.dstBox[1], this.dstBox[2], this.dstBox[3]);
+    this.target.restore();
   }
 
   /** 重放只还原像素，不改选框（否则撤销后选框会被重放改回目标位置） */
@@ -143,17 +143,18 @@ export class MoveSelectionCommand extends PaintCommand {
         data[di + 3] = tmp[ti + 3];
       }
     }
+    rc.ctx.save();
     try {
+      rc.ctx.setTransform(1, 0, 0, 1, 0, 0);
       rc.ctx.putImageData(img, 0, 0);
-    } catch (e2) {
+    } finally {
+      rc.ctx.restore();
     }
   }
 
   revert(): void {
     // 像素回到原位的同时，选框也要回到原位（只重放像素、不动选框会显得「框留在目标处」）
-    paint.setTool(PaintTool.Select);
-    paint.selDrafting = false;
-    paint.setSelectionRect(this.sx, this.sy, this.sw, this.sh);
+    this.sel.restore();
     history.needsReplay = true;
   }
 }
@@ -178,8 +179,8 @@ export class SelectionFloat {
   static transforming: boolean = false;
   /** 抬起时的选区几何快照（提交命令按此掩码擦除原位） */
   static selSnap: SelectionSnapshot | null = null;
-  /** 捕获区域的像素数据（纯平移提交用；putImageData 1:1，避免 drawImage 缩放/空白问题） */
-  static selImg: ImageData | null = null;
+  /** 仅浮动预览使用：原位选中的像素为白色，其余透明。普通矩形无需位图。 */
+  private static sourceMask: image.PixelMap | null = null;
 
   /** 抬起当前选区像素；失败返回 false（此时退化为只移动选框框） */
   static begin(): boolean {
@@ -210,16 +211,18 @@ export class SelectionFloat {
       if (!paint.transparentSelection) {
         SelectionFloat.flattenToWhite(pm);
       }
-      // 自由格式/反向选择：把掩码之外的像素置为透明，搬运时只有选中的像素生效
-      SelectionFloat.selSnap = SelectionSnapshot.capture();
-      if (SelectionFloat.selSnap.path.length >= 6 || SelectionFloat.selSnap.inverted) {
-        SelectionFloat.maskToSelection(pm, SelectionFloat.selSnap);
+      // 同一份原位快照同时决定移走哪些像素和原位露白的形状，不随选框移动。
+      const source = SelectionSnapshot.capture();
+      if (source.path.length >= 6 || source.inverted) {
+        const mask = SelectionFloat.maskToSelection(pm, source);
+        if (mask === null) {
+          // 捕获失败时沿用只移动选框的退路，不能把整个矩形当作选中区域。
+          pm.release().catch(() => {});
+          return false;
+        }
+        SelectionFloat.sourceMask = mask;
       }
-      try {
-        SelectionFloat.selImg = rc.ctx.getImageData(sx / d, sy / d, sw / d, sh / d);
-      } catch (e3) {
-        SelectionFloat.selImg = null;
-      }
+      SelectionFloat.selSnap = source;
       SelectionFloat.image = pm;
       SelectionFloat.srcX = sx;
       SelectionFloat.srcY = sy;
@@ -233,8 +236,7 @@ export class SelectionFloat {
       SelectionFloat.active = true;
       return true;
     } catch (e) {
-      SelectionFloat.image = null;
-      SelectionFloat.active = false;
+      SelectionFloat.reset();
       return false;
     }
   }
@@ -356,11 +358,17 @@ export class SelectionFloat {
       return;
     }
     const z = zoom;
-    // 原位挖白（只有最初抬起的位置会被挖白，反复拖动不会留下新白洞）
-    sc.fillStyle = '#FFFFFF';
-    sc.fillRect(SelectionFloat.srcX * z, SelectionFloat.srcY * z,
-      SelectionFloat.srcW * z, SelectionFloat.srcH * z);
     sc.save();
+    // 原位不参与目标的平移、缩放或旋转；仅普通矩形可以整框填白。
+    const mask = SelectionFloat.sourceMask;
+    if (mask !== null) {
+      sc.drawImage(mask, SelectionFloat.srcX * z, SelectionFloat.srcY * z,
+        SelectionFloat.srcW * z, SelectionFloat.srcH * z);
+    } else {
+      sc.fillStyle = '#FFFFFF';
+      sc.fillRect(SelectionFloat.srcX * z, SelectionFloat.srcY * z,
+        SelectionFloat.srcW * z, SelectionFloat.srcH * z);
+    }
     const bx = paint.selectionActive ? paint.selX : SelectionFloat.srcX + SelectionFloat.dx;
     const by = paint.selectionActive ? paint.selY : SelectionFloat.srcY + SelectionFloat.dy;
     const cx = (bx + SelectionFloat.dstW / 2) * z;
@@ -400,13 +408,16 @@ export class SelectionFloat {
       || SelectionFloat.dstW !== SelectionFloat.srcW || SelectionFloat.dstH !== SelectionFloat.srcH
       || SelectionFloat.rot !== 0;
     if (moved) {
-      history.execute(new MoveSelectionCommand(
+      const command = new MoveSelectionCommand(
         SelectionFloat.image as image.PixelMap,
         SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH,
         SelectionFloat.srcX + dx, SelectionFloat.srcY + dy,
         SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot,
         SelectionFloat.selSnap !== null ? SelectionFloat.selSnap : SelectionSnapshot.capture(),
-        [SelectionFloat.srcX + dx, SelectionFloat.srcY + dy, SelectionFloat.dstW, SelectionFloat.dstH]));
+        SelectionSnapshot.capture());
+      SelectionFloat.reset();
+      history.execute(command);
+      return true;
     }
     SelectionFloat.reset();
     return moved;
@@ -482,6 +493,14 @@ export class SelectionFloat {
     SelectionFloat.reset();
   }
 
+  static cancelTransform(): void {
+    const source = SelectionFloat.selSnap;
+    SelectionFloat.reset();
+    if (source !== null) {
+      source.restore();
+    }
+  }
+
   private static reset(): void {
     SelectionFloat.active = false;
     SelectionFloat.image = null;
@@ -492,38 +511,39 @@ export class SelectionFloat {
     SelectionFloat.rot = 0;
     SelectionFloat.transforming = false;
     SelectionFloat.selSnap = null;
-    SelectionFloat.selImg = null;
+    const mask = SelectionFloat.sourceMask;
+    SelectionFloat.sourceMask = null;
+    if (mask !== null) {
+      mask.release().catch(() => {});
+    }
   }
 
   /**
-   * 把像素图里「不属于选区」的像素置为透明（自由格式多边形/反向选择搬运用）。
-   * 像素图物理尺寸 = 选区包围盒 × density，按文档像素坐标逐点判定。
+   * 抬起时只遍历一次：浮块清掉未选中的像素，原位遮罩只填白选中的像素。
+   * 按提交时相同的像素中心规则取样，不能用浮块的 alpha 推测选区形状。
    */
-  private static maskToSelection(pm: image.PixelMap, sel: SelectionSnapshot): void {
-    if (sel === null || sel.w <= 0 || sel.h <= 0) {
-      return;
-    }
+  private static maskToSelection(pm: image.PixelMap, sel: SelectionSnapshot): image.PixelMap | null {
     try {
-      const info = pm.getImageInfoSync();
-      const pw = info.size.width;
-      const ph = info.size.height;
+      const size = pm.getImageInfoSync().size;
+      const pw = size.width;
+      const ph = size.height;
       const rowBytes = pm.getBytesNumberPerRow();
       const total = pm.getPixelBytesNumber();
-      if (pw <= 0 || ph <= 0 || rowBytes <= 0 || total <= 0) {
-        return;
-      }
-      if (Math.round(rowBytes / pw) !== 4) {
-        return;
+      if (pw <= 0 || ph <= 0 || Math.round(rowBytes / pw) !== 4 || rowBytes < pw * 4 || total < rowBytes * ph) {
+        return null;
       }
       const buf = new ArrayBuffer(total);
       pm.readPixelsToBufferSync(buf);
       const bytes = new Uint8Array(buf);
+      const mask = new Uint32Array(pw * ph);
       for (let y = 0; y < ph; y++) {
         const docY = sel.y + Math.floor(y * sel.h / ph);
         const row = y * rowBytes;
         for (let x = 0; x < pw; x++) {
           const docX = sel.x + Math.floor(x * sel.w / pw);
-          if (!SelectionMask.hit(sel, docX, docY)) {
+          if (SelectionMask.hit(sel, docX, docY)) {
+            mask[y * pw + x] = 0xFFFFFFFF;
+          } else {
             const i = row + x * 4;
             bytes[i] = 0;
             bytes[i + 1] = 0;
@@ -533,7 +553,9 @@ export class SelectionFloat {
         }
       }
       pm.writeBufferToPixelsSync(buf);
+      return image.createPixelMapFromPixelsSync(mask.buffer, { size: size });
     } catch (_e) {
+      return null;
     }
   }
 }

@@ -8,6 +8,7 @@
  */
 import { ToolSession } from '../PaintCommand';
 import { StrokeRenderers } from './RendererRegistry';
+import { drawSelectionOutline } from './SelectionOutline';
 import { SelectionFloat } from '../selection/SelectionFloat';
 import { paint } from '../../model/PaintModel';
 import { display } from '@kit.ArkUI';
@@ -29,6 +30,31 @@ export class Preview {
   private static density: number = 1;
   private static docW: number = 0;
   private static docH: number = 0;
+  /** 与选择工具共用未提交的采样点，不逐帧写入可观察的选区模型。 */
+  private static lasso: number[] | null = null;
+  private static lassoPhase: number = 0;
+
+  /** 正常拖动只描最后一段，画布缩放重绘时再从头描。 */
+  static previewLasso(points: number[]): void {
+    const sc = Preview.screenCtx;
+    if (sc === null) {
+      return;
+    }
+    if (Preview.lasso !== points) {
+      Preview.lasso = points;
+      Preview.render();
+      return;
+    }
+    Preview.lassoPhase = drawSelectionOutline(sc, points, paint.zoom / 100, false,
+      points.length - 4, Preview.lassoPhase);
+  }
+
+  static endLasso(): void {
+    if (Preview.lasso !== null) {
+      Preview.lasso = null;
+      Preview.render();
+    }
+  }
 
   /** 确保预览位图与当前文档同尺寸（文档像素分辨率，与主位图一致） */
   private static ensure(): void {
@@ -49,6 +75,17 @@ export class Preview {
 
   /** 清空预览位图并重绘当前预览笔画 + 浮动选区，然后投屏（含缩放） */
   static render(): void {
+    const sc = Preview.screenCtx;
+    if (sc === null) {
+      return;
+    }
+    const z = paint.zoom / 100;
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.clearRect(0, 0, paint.canvasW * z, paint.canvasH * z);
+    if (Preview.lasso !== null && paint.selDrafting) {
+      Preview.lassoPhase = drawSelectionOutline(sc, Preview.lasso, z, false);
+      return;
+    }
     Preview.ensure();
     const ctx = Preview.ctx;
     if (ctx === null) {
@@ -64,14 +101,7 @@ export class Preview {
     }
     // 浮动选区内容改在屏幕层绘制（见下方 sc 分支），离屏位图上 drawImage 不落地
     // 2) 最近邻投屏（与主画布同一条像素管线）
-    const sc = Preview.screenCtx;
-    if (sc === null) {
-      return;
-    }
-    const z = paint.zoom / 100;
-    sc.setTransform(1, 0, 0, 1, 0, 0);
     sc.imageSmoothingEnabled = false;
-    sc.clearRect(0, 0, w * z, h * z);
     try {
       sc.drawImage(ctx.transferToImageBitmap(), 0, 0, w * z, h * z);
     } catch (e) {

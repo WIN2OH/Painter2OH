@@ -5,6 +5,7 @@
  */
 import { image } from '@kit.ImageKit';
 import { history, PaintCommand, RenderContext } from '../PaintCommand';
+import { SelectionSnapshot } from '../selection/SelectionMask';
 
 export class ImageCommand extends PaintCommand {
   private readonly pixelMap: image.PixelMap;
@@ -12,18 +13,28 @@ export class ImageCommand extends PaintCommand {
   private readonly dy: number;
   private readonly dw: number;
   private readonly dh: number;
+  private readonly selectionBefore: SelectionSnapshot | null;
 
-  constructor(pixelMap: image.PixelMap, dx: number, dy: number, dw: number, dh: number) {
+  constructor(pixelMap: image.PixelMap, dx: number, dy: number, dw: number, dh: number,
+    selectionBefore: SelectionSnapshot | null = null) {
     super();
     this.pixelMap = pixelMap;
     this.dx = dx;
     this.dy = dy;
     this.dw = dw;
     this.dh = dh;
+    this.selectionBefore = selectionBefore;
     this.label = 'image';
   }
 
   apply(): void {
+    this.replayPixels();
+    if (this.selectionBefore !== null) {
+      new SelectionSnapshot(this.dx, this.dy, this.dw, this.dh, [], false).restore();
+    }
+  }
+
+  replayPixels(): void {
     const rc = RenderContext.instance;
     if (rc.ctx !== null) {
       rc.ctx.drawImage(this.pixelMap, this.dx, this.dy, this.dw, this.dh);
@@ -31,6 +42,9 @@ export class ImageCommand extends PaintCommand {
   }
 
   revert(): void {
+    if (this.selectionBefore !== null) {
+      this.selectionBefore.restore();
+    }
     history.needsReplay = true;
   }
 }

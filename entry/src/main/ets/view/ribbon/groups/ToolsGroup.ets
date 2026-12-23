@@ -4,6 +4,7 @@
  * 不显示组名，选定工具后自动收起）。
  */
 import { paint, PaintTool } from '../../../model/PaintModel';
+import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
 import { IconButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 
@@ -14,7 +15,7 @@ struct ToolsGroupBody {
   @Param onClose: () => void = () => {};
 
   private pick(tool: PaintTool): void {
-    paint.setTool(tool);
+    switchPaintTool(tool);
     if (this.inFlyout) {
       this.onClose();
     }

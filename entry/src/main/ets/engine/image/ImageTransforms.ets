@@ -14,6 +14,7 @@ import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { DocumentTransformCommand } from '../commands/DocumentTransformCommand';
 import { SelectionMask } from '../selection/SelectionMask';
+import { settleSelection } from '../selection/SelectionCommands';
 import { PixelShear } from './PixelShear';
 import { PixelRotate } from './PixelRotate';
 import { LengthMetricsUnit } from '@kit.ArkUI';
@@ -21,6 +22,7 @@ import { LengthMetricsUnit } from '@kit.ArkUI';
 export class ImageTransforms {
   /** 读整幅文档像素（无位图/失败返回 null） */
   static docImage(): ImageData | null {
+    settleSelection();
     const ctx = DocumentBitmap.ctx;
     if (ctx === null) {
       return null;

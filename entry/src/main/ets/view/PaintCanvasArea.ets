@@ -12,6 +12,7 @@ import { Preview } from '../engine/render/Preview';
 import { DocumentBitmap } from '../engine/render/DocumentBitmap';
 import { MainCanvas } from '../engine/render/MainCanvas';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
+import { deselect, settleSelection } from '../engine/selection/SelectionCommands';
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
 import { DocumentTransformCommand } from '../engine/commands/DocumentTransformCommand';
 import { VSlider } from './widgets/VSlider';
@@ -506,6 +507,7 @@ export struct PaintCanvasArea {
     this.resizeHandle = -1;
     if (this.canvasResizeW !== paint.canvasW || this.canvasResizeH !== paint.canvasH) {
       // 画布尺寸变化进入历史（可撤销/重做）
+      settleSelection();
       history.execute(new CanvasResizeCommand(paint.canvasW, paint.canvasH, this.canvasResizeW, this.canvasResizeH));
     }
   }
@@ -853,7 +855,7 @@ export struct PaintCanvasArea {
               } else if (this.dragMode === 1 || this.dragMode === 3) {
                 // 取消变换：放弃浮动像素（画布未变）
                 if (this.selResizeFloating) {
-                  SelectionFloat.cancel();
+                  SelectionFloat.cancelTransform();
                   Preview.clear();
                 }
                 this.selResizeFloating = false;
@@ -914,11 +916,7 @@ export struct PaintCanvasArea {
         if (inside) {
           return;
         }
-        if (SelectionFloat.active) {
-          SelectionFloat.cancel();
-          Preview.clear();
-        }
-        paint.clearSelection();
+        deselect();
       })
       .onAreaChange((_oldValue: Area, newValue: Area) => {
         // 视口尺寸上报（查看菜单"适应窗口"缩放用）

@@ -3,11 +3,10 @@
  * - 所有选区都显示包围盒轮廓（白实线打底 + 1px 黑虚线叠加）与句柄/旋转手柄；
  * - 自由格式（套索）额外叠加多边形轮廓；
  * - 反向选择额外在整个画布边缘描一圈相间虚线（表示选区 = 轮廓之外）。
- * 全部用声明式组件绘制（不占手势）：整层 hitTestBehavior(Transparent)，鼠标/触摸穿透到画布。
- *
- * 注意：Path 组件的 commands 会被**归一化到自身包围盒原点**绘制，所以多边形轮廓必须
- * 按自身包围盒单独定位（position = 包围盒左上、commands 用相对坐标），否则会向左上角偏移。
+ * 拖动中的套索由屏幕预览层绘制，松开后在这里显示闭合轮廓。整层事件穿透到画布。
  */
+import { drawSelectionOutline } from '../engine/render/SelectionOutline';
+
 @ComponentV2
 export struct SelectionOverlay {
   @Param active: boolean = false;
@@ -74,29 +73,7 @@ export struct SelectionOverlay {
     if (!this.active || this.drafting || this.selPath.length < 6) {
       return;
     }
-    this.strokePoly(ctx, Color.White, false);
-    this.strokePoly(ctx, Color.Black, true);
-  }
-
-  /** 描一次多边形：虚线（黑）与实线（白）打底，形成黑白相间轮廓 */
-  private strokePoly(ctx: CanvasRenderingContext2D, color: ResourceColor, dashed: boolean): void {
-    const p = this.selPath;
-    ctx.save();
-    ctx.strokeStyle = color as string;
-    ctx.lineWidth = 1;
-    if (dashed) {
-      ctx.setLineDash([4, 4]);
-    } else {
-      ctx.setLineDash([]);
-    }
-    ctx.beginPath();
-    ctx.moveTo(p[0] * this.zoomRatio, p[1] * this.zoomRatio);
-    for (let i = 2; i + 1 < p.length; i += 2) {
-      ctx.lineTo(p[i] * this.zoomRatio, p[i + 1] * this.zoomRatio);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.restore();
+    drawSelectionOutline(ctx, this.selPath, this.zoomRatio, true);
   }
 
   /** 选区几何变化时重绘轮廓（自由格式多边形） */

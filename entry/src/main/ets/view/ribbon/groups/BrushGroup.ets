@@ -4,6 +4,7 @@
  * 弹窗用系统 bindPopup（Placement.Bottom 紧贴箭头，定位由系统管理，无坐标系换算）。
  */
 import { paint, PaintTool, BrushItem, BRUSH_ITEMS } from '../../../model/PaintModel';
+import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
 import { IconButton, GroupCaption, SplitButtonFrame, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { BrushPreview } from '../../widgets/BrushPreview';
@@ -52,7 +53,7 @@ export struct BrushGroup {
 
   private pick(it: BrushItem): void {
     paint.brushKind = it.kind;
-    paint.setTool(PaintTool.Brush);
+    switchPaintTool(PaintTool.Brush);
     this.brushPopup = false;
   }
 
@@ -85,7 +86,7 @@ export struct BrushGroup {
       selected: paint.tool === PaintTool.Brush,
       bare: true,
       onTap: () => {
-        paint.setTool(PaintTool.Brush);
+        switchPaintTool(PaintTool.Brush);
       }
     })
     // 下拉箭头条：点开画笔样式菜单（独立下拉按钮，与选择组同款）

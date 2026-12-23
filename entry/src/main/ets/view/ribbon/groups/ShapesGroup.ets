@@ -4,6 +4,7 @@
  * 一起收进浮层，不显示组名，选定形状 / 改完设置后自动收起；三个下拉在浮层内为二级弹层）。
  */
 import { paint, PaintTool, ShapeItem, SHAPE_ROWS, ShapeFillItem, SHAPE_FILL_ITEMS, SHAPE_OUTLINE_WIDTHS, SHAPE_FILL_SIZES } from '../../../model/PaintModel';
+import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
 import { IconButton, CompactDropButton, DropButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { OutlineFlyoutRow, FillFlyoutRow, SizeFlyoutRow } from './ShapesFlyout';
@@ -27,7 +28,7 @@ struct ShapesGroupBody {
   }
 
   private pickShape(item: ShapeItem): void {
-    paint.setTool(PaintTool.Shape);
+    switchPaintTool(PaintTool.Shape);
     paint.shape = item.shape;
     this.closeAfter();
   }

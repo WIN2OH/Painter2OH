@@ -3,6 +3,7 @@
  */
 import { paint } from '../model/PaintModel';
 import { history } from '../engine/PaintCommand';
+import { stepEditHistory } from '../engine/selection/SelectionCommands';
 import { saveImage } from '../engine/export/ImageSaver';
 import { shareImage } from '../engine/export/ImageSharer';
 import { IconButton, TextMenuButton, VDivider, hostContextOf } from './Common';
@@ -125,7 +126,7 @@ export struct PaintCommandBar {
         btnW: 34,
         btnH: 32,
         disabled: !history.canUndo,
-        onTap: () => history.undo()
+        onTap: () => stepEditHistory(false)
       })
       IconButton({
         icon: $r('app.media.paint_redo'),
@@ -133,7 +134,7 @@ export struct PaintCommandBar {
         btnW: 34,
         btnH: 32,
         disabled: !history.canRedo,
-        onTap: () => history.redo()
+        onTap: () => stepEditHistory(true)
       })
 
       Blank()

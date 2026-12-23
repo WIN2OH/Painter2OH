@@ -10,10 +10,9 @@ import { KeyCode } from '@kit.InputKit';
 import { common } from '@kit.AbilityKit';
 import { UIContext } from '@kit.ArkUI';
 import { paint } from '../../model/PaintModel';
-import { history } from '../PaintCommand';
 import { commitEditingText } from '../tools/TextTool';
 import { SelectionFloat } from '../selection/SelectionFloat';
-import { selectAllPixels } from '../selection/SelectionCommands';
+import { deselect, selectAllPixels, stepEditHistory } from '../selection/SelectionCommands';
 import { SelectionClipboard } from '../selection/SelectionClipboard';
 import { Preview } from '../render/Preview';
 import { requestNewDocument, requestOpenDocument } from '../image/ImageDocument';
@@ -43,16 +42,10 @@ export class KeyboardShortcuts {
   private static handleCtrl(e: KeyEvent, shiftDown: boolean, context: common.UIAbilityContext, ui: UIContext): void {
     switch (e.keyCode) {
       case KeyCode.KEYCODE_Z:
-        SelectionFloat.commitIfActive();
-        if (shiftDown) {
-          history.redo();
-        } else {
-          history.undo();
-        }
+        stepEditHistory(shiftDown);
         break;
       case KeyCode.KEYCODE_Y:
-        SelectionFloat.commitIfActive();
-        history.redo();
+        stepEditHistory(true);
         break;
       case KeyCode.KEYCODE_N:
         requestNewDocument(context);
@@ -112,8 +105,7 @@ export class KeyboardShortcuts {
     if (paint.rotateCustomOpen) { paint.rotateCustomOpen = false; return; }
     if (paint.fullscreen) { AppWindow.setFullscreen(false); return; }
     if (paint.textEditing) { commitEditingText(); return; }
-    if (SelectionFloat.active) { SelectionFloat.cancel(); Preview.clear(); return; }
-    if (SelectionFloat.active) { SelectionFloat.commitIfActive(); Preview.render(); return; }
-    if (paint.selectionActive) { paint.clearSelection(); return; }
+    if (SelectionFloat.active) { SelectionFloat.cancelTransform(); Preview.render(); return; }
+    if (paint.selectionActive) { deselect(); return; }
   }
 }

@@ -14,6 +14,7 @@ export abstract class HistoryCommand {
 
 /** 可撤销命令：一切可撤销操作的 OCP 扩展点（新操作 = 新命令类，不改本文件） */
 export abstract class PaintCommand extends HistoryCommand {
+  readonly modifiesDocument: boolean = true;
   /** 执行（含重做重放：把效果渲染到画布像素，不得再触发通知） */
   abstract apply(): void;
   /** 重建位图时只还原像素；仅改变文档状态的命令应覆盖为空操作。 */
@@ -64,7 +65,7 @@ export class CommandHistory {
     cmd.apply();
     this.undoStack.push(cmd);
     this.redoStack.splice(0, this.redoStack.length);
-    paint.modified = true;
+    if (cmd.modifiesDocument) { paint.modified = true; }
     this.markDirty();
     this.notify();
   }
@@ -73,7 +74,7 @@ export class CommandHistory {
   commitRendered(cmd: PaintCommand): void {
     this.undoStack.push(cmd);
     this.redoStack.splice(0, this.redoStack.length);
-    paint.modified = true;
+    if (cmd.modifiesDocument) { paint.modified = true; }
     this.markDirty();
     this.notify();
   }
@@ -85,7 +86,7 @@ export class CommandHistory {
     }
     (cmd as PaintCommand).revert();
     this.redoStack.push(cmd);
-    paint.modified = true;
+    if ((cmd as PaintCommand).modifiesDocument) { paint.modified = true; }
     this.markDirty();
     this.notify();
   }
@@ -97,7 +98,7 @@ export class CommandHistory {
     }
     (cmd as PaintCommand).apply();
     this.undoStack.push(cmd);
-    paint.modified = true;
+    if ((cmd as PaintCommand).modifiesDocument) { paint.modified = true; }
     this.markDirty();
     this.notify();
   }

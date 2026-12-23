@@ -6,7 +6,7 @@
 import { paint, PaintTool } from '../../../model/PaintModel';
 import { IconButton, GroupCaption, SplitButtonFrame, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN, TEXT_SUB, DIVIDER } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
-import { selectAllPixels, deleteSelectionContent, invertSelection } from '../../../engine/selection/SelectionCommands';
+import { deselect, selectAllPixels, deleteSelectionContent, invertSelection } from '../../../engine/selection/SelectionCommands';
 
 /** 选择菜单行（对齐 UI_Dump\选择.txt：面板 176、行宽 174、图标 20 @x30、文字 @x58、无右侧对勾） */
 @ComponentV2
@@ -111,9 +111,9 @@ export struct SelectGroup {
 
   /** 自由格式（套索）选择：切到选择工具 + 自由格式方式 */
   private pickFree(): void {
+    deselect();
     paint.selectionMode = 1;
     paint.setTool(PaintTool.Select);
-    paint.clearSelection();
     this.selectPopup = false;
   }
 

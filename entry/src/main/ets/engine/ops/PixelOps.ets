@@ -2,13 +2,8 @@
  * 像素操作库：扫描线洪水填充 / 取色（纯函数，无组件依赖）
  * 从 view/PaintCanvasArea.ets 抽出。
  *
- * 位图管线坐标语义（2026-12-15 修正）：
- * getImageData/putImageData 与 getPixelMap 同为 **vp 原生坐标**（忽略 setTransform）。
- * 渲染目标 = 文档位图（物理像素 = 文档像素×density，vp 尺寸 = w/density）——
- * 文档坐标必须除以 density 换算成位图 vp 坐标再取/放像素，否则区域偏移 density 倍
- * （旧代码直传文档坐标：getImageData 被位图边界 clamp 后恰好退化正常，
- * 但 putImageData(0,0) 在大文档上会错位/丢像素，getPixelMap 选区捕获则明确偏移）。
- * seed 坐标同样按返回 ImageData 实际尺寸归一换算，与请求区域无关（自洽）。
+ * getImageData 的读取区域按位图原生 vp 指定，返回物理像素；
+ * ArkUI 离屏画布的 putImageData 写回受当前变换影响，须在单位变换下写回。
  */
 import { DocumentBitmap } from '../render/DocumentBitmap';
 
@@ -18,7 +13,7 @@ export class PixelOps {
   static floodFill(ctx: CanvasRenderer, canvasW: number, canvasH: number,
     x: number, y: number, hex: string, tolerance: number): void {
     try {
-      // 文档像素 → 位图 vp 坐标（getImageData/putImageData 均按 vp 原生坐标）
+      // 文档像素 → 位图 vp 坐标（getImageData 按 vp 读取）
       const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
       const img = ctx.getImageData(0, 0, canvasW / d, canvasH / d);
       const w = img.width;
@@ -112,7 +107,14 @@ export class PixelOps {
           }
         }
       }
-      ctx.putImageData(img, 0, 0);
+      // 与文档变换命令一致：避免文档位图的 1/d 变换把整幅像素缩到左上角。
+      ctx.save();
+      try {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.putImageData(img, 0, 0);
+      } finally {
+        ctx.restore();
+      }
     } catch (e) {
       // 像素访问不可用时忽略填充
     }

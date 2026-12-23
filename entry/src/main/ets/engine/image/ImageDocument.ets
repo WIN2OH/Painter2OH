@@ -55,6 +55,7 @@ function pickOpenZoom(): void {
 
 /** 打开：画布换成图片像素尺寸，清空历史，图片作为基础命令（可撤销） */
 function applyDocument(context: common.Context, img: DecodedImage): void {
+  SelectionFloat.cancel();
   paint.textEditing = false;
   paint.clearSelection();
   resetSaveTarget();
@@ -71,6 +72,7 @@ function applyDocument(context: common.Context, img: DecodedImage): void {
 
 /** 导入：按画布尺寸预缩放，叠加到左上角（可撤销；canvas 尺寸不变） */
 function applyImport(img: DecodedImage): void {
+  SelectionFloat.commitIfActive();
   history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
 }
 

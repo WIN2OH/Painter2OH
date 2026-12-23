@@ -9,7 +9,65 @@
 import { history, PaintCommand, RenderContext } from '../PaintCommand';
 import { paint, PaintTool } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
+import { Preview } from '../render/Preview';
+import { SelectionFloat } from './SelectionFloat';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
+
+class ChangeSelectionCommand extends PaintCommand {
+  readonly modifiesDocument: boolean = false;
+  private readonly before: SelectionSnapshot;
+  private readonly after: SelectionSnapshot;
+
+  constructor(before: SelectionSnapshot, after: SelectionSnapshot) {
+    super();
+    this.before = before;
+    this.after = after;
+    this.label = 'change-selection';
+  }
+
+  apply(): void { this.after.restore(); }
+  revert(): void { this.before.restore(); }
+  replayPixels(): void { }
+}
+
+/** 手势已经更新实时选框，只把收口后的最终几何入栈。 */
+export function recordSelectionChange(before: SelectionSnapshot): void {
+  const after = SelectionSnapshot.capture();
+  if (!before.equals(after)) {
+    history.commitRendered(new ChangeSelectionCommand(before, after));
+  }
+}
+
+export function settleSelection(): void {
+  if (SelectionFloat.active) {
+    SelectionFloat.commit();
+    Preview.render();
+  }
+}
+
+export function deselect(): void {
+  settleSelection();
+  const before = SelectionSnapshot.capture();
+  paint.clearSelection();
+  recordSelectionChange(before);
+}
+
+export function switchPaintTool(tool: PaintTool): void {
+  if (paint.tool === PaintTool.Select && tool !== PaintTool.Select) {
+    deselect();
+  }
+  paint.setTool(tool);
+}
+
+/** 工具栏与快捷键使用同一入口，未落地的变换先入栈再撤销。 */
+export function stepEditHistory(redo: boolean): void {
+  settleSelection();
+  if (redo) {
+    history.redo();
+  } else {
+    history.undo();
+  }
+}
 
 /** 删除选区内容：按掩码把选中像素填白（矩形/自由格式/反向共用同一路径） */
 export class DeleteSelectionCommand extends PaintCommand {
@@ -22,6 +80,11 @@ export class DeleteSelectionCommand extends PaintCommand {
   }
 
   apply(): void {
+    this.replayPixels();
+    this.sel.restore();
+  }
+
+  replayPixels(): void {
     const rc = RenderContext.instance;
     if (rc.ctx === null) {
       return;
@@ -57,28 +120,42 @@ export class DeleteSelectionCommand extends PaintCommand {
         data[i + 3] = 255;
       }
     }
-    rc.ctx.putImageData(img, 0, 0);
+    rc.ctx.save();
+    try {
+      rc.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      rc.ctx.putImageData(img, 0, 0);
+    } finally {
+      rc.ctx.restore();
+    }
   }
 
   revert(): void {
+    this.sel.restore();
     history.needsReplay = true;
   }
 }
 
 /** 全选：切到选择工具并覆盖整个画布（Ctrl+A / 菜单「全选」） */
 export function selectAllPixels(): void {
+  settleSelection();
+  const before = SelectionSnapshot.capture();
   paint.setTool(PaintTool.Select);
   paint.selectionMode = 0;
   paint.setSelectionRect(0, 0, paint.canvasW, paint.canvasH);
+  recordSelectionChange(before);
 }
 
 /** 反向选择（菜单「反向选择」；无选区时无效） */
 export function invertSelection(): void {
+  settleSelection();
+  const before = SelectionSnapshot.capture();
   paint.invertSelection();
+  recordSelectionChange(before);
 }
 
 /** 删除选区内容（历史命令；选区框保留，可继续删除/撤销） */
 export function deleteSelectionContent(): void {
+  settleSelection();
   if (!paint.selectionActive || paint.selW <= 0 || paint.selH <= 0) {
     return;
   }

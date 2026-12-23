@@ -12,10 +12,10 @@
  */
 import { image } from '@kit.ImageKit';
 import { history } from '../PaintCommand';
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { ImageCommand } from '../commands/ImageCommand';
-import { DeleteSelectionCommand } from './SelectionCommands';
+import { DeleteSelectionCommand, settleSelection } from './SelectionCommands';
 import { SelectionSnapshot } from './SelectionMask';
 
 export class SelectionClipboard {
@@ -29,6 +29,7 @@ export class SelectionClipboard {
 
   /** 复制（选区为空则整幅）：返回是否成功 */
   static copy(): boolean {
+    settleSelection();
     const ctx = DocumentBitmap.ctx;
     if (ctx === null) {
       return false;
@@ -84,9 +85,8 @@ export class SelectionClipboard {
     w = Math.max(1, Math.round(w * scale));
     h = Math.max(1, Math.round(h * scale));
     // 粘贴后进入选择工具并框住粘贴结果，方便立即拖动/裁剪（对齐画图体验）
-    history.execute(new ImageCommand(pm, 0, 0, w, h));
-    paint.setTool(PaintTool.Select);
-    paint.setSelectionRect(0, 0, w, h);
+    settleSelection();
+    history.execute(new ImageCommand(pm, 0, 0, w, h, SelectionSnapshot.capture()));
     return true;
   }
 }

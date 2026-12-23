@@ -7,7 +7,7 @@
  *   以免重放时受「当前选区已改变」影响（撤销/重做必须按当时的选区语义还原）；
  * - `buildPath` 只构建文档坐标路径，是否 clip / fill 由调用方决定。
  */
-import { paint } from '../../model/PaintModel';
+import { paint, PaintTool } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 
 /** 选区几何快照（命令保存用；与 PaintState 实时状态解耦） */
@@ -30,8 +30,38 @@ export class SelectionSnapshot {
   }
 
   static capture(): SelectionSnapshot {
+    if (!paint.selectionActive) {
+      return new SelectionSnapshot(0, 0, 0, 0, [], false);
+    }
     return new SelectionSnapshot(paint.selX, paint.selY, paint.selW, paint.selH,
       paint.selPath.slice(), paint.selInverted);
+  }
+
+  equals(other: SelectionSnapshot): boolean {
+    if (this.x !== other.x || this.y !== other.y || this.w !== other.w || this.h !== other.h
+      || this.inverted !== other.inverted || this.path.length !== other.path.length) {
+      return false;
+    }
+    return this.path.every((point: number, i: number): boolean => point === other.path[i]);
+  }
+
+  restore(): void {
+    paint.selDrafting = false;
+    paint.selMoving = false;
+    if (this.w <= 0 || this.h <= 0) {
+      paint.clearSelection();
+      return;
+    }
+    paint.setTool(PaintTool.Select);
+    paint.selectionMode = this.path.length >= 6 ? 1 : 0;
+    paint.selX = this.x;
+    paint.selY = this.y;
+    paint.selW = this.w;
+    paint.selH = this.h;
+    paint.selPath = this.path.slice();
+    paint.selInverted = this.inverted;
+    paint.selectionActive = true;
+    paint.selMaskVersion++;
   }
 
   /** 文档整数像素是否落在本快照语义的选区内 */
