@@ -4,7 +4,7 @@
  * - 选框内按下拖动 = 移动选区内容（像素）：首次移动才捕获像素（浮动选区），松开提交为可撤销命令；
  *   掩码判定按 SelectionMask（自由格式 / 反向选择只搬运真正选中的像素）；
  * - 框外按下 = 取消旧选区并重新框选；框外单击/Esc 取消选区。
- * 选区状态在 paint.selectionActive/selX/selY/selW/selH/selPath/selInverted，覆盖层见 view/SelectionOverlay.ets。
+ * 选区状态在 paint.selectionActive/selX/selY/selW/selH/selPath/selRaster，覆盖层见 view/SelectionOverlay.ets。
  */
 import { ToolEvent, ToolHandler } from './ToolRegistry';
 import { paint } from '../../model/PaintModel';
@@ -16,6 +16,13 @@ import { Preview } from '../render/Preview';
 /** 按下点是否落在当前选区内（矩形/自由格式/反向都按掩码判定） */
 function insideSelection(x: number, y: number): boolean {
   return SelectionMask.contains(x, y);
+}
+
+/** 反选补集的包围盒内按下也按拖动选区处理（孔洞区域不应把操作变成新建选区）。 */
+function insideRasterBounds(x: number, y: number): boolean {
+  return paint.selectionActive && paint.selRaster && paint.selW > 0 && paint.selH > 0
+    && x >= paint.selX && x < paint.selX + paint.selW
+    && y >= paint.selY && y < paint.selY + paint.selH;
 }
 
 export class SelectTool extends ToolHandler {
@@ -38,7 +45,7 @@ export class SelectTool extends ToolHandler {
   private before: SelectionSnapshot = SelectionSnapshot.capture();
 
   onDown(ev: ToolEvent): void {
-    if (insideSelection(ev.x, ev.y)) {
+    if (insideSelection(ev.x, ev.y) || insideRasterBounds(ev.x, ev.y)) {
       this.moving = true;
       this.dragging = false;
       this.freeDrawing = false;
@@ -78,15 +85,13 @@ export class SelectTool extends ToolHandler {
           this.frameOnly = true;
         }
       }
-      // 目标位置先夹到画布内（与 paint.moveSelectionTo 同一规则），选框与内容共用同一个点：
-      // 否则越界拖动时选框停在边缘、内容继续跟手，两者错位（用户实测：内容跑到选框外）。
+      // 浮块允许越界；像素捕获失败时没有可拖回的浮块，仅移动画布内选框。
       paint.selMoving = true;
-      const cx = Math.max(0, Math.min(paint.canvasW - paint.selW, Math.floor(nx)));
-      const cy = Math.max(0, Math.min(paint.canvasH - paint.selH, Math.floor(ny)));
+      paint.moveSelectionTo(this.floating ? nx : Math.max(0, Math.min(paint.canvasW - paint.selW, nx)),
+        this.floating ? ny : Math.max(0, Math.min(paint.canvasH - paint.selH, ny)));
       if (this.floating) {
-        SelectionFloat.moveTo(cx, cy);
+        SelectionFloat.moveTo(paint.selX, paint.selY);
       }
-      paint.moveSelectionTo(cx, cy);
       Preview.render();
       return;
     }

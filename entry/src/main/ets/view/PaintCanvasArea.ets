@@ -12,6 +12,7 @@ import { Preview } from '../engine/render/Preview';
 import { DocumentBitmap } from '../engine/render/DocumentBitmap';
 import { MainCanvas } from '../engine/render/MainCanvas';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
+import { SelectionMask, SelectionSnapshot } from '../engine/selection/SelectionMask';
 import { deselect, settleSelection } from '../engine/selection/SelectionCommands';
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
 import { DocumentTransformCommand } from '../engine/commands/DocumentTransformCommand';
@@ -44,6 +45,7 @@ export struct PaintCanvasArea {
   /** 当前滚动偏移（vp），由 Scroller 同步 */
   @Local private offX: number = 0;
   @Local private offY: number = 0;
+  private outsideSelectionDrag: boolean = false;
   /** 上一次画布内容尺寸（vp）：缩放或图像尺寸变化后把画布重新居中 */
   private lastContentW: number = paint.canvasW * paint.zoom / 100;
   private lastContentH: number = paint.canvasH * paint.zoom / 100;
@@ -70,6 +72,8 @@ export struct PaintCanvasArea {
   private resizeBaseH: number = 0;
   /** 选区缩放是否已抬起像素（首次拖动捕获，缩放的是内容而非只缩框） */
   private selResizeFloating: boolean = false;
+  /** 补集选区手柄缩放时的源形状（非补集为 null） */
+  private resizeBaseSel: SelectionSnapshot | null = null;
   /** 旋转起始角（按下点相对选区中心）与按下时累计角 */
   private rotStartAngle: number = 0;
   private rotBaseAngle: number = 0;
@@ -310,7 +314,12 @@ export struct PaintCanvasArea {
 
   /** 旋转手柄位置（画布逻辑坐标：选框上缘正中外 14 逻辑像素，覆盖层 28vp 圆钮折算） */
   private selectionRotateHandlePoint(): number[] {
-    return [paint.selX + paint.selW / 2, paint.selY - 14 / this.scaleFactor()];
+    const z = this.scaleFactor();
+    // 与覆盖层同一规则：贴近画布上缘时圆钮移到框内 4..26vp（中心 15vp）。
+    const cy = paint.selY * z - 28 < 0
+      ? paint.selY + 15 / z
+      : paint.selY - 17 / z;
+    return [paint.selX + paint.selW / 2, cy];
   }
 
   /** 画布 8 个缩放句柄的位置（画布逻辑坐标；显示在画布边框上） */
@@ -352,6 +361,7 @@ export struct PaintCanvasArea {
         this.resizeBaseY = paint.selY;
         this.resizeBaseW = paint.selW;
         this.resizeBaseH = paint.selH;
+        this.resizeBaseSel = paint.selRaster ? SelectionSnapshot.capture() : null;
         // 缩放内容：先抬起像素（失败退化为只缩选框框）
         this.selResizeFloating = SelectionFloat.begin();
         SelectionFloat.transforming = this.selResizeFloating;
@@ -430,7 +440,14 @@ export struct PaintCanvasArea {
     y0 = Math.max(0, Math.min(paint.canvasH - 2, y0));
     x1 = Math.max(x0 + 2, Math.min(paint.canvasW, x1));
     y1 = Math.max(y0 + 2, Math.min(paint.canvasH, y1));
-    paint.setSelectionRect(x0, y0, x1 - x0, y1 - y0);
+    if (this.resizeBaseSel !== null && this.resizeBaseSel.raster) {
+      const scaled = this.resizeBaseSel.scaledTo(x0, y0, x1 - x0, y1 - y0);
+      if (scaled.w > 0 && scaled.h > 0) {
+        paint.setRasterSelection(scaled.x, scaled.y, scaled.w, scaled.h, scaled.rowOffsets, scaled.runs);
+      }
+    } else {
+      paint.setSelectionRect(x0, y0, x1 - x0, y1 - y0);
+    }
     if (this.selResizeFloating) {
       // 内容跟随选框缩放（目标矩形 = 新选框）
       SelectionFloat.scaleTo(paint.selW, paint.selH);
@@ -516,11 +533,27 @@ export struct PaintCanvasArea {
   private commitSelectionTransform(): void {
     this.dragMode = 0;
     this.resizeHandle = -1;
+    this.resizeBaseSel = null;
     if (this.selResizeFloating) {
       this.selResizeFloating = false;
       SelectionFloat.commit();
       Preview.clear();
     }
+  }
+
+  /** 画布外的选框仍可从工作区抓回；将视口位置转换为有符号文档坐标。 */
+  private viewportPoint(x: number, y: number): ToolEvent {
+    // 首次布局时缓存的居中滚动值可能尚未归零；未溢出的轴只按实际视口居中。
+    const offset = this.scroller.currentOffset();
+    const spareW = paint.viewportW - this.contentW();
+    const spareH = paint.viewportH - this.contentH();
+    const left = DECOR_PAD + (spareW >= 0 ? spareW / 2 : -offset.xOffset);
+    const top = DECOR_PAD + (spareH >= 0 ? spareH / 2 : -offset.yOffset);
+    return this.logical(x - left, y - top);
+  }
+
+  private outsideCanvas(ev: ToolEvent): boolean {
+    return ev.x < 0 || ev.y < 0 || ev.x >= paint.canvasW || ev.y >= paint.canvasH;
   }
 
   /** 画布控制柄在 Scroll 视口内的位置（vp，画布完整显示时才有效；柄在画布外侧） */
@@ -638,7 +671,9 @@ export struct PaintCanvasArea {
             selW: paint.selW,
             selH: paint.selH,
             selPath: paint.selPath,
-            inverted: paint.selInverted,
+            selRaster: paint.selRaster,
+            rowOffsets: paint.selRowOffsets,
+            runs: paint.selRuns,
             maskVersion: paint.selMaskVersion,
             canvasW: paint.canvasW,
             canvasH: paint.canvasH,
@@ -882,13 +917,35 @@ export struct PaintCanvasArea {
       .onDidScroll(() => this.syncOffset())
       // 画布控制柄完整显示在画布外侧（父 Stack 命中不到），在 Scroll 层用原始触摸事件接管拖动
       .onTouch((e: TouchEvent) => {
+        if (this.outsideSelectionDrag && (e.type === TouchType.Up || e.type === TouchType.Cancel)) {
+          this.outsideSelectionDrag = false;
+          ToolRegistry.handlerOf(PaintTool.Select).onUp(new ToolEvent(this.lastDocX, this.lastDocY));
+          return;
+        }
         if (e.touches.length === 0) {
           return;
         }
         const t = e.touches[0];
         if (e.type === TouchType.Down) {
+          if (SelectionFloat.active && paint.tool === PaintTool.Select && !paint.selMoving) {
+            const ev = this.viewportPoint(t.x, t.y);
+            if (this.outsideCanvas(ev) && SelectionMask.contains(ev.x, ev.y)) {
+              this.outsideSelectionDrag = true;
+              this.lastDocX = ev.x;
+              this.lastDocY = ev.y;
+              ToolRegistry.current().onDown(ev);
+              return;
+            }
+          }
           this.tryBeginCanvasHandleTouch(t.x, t.y);
         } else if (e.type === TouchType.Move) {
+          if (this.outsideSelectionDrag) {
+            const ev = this.viewportPoint(t.x, t.y);
+            this.lastDocX = ev.x;
+            this.lastDocY = ev.y;
+            ToolRegistry.handlerOf(PaintTool.Select).onMove(ev);
+            return;
+          }
           if (this.dragMode === 2) {
             this.updateCanvasResizeFromScroll(t.x, t.y);
           }
@@ -898,22 +955,13 @@ export struct PaintCanvasArea {
           }
         }
       })
-      // 点画布外空白区：自动取消选区（原版行为）。
-      // 仅在画布完整小于视口（无滚动、画布居中）时存在「空白区」，按居中矩形判断即可，
-      // 不依赖滚动偏移/全局坐标，避免滚动后坐标失效。
+      // 点工作区空白处放下选区；越界选框自身仍能被抓回。
       .onClick((e: ClickEvent) => {
         if (!paint.selectionActive && !SelectionFloat.active) {
           return;
         }
-        const cw = paint.canvasW * paint.zoom / 100;
-        const ch = paint.canvasH * paint.zoom / 100;
-        if (cw > paint.viewportW || ch > paint.viewportH) {
-          return;
-        }
-        const left = (paint.viewportW - cw) / 2;
-        const top = (paint.viewportH - ch) / 2;
-        const inside = e.x >= left && e.x <= left + cw && e.y >= top && e.y <= top + ch;
-        if (inside) {
+        const ev = this.viewportPoint(e.x, e.y);
+        if (!this.outsideCanvas(ev) || (SelectionFloat.active && SelectionMask.contains(ev.x, ev.y))) {
           return;
         }
         deselect();

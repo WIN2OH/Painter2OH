@@ -5,7 +5,7 @@
  * - 反向选择额外在整个画布边缘描一圈相间虚线（表示选区 = 轮廓之外）。
  * 拖动中的套索由屏幕预览层绘制，松开后在这里显示闭合轮廓。整层事件穿透到画布。
  */
-import { drawSelectionOutline } from '../engine/render/SelectionOutline';
+import { drawRasterOutline, drawSelectionOutline } from '../engine/render/SelectionOutline';
 
 @ComponentV2
 export struct SelectionOverlay {
@@ -18,8 +18,10 @@ export struct SelectionOverlay {
   @Param selH: number = 0;
   /** 自由格式顶点（扁平 x,y，文档坐标）；空 = 矩形选区 */
   @Param selPath: number[] = [];
-  /** 反向选择：画布边缘也描一圈虚线 */
-  @Param inverted: boolean = false;
+  /** 反向选择生成的实际补集（逐行区间） */
+  @Param selRaster: boolean = false;
+  @Param rowOffsets: number[] = [];
+  @Param runs: number[] = [];
   /** 选区几何版本（几何不变但语义变化时强制重绘，如反选） */
   @Param maskVersion: number = 0;
   /** 画布文档尺寸（反向选择时描画布边框用） */
@@ -30,6 +32,12 @@ export struct SelectionOverlay {
 
   private px(v: number): number {
     return v * this.zoomRatio;
+  }
+
+  /** 选框贴近画布上缘时把旋转按钮放到框内，否则它落在父容器外收不到触摸。 */
+  private rotateHandleY(): number {
+    const above = this.px(this.selY) - 28;
+    return above < 0 ? this.px(this.selY) + 4 : above;
   }
 
   /** 多边形顶点包围盒（文档坐标）：[minX, minY, w, h] */
@@ -70,14 +78,18 @@ export struct SelectionOverlay {
     const w = this.px(this.canvasW);
     const h = this.px(this.canvasH);
     ctx.clearRect(0, 0, Math.max(1, w), Math.max(1, h));
-    if (!this.active || this.drafting || this.selPath.length < 6) {
+    if (!this.active || this.drafting) {
       return;
     }
-    drawSelectionOutline(ctx, this.selPath, this.zoomRatio, true);
+    if (this.selRaster) {
+      drawRasterOutline(ctx, this.selX, this.selY, this.selW, this.selH, this.rowOffsets, this.runs, this.zoomRatio);
+    } else if (this.selPath.length >= 6) {
+      drawSelectionOutline(ctx, this.selPath, this.zoomRatio, true);
+    }
   }
 
   /** 选区几何变化时重绘轮廓（自由格式多边形） */
-  @Monitor('selPath', 'maskVersion', 'zoomRatio', 'active', 'drafting', 'selX', 'selY', 'selW', 'selH')
+  @Monitor('selPath', 'selRaster', 'rowOffsets', 'runs', 'maskVersion', 'zoomRatio', 'active', 'drafting', 'selX', 'selY', 'selW', 'selH')
   onGeomChanged(): void {
     this.drawOutline();
   }
@@ -112,25 +124,12 @@ export struct SelectionOverlay {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      // 反向选择：整幅画布边缘的相间虚线（白底 + 黑虚线）
-      if (this.active && this.inverted && this.canvasW > 0 && this.canvasH > 0) {
-        Column()
-          .width(this.px(this.canvasW))
-          .height(this.px(this.canvasH))
-          .border({ width: 1, color: Color.White })
-          .position({ x: 0, y: 0 })
-        Column()
-          .width(this.px(this.canvasW))
-          .height(this.px(this.canvasH))
-          .border({ width: 1, color: Color.Black, style: BorderStyle.Dashed })
-          .position({ x: 0, y: 0 })
-      }
       if (this.active && this.selW > 0 && this.selH > 0) {
         // 包围盒轮廓：矩形与自由格式都显示（自由格式下它是选区范围/句柄基准）
         this.boxOutline()
 
         // 自由格式：叠加多边形轮廓（Canvas 命令式绘制；拖动中不画，避免遮挡预览）
-        if (this.selPath.length >= 6 && !this.drafting) {
+        if (!this.drafting && (this.selRaster || this.selPath.length >= 6)) {
           this.polyOutline()
         }
 
@@ -197,7 +196,7 @@ export struct SelectionOverlay {
           .height(22)
           .borderRadius(11)
           .backgroundColor(Color.White)
-          .position({ x: this.px(this.selX + this.selW / 2) - 11, y: this.px(this.selY) - 28 })
+          .position({ x: this.px(this.selX + this.selW / 2) - 11, y: this.rotateHandleY() })
         }
       }
     }

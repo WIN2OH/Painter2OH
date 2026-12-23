@@ -171,7 +171,6 @@ export struct SelectGroup {
         icon: $r('app.media.paint_invert_selection'),
         label: '反向选择',
         disabled: !paint.selectionActive,
-        selected: paint.selInverted,
         onTap: () => {
           invertSelection();
           this.selectPopup = false;

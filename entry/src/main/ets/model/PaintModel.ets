@@ -243,8 +243,10 @@ export class PaintState {
    */
   @Trace selectionMode: number = 0;
   @Trace selPath: number[] = [];
-  /** 反向选择：选区 = 当前几何之外的全部画布 */
-  @Trace selInverted: boolean = false;
+  /** 反向选择生成的实际补集：每行若干 [left,right) 区间（本地坐标）。 */
+  @Trace selRaster: boolean = false;
+  @Trace selRowOffsets: number[] = [];
+  @Trace selRuns: number[] = [];
   /** 选区几何版本号（几何未变的语义变化如反选也自增，供覆盖层重绘） */
   @Trace selMaskVersion: number = 0;
   /** 透明选择（菜单勾选项）：选区内容保留透明背景；当前仅记录状态，透明语义随浮动选区后续实现 */
@@ -270,7 +272,9 @@ export class PaintState {
     this.selW = ww;
     this.selH = hh;
     this.selPath = [];
-    this.selInverted = false;
+    this.selRaster = false;
+    this.selRowOffsets = [];
+    this.selRuns = [];
     this.selectionActive = true;
   }
 
@@ -325,31 +329,24 @@ export class PaintState {
     this.selW = x1 - x0;
     this.selH = y1 - y0;
     this.selPath = clamped;
-    this.selInverted = false;
+    this.selRaster = false;
+    this.selRowOffsets = [];
+    this.selRuns = [];
     this.selectionActive = true;
   }
 
-  /** 反向选择（无选区时无效）：选区 = 几何之外的全部画布 */
-  invertSelection(): void {
-    if (!this.selectionActive) {
-      return;
-    }
-    this.selInverted = !this.selInverted;
-    this.selMaskVersion++;
-  }
-
-  /** 只移动选区位置（不改变尺寸，用于拖动选区框） */
+  /** 移动保留完整几何，允许浮块越界；初次框选仍由 setSelectionRect 限制在画布内。 */
   moveSelectionTo(x: number, y: number): void {
     if (!this.selectionActive) {
       return;
     }
-    const nx = Math.max(0, Math.min(this.canvasW - this.selW, Math.floor(x)));
-    const ny = Math.max(0, Math.min(this.canvasH - this.selH, Math.floor(y)));
+    const nx = Math.floor(x);
+    const ny = Math.floor(y);
     const dx = nx - this.selX;
     const dy = ny - this.selY;
     this.selX = nx;
     this.selY = ny;
-    if (this.selPath.length >= 6) {
+    if (!this.selRaster && this.selPath.length >= 6) {
       const moved: number[] = [];
       for (let i = 0; i + 1 < this.selPath.length; i += 2) {
         moved.push(this.selPath[i] + dx);
@@ -359,6 +356,21 @@ export class PaintState {
     }
   }
 
+  /** 手柄缩放补集选区：保持逐行区间形状，只替换几何。 */
+  setRasterSelection(x: number, y: number, w: number, h: number,
+    rowOffsets: number[], runs: number[]): void {
+    this.selX = Math.floor(x);
+    this.selY = Math.floor(y);
+    this.selW = Math.max(1, Math.floor(w));
+    this.selH = Math.max(1, Math.floor(h));
+    this.selPath = [];
+    this.selRaster = true;
+    this.selRowOffsets = rowOffsets;
+    this.selRuns = runs;
+    this.selectionActive = true;
+    this.selMaskVersion++;
+  }
+
   clearSelection(): void {
     const wasActive = this.selectionActive;
     this.selectionActive = false;
@@ -366,7 +378,9 @@ export class PaintState {
     this.selW = 0;
     this.selH = 0;
     this.selPath = [];
-    this.selInverted = false;
+    this.selRaster = false;
+    this.selRowOffsets = [];
+    this.selRuns = [];
     if (wasActive) {
       this.selMaskVersion++;
     }

@@ -63,6 +63,8 @@ export class ImageTransforms {
 
   /** 裁剪到选区包围盒（无选区 = 无操作） */
   static crop(): boolean {
+    // 先落地，避免用越界前的宽高裁到未选中的相邻内容。
+    settleSelection();
     if (!SelectionMask.active()) {
       return false;
     }

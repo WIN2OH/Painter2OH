@@ -101,11 +101,11 @@ export class DeleteSelectionCommand extends PaintCommand {
     const w = img.width;
     const h = img.height;
     const data = img.data;
-    // 只遍历选区包围盒（反向选择需要整幅，故按 inverted 决定范围）
-    const x0 = this.sel.inverted ? 0 : Math.max(0, this.sel.x);
-    const y0 = this.sel.inverted ? 0 : Math.max(0, this.sel.y);
-    const x1 = this.sel.inverted ? docW : Math.min(docW, this.sel.x + this.sel.w);
-    const y1 = this.sel.inverted ? docH : Math.min(docH, this.sel.y + this.sel.h);
+    // 选区快照的包围盒始终是实际范围；反向选择已转换成补集范围。
+    const x0 = Math.max(0, this.sel.x);
+    const y0 = Math.max(0, this.sel.y);
+    const x1 = Math.min(docW, this.sel.x + this.sel.w);
+    const y1 = Math.min(docH, this.sel.y + this.sel.h);
     for (let y = y0; y < y1; y++) {
       const iy = Math.floor(y * h / docH);
       for (let x = x0; x < x1; x++) {
@@ -145,11 +145,15 @@ export function selectAllPixels(): void {
   recordSelectionChange(before);
 }
 
-/** 反向选择（菜单「反向选择」；无选区时无效） */
+/** 反向选择：把当前选区实际换成画布内的补集（动作本身可撤销，不保留开关状态）。 */
 export function invertSelection(): void {
+  if (!paint.selectionActive) {
+    return;
+  }
   settleSelection();
   const before = SelectionSnapshot.capture();
-  paint.invertSelection();
+  const after = before.complement();
+  after.restore();
   recordSelectionChange(before);
 }
 

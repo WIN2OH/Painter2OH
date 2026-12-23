@@ -72,7 +72,7 @@ export class MoveSelectionCommand extends PaintCommand {
     // 简单矩形选区：沿用历史验证可靠的「原位 fillRect 擦白 + drawImage 贴图」路径。
     // （2026-12-17 实测：把擦白换成 getImageData/putImageData 后，紧随其后的 drawImage 不再落地，
     //   目标区变空白；矩形场景无需像素级擦除，直接走旧路径最稳。）
-    if (this.sel.path.length < 6 && !this.sel.inverted) {
+    if (!this.sel.raster && this.sel.path.length < 6) {
       rc.ctx.fillStyle = '#FFFFFF';
       rc.ctx.fillRect(this.sx, this.sy, this.sw, this.sh);
       rc.ctx.save();
@@ -89,7 +89,7 @@ export class MoveSelectionCommand extends PaintCommand {
       rc.ctx.restore();
       return;
     }
-    // 自由格式/反向：按掩码逐像素搬运（整幅读写，getImageData/putImageData）
+    // 自由格式/反向：按掩码取出源像素，再按目标矩形做缩放/旋转变换后写回。
     const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
     const docW = Math.max(1, Math.round(paint.canvasW));
     const docH = Math.max(1, Math.round(paint.canvasH));
@@ -104,7 +104,57 @@ export class MoveSelectionCommand extends PaintCommand {
     const data = img.data;
     const sw = this.sw;
     const sh = this.sh;
-    const tmp = new Uint8ClampedArray(sw * sh * 4);
+    // 纯平移仍走此前验证过的逐像素搬运，避免缩放/旋转的整幅反解影响普通拖动。
+    if (this.rot === 0 && this.dw === sw && this.dh === sh) {
+      const tmp = new Uint8ClampedArray(sw * sh * 4);
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          if (!SelectionMask.hit(this.sel, this.sx + x, this.sy + y)) {
+            continue;
+          }
+          const si = ((this.sy + y) * w + (this.sx + x)) * 4;
+          const ti = (y * sw + x) * 4;
+          tmp[ti] = data[si];
+          tmp[ti + 1] = data[si + 1];
+          tmp[ti + 2] = data[si + 2];
+          tmp[ti + 3] = data[si + 3];
+          data[si] = 255;
+          data[si + 1] = 255;
+          data[si + 2] = 255;
+          data[si + 3] = 255;
+        }
+      }
+      for (let y = 0; y < sh; y++) {
+        const ty = this.dy + y;
+        if (ty < 0 || ty >= h) {
+          continue;
+        }
+        for (let x = 0; x < sw; x++) {
+          const tx = this.dx + x;
+          if (tx < 0 || tx >= w) {
+            continue;
+          }
+          const ti = (y * sw + x) * 4;
+          if (tmp[ti + 3] === 0) {
+            continue;
+          }
+          const di = (ty * w + tx) * 4;
+          data[di] = tmp[ti];
+          data[di + 1] = tmp[ti + 1];
+          data[di + 2] = tmp[ti + 2];
+          data[di + 3] = tmp[ti + 3];
+        }
+      }
+      rc.ctx.save();
+      try {
+        rc.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        rc.ctx.putImageData(img, 0, 0);
+      } finally {
+        rc.ctx.restore();
+      }
+      return;
+    }
+    const srcBuf = new Uint8ClampedArray(sw * sh * 4);
     for (let y = 0; y < sh; y++) {
       for (let x = 0; x < sw; x++) {
         if (!SelectionMask.hit(this.sel, this.sx + x, this.sy + y)) {
@@ -112,35 +162,41 @@ export class MoveSelectionCommand extends PaintCommand {
         }
         const si = ((this.sy + y) * w + (this.sx + x)) * 4;
         const ti = (y * sw + x) * 4;
-        tmp[ti] = data[si];
-        tmp[ti + 1] = data[si + 1];
-        tmp[ti + 2] = data[si + 2];
-        tmp[ti + 3] = data[si + 3];
+        srcBuf[ti] = data[si];
+        srcBuf[ti + 1] = data[si + 1];
+        srcBuf[ti + 2] = data[si + 2];
+        srcBuf[ti + 3] = data[si + 3];
         data[si] = 255;
         data[si + 1] = 255;
         data[si + 2] = 255;
         data[si + 3] = 255;
       }
     }
-    for (let y = 0; y < sh; y++) {
-      const ty = this.dy + y;
-      if (ty < 0 || ty >= h) {
-        continue;
-      }
-      for (let x = 0; x < sw; x++) {
-        const tx = this.dx + x;
-        if (tx < 0 || tx >= w) {
+    const cos = Math.cos(this.rot);
+    const sin = Math.sin(this.rot);
+    const cx = this.dx + this.dw / 2;
+    const cy = this.dy + this.dh / 2;
+    const scaleX = sw / Math.max(1, this.dw);
+    const scaleY = sh / Math.max(1, this.dh);
+    for (let gy = 0; gy < h; gy++) {
+      const v = gy + 0.5 - cy;
+      for (let gx = 0; gx < w; gx++) {
+        const u = gx + 0.5 - cx;
+        // 顺时针正角旋转的逆向采样（与 PixelRotate 同一公式），再映射回源像素网格。
+        const lx = Math.round((u * cos + v * sin) * scaleX + sw / 2 - 0.5);
+        const ly = Math.round((-u * sin + v * cos) * scaleY + sh / 2 - 0.5);
+        if (lx < 0 || ly < 0 || lx >= sw || ly >= sh) {
           continue;
         }
-        const ti = (y * sw + x) * 4;
-        if (tmp[ti + 3] === 0) {
+        const ti = (ly * sw + lx) * 4;
+        if (srcBuf[ti + 3] === 0) {
           continue;
         }
-        const di = (ty * w + tx) * 4;
-        data[di] = tmp[ti];
-        data[di + 1] = tmp[ti + 1];
-        data[di + 2] = tmp[ti + 2];
-        data[di + 3] = tmp[ti + 3];
+        const di = (gy * w + gx) * 4;
+        data[di] = srcBuf[ti];
+        data[di + 1] = srcBuf[ti + 1];
+        data[di + 2] = srcBuf[ti + 2];
+        data[di + 3] = srcBuf[ti + 3];
       }
     }
     rc.ctx.save();
@@ -213,7 +269,7 @@ export class SelectionFloat {
       }
       // 同一份原位快照同时决定移走哪些像素和原位露白的形状，不随选框移动。
       const source = SelectionSnapshot.capture();
-      if (source.path.length >= 6 || source.inverted) {
+      if (source.path.length >= 6 || source.raster) {
         const mask = SelectionFloat.maskToSelection(pm, source);
         if (mask === null) {
           // 捕获失败时沿用只移动选框的退路，不能把整个矩形当作选中区域。
@@ -320,7 +376,7 @@ export class SelectionFloat {
       return;
     }
     if (SelectionFloat.selSnap !== null && SelectionFloat.selSnap.path.length < 6
-      && !SelectionFloat.selSnap.inverted) {
+      && !SelectionFloat.selSnap.raster) {
       // 矩形：原位填白 + 目标贴图（历史验证可靠）
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH);
@@ -400,8 +456,7 @@ export class SelectionFloat {
       SelectionFloat.reset();
       return false;
     }
-    // 目标位置以「当前选框」为准（选框是用户看到的基准），避免拖动过程中
-    // dx/dy 与 paint.selX/Y 因夹取规则差异而发散。
+    // 渲染保留未裁切的坐标和尺寸（包括负坐标），只有落地后的选框取画布交集。
     const dx = paint.selectionActive ? paint.selX - SelectionFloat.srcX : SelectionFloat.dx;
     const dy = paint.selectionActive ? paint.selY - SelectionFloat.srcY : SelectionFloat.dy;
     const moved = dx !== 0 || dy !== 0
@@ -414,7 +469,7 @@ export class SelectionFloat {
         SelectionFloat.srcX + dx, SelectionFloat.srcY + dy,
         SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot,
         SelectionFloat.selSnap !== null ? SelectionFloat.selSnap : SelectionSnapshot.capture(),
-        SelectionSnapshot.capture());
+        SelectionSnapshot.capture().clippedToCanvas());
       SelectionFloat.reset();
       history.execute(command);
       return true;

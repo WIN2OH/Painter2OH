@@ -16,7 +16,7 @@ import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { ImageCommand } from '../commands/ImageCommand';
 import { DeleteSelectionCommand, settleSelection } from './SelectionCommands';
-import { SelectionSnapshot } from './SelectionMask';
+import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 
 export class SelectionClipboard {
   private static pm: image.PixelMap | null = null;
@@ -29,7 +29,12 @@ export class SelectionClipboard {
 
   /** 复制（选区为空则整幅）：返回是否成功 */
   static copy(): boolean {
+    const hadSelection = paint.selectionActive;
     settleSelection();
+    if (hadSelection && !paint.selectionActive) {
+      // 整块移出画布后没有可复制的交集，不应退回到复制整幅。
+      return false;
+    }
     const ctx = DocumentBitmap.ctx;
     if (ctx === null) {
       return false;
@@ -48,7 +53,11 @@ export class SelectionClipboard {
       h = Math.max(1, Math.min(docH - y, Math.round(paint.selH)));
     }
     try {
-      SelectionClipboard.pm = ctx.getPixelMap(x / d, y / d, w / d, h / d);
+      const pm = ctx.getPixelMap(x / d, y / d, w / d, h / d);
+      if (paint.selRaster) {
+        SelectionClipboard.maskToSelection(pm, SelectionSnapshot.capture());
+      }
+      SelectionClipboard.pm = pm;
       SelectionClipboard.w = w;
       SelectionClipboard.h = h;
       paint.clipboardHas = true;
@@ -88,5 +97,38 @@ export class SelectionClipboard {
     settleSelection();
     history.execute(new ImageCommand(pm, 0, 0, w, h, SelectionSnapshot.capture()));
     return true;
+  }
+
+  /** 反向选择复制时只保留补集范围内的像素，其余置透明。 */
+  private static maskToSelection(pm: image.PixelMap, sel: SelectionSnapshot): void {
+    try {
+      const info = pm.getImageInfoSync();
+      const pw = info.size.width;
+      const ph = info.size.height;
+      const rowBytes = pm.getBytesNumberPerRow();
+      const total = pm.getPixelBytesNumber();
+      if (pw <= 0 || ph <= 0 || rowBytes < pw * 4 || total < rowBytes * ph) {
+        return;
+      }
+      const buf = new ArrayBuffer(total);
+      pm.readPixelsToBufferSync(buf);
+      const bytes = new Uint8Array(buf);
+      for (let y = 0; y < ph; y++) {
+        const docY = sel.y + Math.floor(y * sel.h / ph);
+        const row = y * rowBytes;
+        for (let x = 0; x < pw; x++) {
+          const docX = sel.x + Math.floor(x * sel.w / pw);
+          if (!SelectionMask.hit(sel, docX, docY)) {
+            const i = row + x * 4;
+            bytes[i] = 0;
+            bytes[i + 1] = 0;
+            bytes[i + 2] = 0;
+            bytes[i + 3] = 0;
+          }
+        }
+      }
+      pm.writeBufferToPixelsSync(buf);
+    } catch (_e) {
+    }
   }
 }
