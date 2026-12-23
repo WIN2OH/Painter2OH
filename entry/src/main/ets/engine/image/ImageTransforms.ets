@@ -13,10 +13,12 @@ import { history } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { DocumentTransformCommand } from '../commands/DocumentTransformCommand';
-import { SelectionMask } from '../selection/SelectionMask';
+import { SelectionTransformCommand } from '../commands/SelectionTransformCommand';
+import { SelectionMask, SelectionSnapshot } from '../selection/SelectionMask';
 import { settleSelection } from '../selection/SelectionCommands';
 import { PixelShear } from './PixelShear';
 import { PixelRotate } from './PixelRotate';
+import { SelectionPixelTransform, SelectionTransformResult } from './SelectionPixelTransform';
 import { LengthMetricsUnit } from '@kit.ArkUI';
 
 export class ImageTransforms {
@@ -58,6 +60,20 @@ export class ImageTransforms {
       return false;
     }
     history.execute(new DocumentTransformCommand(img, oldW, oldH, newW, newH, label));
+    return true;
+  }
+
+  /** 提交选区级变换（画布尺寸不变，选区随实际内容更新）。 */
+  private static commitSelection(sel: SelectionSnapshot,
+    result: SelectionTransformResult | null, label: string): boolean {
+    if (result === null) {
+      return false;
+    }
+    const img = ImageTransforms.blank(result.width, result.height, result.pixels);
+    if (img === null) {
+      return false;
+    }
+    history.execute(new SelectionTransformCommand(img, sel, result.after, label));
     return true;
   }
 
@@ -110,6 +126,16 @@ export class ImageTransforms {
 
   /** 旋转（顺时针 90 / 180 / 270 度） */
   static rotate(degrees: number): boolean {
+    if (SelectionMask.active()) {
+      settleSelection();
+      const src = ImageTransforms.docImage();
+      if (src === null) {
+        return false;
+      }
+      const sel = SelectionSnapshot.capture();
+      const result = SelectionPixelTransform.rotate(src, sel, degrees);
+      return ImageTransforms.commitSelection(sel, result, 'rotate-selection');
+    }
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
     const src = ImageTransforms.docImage();
@@ -179,6 +205,18 @@ export class ImageTransforms {
     if (a === 0) {
       return true;
     }
+    if (SelectionMask.active()) {
+      settleSelection();
+      const src = ImageTransforms.docImage();
+      if (src === null) {
+        return false;
+      }
+      const sel = SelectionSnapshot.capture();
+      const result = a === 90 || a === 180 || a === -90
+        ? SelectionPixelTransform.rotate(src, sel, a === -90 ? 270 : a)
+        : SelectionPixelTransform.rotate(src, sel, a);
+      return ImageTransforms.commitSelection(sel, result, 'rotate-selection');
+    }
     if (a === 90 || a === 180 || a === -90) {
       return ImageTransforms.rotate(a === -90 ? 270 : a);
     }
@@ -198,6 +236,16 @@ export class ImageTransforms {
 
   /** 翻转：horizontal=true 左右翻转，false 上下翻转 */
   static flip(horizontal: boolean): boolean {
+    if (SelectionMask.active()) {
+      settleSelection();
+      const src = ImageTransforms.docImage();
+      if (src === null) {
+        return false;
+      }
+      const sel = SelectionSnapshot.capture();
+      const result = SelectionPixelTransform.flip(src, sel, horizontal);
+      return ImageTransforms.commitSelection(sel, result, horizontal ? 'flip-selection-h' : 'flip-selection-v');
+    }
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
     const src = ImageTransforms.docImage();
