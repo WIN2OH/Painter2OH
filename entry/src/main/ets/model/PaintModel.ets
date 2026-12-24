@@ -198,6 +198,8 @@ export class PaintState {
   textBoxMinH: number = 0;
   /** 文字编辑框旋转角度（度，顺时针；提交时写入文字笔画） */
   @Trace textRotation: number = 0;
+  /** 正在拖拽创建文字区（此时只显示选区样式边框，不显示输入框/控制柄） */
+  @Trace textDrafting: boolean = false;
   /** 本次文字编辑是否由右键发起（右键 = 用另一个颜色，左键 = 用活动颜色） */
   @Trace textSecondary: boolean = false;
   /** 文字格式（原版文本格式条：字体/字号/加粗/斜体/下划线/删除线/对齐/背景填充） */
@@ -221,9 +223,8 @@ export class PaintState {
     this.textBoxMinH = 0;
     this.textRotation = 0;
     this.textBoxH = Math.max(PaintState.TEXT_BOX_MIN_H, this.fontSize * 1.25 + 12);
-    this.textX = Math.max(0, Math.min(this.textX, this.canvasW - PaintState.TEXT_BOX_MIN_W));
-    this.textY = Math.max(0, Math.min(this.textY, this.canvasH - this.textBoxH));
-    this.textBoxW = Math.min(TEXT_BOX_W, this.canvasW - this.textX);
+    // 与选区一致：文字框允许越出画布，不在创建时钳到画布内。
+    this.textBoxW = TEXT_BOX_W;
   }
 
   /** Ribbon 底缘 y（vp，PaintRibbon onAreaChange 上报；文本格式条浮层定位用） */
@@ -424,6 +425,9 @@ export class PaintState {
       return;
     }
     this.tool = t;
+    if (t !== PaintTool.Text) {
+      this.textDrafting = false;
+    }
     if (t !== PaintTool.Select) {
       this.clearSelection();
     }
@@ -434,6 +438,7 @@ export class PaintState {
     this.setZoom(100);
     this.dpi = 120;
     this.textEditing = false;
+    this.textDrafting = false;
     this.clearSelection();
   }
 

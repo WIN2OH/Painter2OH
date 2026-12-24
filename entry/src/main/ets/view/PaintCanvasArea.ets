@@ -691,7 +691,7 @@ export struct PaintCanvasArea {
           }
           // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区或全屏查看模式时隐藏）
           // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
-          if (!paint.selectionActive && !paint.textEditing && !paint.fullscreen) {
+          if (!paint.selectionActive && !paint.textEditing && !paint.textDrafting && !paint.fullscreen) {
             // 左上 / 上中 / 右上（柄内边缘贴画布边）
             Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
               .position({ x: -7, y: -7 })
@@ -726,6 +726,7 @@ export struct PaintCanvasArea {
               zoomRatio: this.scaleFactor()
             })
             TextArea({ text: paint.textStr, placeholder: '' })
+              .id('paintTextArea')
               .width(paint.textBoxW * this.scaleFactor())
               .height(paint.textBoxH * this.scaleFactor())
               .wordBreak(WordBreak.BREAK_ALL)
@@ -747,10 +748,31 @@ export struct PaintCanvasArea {
               .padding(0)
               .position({ x: paint.textX * this.scaleFactor(), y: paint.textY * this.scaleFactor() })
               .rotate({ angle: paint.textRotation })
+              .onAppear(() => {
+                // 新建文字区后直接聚焦输入层，避免还要再点一次才能输入。
+                setTimeout(() => {
+                  if (paint.textEditing) {
+                    this.getUIContext().getFocusController().requestFocus('paintTextArea');
+                  }
+                }, 80);
+              })
               .onChange((v: string) => {
                 paint.textStr = v;
                 refreshTextPreview();
               })
+          }
+          // 拖拽创建文字区：只显示选区样式边框，松手后切换为文字编辑框。
+          if (paint.textDrafting && paint.tool === PaintTool.Text && !paint.textEditing
+            && paint.textBoxW > 0 && paint.textBoxH > 0) {
+            TextFrameOverlay({
+              frameX: paint.textX,
+              frameY: paint.textY,
+              frameW: paint.textBoxW,
+              frameH: paint.textBoxH,
+              frameAngle: paint.textRotation,
+              zoomRatio: this.scaleFactor(),
+              drafting: true
+            })
           }
         }
         .align(Alignment.Center)

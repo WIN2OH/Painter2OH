@@ -1,5 +1,6 @@
 /**
- * 文字工具：单击画布在落点开编辑框；提交把编辑文本固化为可撤销 text 命令
+ * 文字工具：单击画布使用默认文字框，拖拽画布则像拉选区一样先框出文字区；
+ * 提交把编辑文本固化为可撤销 text 命令
  * 提交时机（commitEditingText）：点击编辑框外 / Esc / 切走文字工具（TextToolbar 卸载）
  * 编辑中文字由预览层实时渲染（refreshTextPreview，与提交渲染器同一路径，
  * 保证编辑态与提交态字号/位置/对齐逐像素一致——TextArea 仅承载输入与光标）。
@@ -13,12 +14,68 @@ import { Preview } from '../render/Preview';
 import { screenDensity } from '../render/DocumentBitmap';
 
 export class TextTool extends ToolHandler {
+  private downX: number = 0;
+  private downY: number = 0;
+
   isClickType(): boolean {
     return true;
   }
 
+  /** 拖拽：像拉选区一样先确定文字区范围；松手后再进入文字编辑。 */
+  onDown(ev: ToolEvent): void {
+    if (paint.textEditing) {
+      commitEditingText();
+    }
+    this.downX = ev.x;
+    this.downY = ev.y;
+    paint.textDrafting = true;
+    paint.textEditing = false;
+    paint.textRotation = 0;
+    paint.textStr = '';
+    paint.textX = this.downX;
+    paint.textY = this.downY;
+    paint.textBoxW = 0;
+    paint.textBoxH = 0;
+    paint.textBoxMinH = 0;
+  }
+
+  onMove(ev: ToolEvent): void {
+    if (!paint.textDrafting) {
+      return;
+    }
+    const x = Math.min(this.downX, ev.x);
+    const y = Math.min(this.downY, ev.y);
+    const right = Math.max(this.downX, ev.x);
+    const bottom = Math.max(this.downY, ev.y);
+    paint.textX = x;
+    paint.textY = y;
+    paint.textBoxW = Math.max(0, right - x);
+    paint.textBoxH = Math.max(0, bottom - y);
+  }
+
+  onUp(ev: ToolEvent): void {
+    if (!paint.textDrafting) {
+      return;
+    }
+    paint.textDrafting = false;
+    const w = paint.textBoxW;
+    const h = paint.textBoxH;
+    if (w < 8 || h < 8) {
+      // 拖动距离太短视为单击，保留原来的默认文字框创建方式。
+      paint.textX = this.downX;
+      paint.textY = this.downY;
+      paint.resetTextBox();
+    } else {
+      paint.textBoxMinH = h;
+      paint.textBoxH = h;
+    }
+    paint.textEditing = true;
+    refreshTextPreview();
+  }
+
   /** 单击落点 = 编辑框左上角（原版：点画布出现文本框）；右键文字用另一个颜色 */
   onClick(ev: ToolEvent): void {
+    paint.textDrafting = false;
     paint.textX = ev.x;
     paint.textY = ev.y;
     paint.resetTextBox();
@@ -102,22 +159,18 @@ export class TextBoxDrag {
     const right = this.x + this.w;
     const bottom = this.y + this.h;
     if (this.col === 0) {
-      paint.textX = Math.max(0, Math.min(right - minW, this.x + dx));
+      paint.textX = Math.min(right - minW, this.x + dx);
       paint.textBoxW = right - paint.textX;
     } else if (this.col === 2) {
-      paint.textBoxW = Math.min(paint.canvasW - this.x, Math.max(minW, this.w + dx));
+      paint.textBoxW = Math.max(minW, this.w + dx);
     }
     if (this.row === 0) {
-      paint.textY = Math.max(0, Math.min(bottom - minH, this.y + dy));
+      paint.textY = Math.min(bottom - minH, this.y + dy);
       paint.textBoxMinH = bottom - paint.textY;
     } else if (this.row === 2) {
-      paint.textBoxMinH = Math.min(paint.canvasH - this.y, Math.max(minH, this.h + dy));
+      paint.textBoxMinH = Math.max(minH, this.h + dy);
     }
     refreshTextPreview();
-    if (this.row === 0 && paint.textY + paint.textBoxH > bottom) {
-      paint.textY = Math.max(0, bottom - paint.textBoxH);
-      refreshTextPreview();
-    }
   }
 }
 
