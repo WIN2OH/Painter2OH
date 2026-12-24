@@ -8,6 +8,7 @@ import { FreehandTool, ShapeTool } from './Freetools';
 import { FillTool, PickerTool } from './ClickTools';
 import { TextTool } from './TextTool';
 import { SelectTool } from './SelectTool';
+import { MagnifierTool } from './MagnifierTool';
 
 export class AllTools {
   private static registered: boolean = false;
@@ -25,6 +26,7 @@ export class AllTools {
     ToolRegistry.register(PaintTool.Picker, new PickerTool());
     ToolRegistry.register(PaintTool.Text, new TextTool());
     ToolRegistry.register(PaintTool.Select, new SelectTool());
-    // Crop/Rotate/Resize/Magnifier：后续 Phase 落地前为 Nop
+    ToolRegistry.register(PaintTool.Magnifier, new MagnifierTool());
+    // Crop/Rotate/Resize：后续 Phase 落地前为 Nop
   }
 }
