@@ -38,14 +38,45 @@ export class TextBoxDrag {
   private h: number = 0;
   private col: number = 0;
   private row: number = 0;
+  private rotating: boolean = false;
+  private cx: number = 0;
+  private cy: number = 0;
+  private startAngle: number = 0;
+  private baseRotation: number = 0;
+
+  /** 绕文字框中心旋转一个本地坐标点（屏幕方向，逆时针角为负）。 */
+  private rotatedPoint(px: number, py: number, cx: number, cy: number, deg: number): number[] {
+    const r = deg * Math.PI / 180;
+    const dx = px - cx;
+    const dy = py - cy;
+    return [cx + dx * Math.cos(r) - dy * Math.sin(r),
+      cy + dx * Math.sin(r) + dy * Math.cos(r)];
+  }
 
   begin(ev: ToolEvent): boolean {
+    this.rotating = false;
     this.start = ev;
     this.x = paint.textX;
     this.y = paint.textY;
     this.w = paint.textBoxW;
     this.h = paint.textBoxH;
     const radius = 10 * 100 / paint.zoom;
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    // 旋转柄在覆盖层本地坐标 (w/2, -17vp)，随文字框旋转。
+    const rp = this.rotatedPoint(cx, this.y - 17 * 100 / paint.zoom, cx, cy, paint.textRotation);
+    if (Math.hypot(ev.x - rp[0], ev.y - rp[1]) <= Math.max(radius, 14 * 100 / paint.zoom)) {
+      this.rotating = true;
+      this.cx = cx;
+      this.cy = cy;
+      this.startAngle = Math.atan2(ev.y - cy, ev.x - cx);
+      this.baseRotation = paint.textRotation;
+      return true;
+    }
+    // 旋转后的文字框只接受旋转柄，避免轴对齐控制柄在旋转坐标系里误缩放。
+    if (paint.textRotation !== 0) {
+      return false;
+    }
     this.col = Math.max(0, Math.min(2, Math.round((ev.x - this.x) * 2 / this.w)));
     this.row = Math.max(0, Math.min(2, Math.round((ev.y - this.y) * 2 / this.h)));
     return (this.col !== 1 || this.row !== 1) &&
@@ -53,6 +84,17 @@ export class TextBoxDrag {
   }
 
   update(ev: ToolEvent): void {
+    if (this.rotating) {
+      const a = Math.atan2(ev.y - this.cy, ev.x - this.cx);
+      let deg = this.baseRotation + (a - this.startAngle) * 180 / Math.PI;
+      deg = ((deg % 360) + 360) % 360;
+      if (deg > 180) {
+        deg -= 360;
+      }
+      paint.textRotation = Math.round(deg * 10) / 10;
+      refreshTextPreview();
+      return;
+    }
     const dx = Math.round(ev.x - this.start.x);
     const dy = Math.round(ev.y - this.start.y);
     const minW = Math.min(paint.canvasW, PaintState.TEXT_BOX_MIN_W);
@@ -127,6 +169,8 @@ function buildEditingItem(): StrokeItem {
   s.bgFill = paint.textBgFill;
   s.bgColor = paint.secondaryColor(paint.textSecondary);
   s.boxW = paint.textBoxW;
+  s.boxH = paint.textBoxH;
+  s.rotation = paint.textRotation;
   s.text = layoutText(s);
   return s;
 }
@@ -139,6 +183,7 @@ export function refreshTextPreview(): void {
   const item = buildEditingItem();
   paint.textBoxH = Math.max(PaintState.TEXT_BOX_MIN_H, paint.textBoxMinH,
     item.text.split('\n').length * item.fontSize * 1.25 + 12);
+  item.boxH = paint.textBoxH;
   ToolSession.preview = item;
   Preview.render();
 }

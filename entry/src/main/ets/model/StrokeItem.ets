@@ -52,4 +52,8 @@ export class StrokeItem {
   bgColor: string = '#FFFFFF';
   /** 文字框宽（对齐基准，逻辑 px） */
   boxW: number = 240;
+  /** 文字框高（旋转中心/背景范围，逻辑 px） */
+  boxH: number = 0;
+  /** 文字旋转角度（度，顺时针；0=水平） */
+  rotation: number = 0;
 }

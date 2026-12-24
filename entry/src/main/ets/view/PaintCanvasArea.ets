@@ -19,6 +19,7 @@ import { DocumentTransformCommand } from '../engine/commands/DocumentTransformCo
 import { VSlider } from './widgets/VSlider';
 import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
 import { SelectionOverlay } from './SelectionOverlay';
+import { TextFrameOverlay } from './TextFrameOverlay';
 import { CANVAS_BG, ACCENT } from './Common';
 
 /** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
@@ -716,13 +717,12 @@ export struct PaintCanvasArea {
           // TextArea 仅承载输入与光标：文字透明、背景透明、px2fp 强制像素字号（免受系统字体缩放影响）。
           if (paint.textEditing && paint.tool === PaintTool.Text) {
             // 透明输入层置顶，避免选框节点截获光标定位和输入焦点。
-            SelectionOverlay({
-              active: true,
-              showRotation: false,
-              selX: paint.textX,
-              selY: paint.textY,
-              selW: paint.textBoxW,
-              selH: paint.textBoxH,
+            TextFrameOverlay({
+              frameX: paint.textX,
+              frameY: paint.textY,
+              frameW: paint.textBoxW,
+              frameH: paint.textBoxH,
+              frameAngle: paint.textRotation,
               zoomRatio: this.scaleFactor()
             })
             TextArea({ text: paint.textStr, placeholder: '' })
@@ -746,6 +746,7 @@ export struct PaintCanvasArea {
               .border({ width: 0 })
               .padding(0)
               .position({ x: paint.textX * this.scaleFactor(), y: paint.textY * this.scaleFactor() })
+              .rotate({ angle: paint.textRotation })
               .onChange((v: string) => {
                 paint.textStr = v;
                 refreshTextPreview();

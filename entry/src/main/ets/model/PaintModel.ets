@@ -196,6 +196,8 @@ export class PaintState {
   @Trace textBoxH: number = 0;
   /** 手动设置的高度下限，自动换行减少时允许收回多余高度。 */
   textBoxMinH: number = 0;
+  /** 文字编辑框旋转角度（度，顺时针；提交时写入文字笔画） */
+  @Trace textRotation: number = 0;
   /** 本次文字编辑是否由右键发起（右键 = 用另一个颜色，左键 = 用活动颜色） */
   @Trace textSecondary: boolean = false;
   /** 文字格式（原版文本格式条：字体/字号/加粗/斜体/下划线/删除线/对齐/背景填充） */
@@ -217,6 +219,7 @@ export class PaintState {
   /** 新建时保留落点，靠近右下角则为最小编辑区域留出空间。 */
   resetTextBox(): void {
     this.textBoxMinH = 0;
+    this.textRotation = 0;
     this.textBoxH = Math.max(PaintState.TEXT_BOX_MIN_H, this.fontSize * 1.25 + 12);
     this.textX = Math.max(0, Math.min(this.textX, this.canvasW - PaintState.TEXT_BOX_MIN_W));
     this.textY = Math.max(0, Math.min(this.textY, this.canvasH - this.textBoxH));

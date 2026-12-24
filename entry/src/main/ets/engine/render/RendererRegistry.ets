@@ -101,6 +101,7 @@ export class StrokeRenderers {
       ctx.globalAlpha = s.alpha;
       const lines = s.text.split('\n');
       const lineH = s.fontSize * 1.25;
+      const boxH = s.boxH > 0 ? s.boxH : lines.length * lineH;
       const widths: number[] = [];
       for (let i = 0; i < lines.length; i++) {
         widths.push(ctx.measureText(lines[i]).width);
@@ -115,6 +116,15 @@ export class StrokeRenderers {
         }
         return s.x0;
       };
+      // 文字框旋转：与编辑态覆盖层同一个中心（框宽 × 框高中心）。
+      if (s.rotation !== 0) {
+        ctx.save();
+        const cx = s.x0 + s.boxW / 2;
+        const cy = s.y0 + boxH / 2;
+        ctx.translate(cx, cy);
+        ctx.rotate(s.rotation * Math.PI / 180);
+        ctx.translate(-cx, -cy);
+      }
       // 背景填充（颜色2，逐行铺满框宽）
       if (s.bgFill) {
         ctx.fillStyle = s.bgColor;
@@ -138,6 +148,9 @@ export class StrokeRenderers {
           ctx.lineTo(lineX(i) + widths[i], y);
         }
         ctx.stroke();
+      }
+      if (s.rotation !== 0) {
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
     });

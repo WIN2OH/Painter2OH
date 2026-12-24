@@ -10,8 +10,6 @@ import { drawRasterOutline, drawSelectionOutline } from '../engine/render/Select
 @ComponentV2
 export struct SelectionOverlay {
   @Param active: boolean = false;
-  /** 文字编辑复用边框和八个尺寸控制柄，不显示位图旋转按钮。 */
-  @Param showRotation: boolean = true;
   /** 正在拖拽创建选区：只显示轮廓，暂不显示句柄/旋转按钮 */
   @Param drafting: boolean = false;
   @Param selX: number = 0;
@@ -188,19 +186,17 @@ export struct SelectionOverlay {
             .position({ x: this.px(this.selX + this.selW) - 3.5, y: this.px(this.selY + this.selH) - 3.5 })
 
           // 旋转手柄（选框上缘正中外侧）：白色圆形背景 + 旋转图标（深色画布上也清晰）
-          if (this.showRotation) {
-            Stack() {
-              Image($r('app.media.Paint_Fluent_Icons_Regular_Rotate'))
-                .width(18)
-                .height(18)
-                .draggable(false)
-            }
-            .width(22)
-            .height(22)
-            .borderRadius(11)
-            .backgroundColor(Color.White)
-            .position({ x: this.px(this.selX + this.selW / 2) - 11, y: this.rotateHandleY() })
+          Stack() {
+            Image($r('app.media.Paint_Fluent_Icons_Regular_Rotate'))
+              .width(18)
+              .height(18)
+              .draggable(false)
           }
+          .width(22)
+          .height(22)
+          .borderRadius(11)
+          .backgroundColor(Color.White)
+          .position({ x: this.px(this.selX + this.selW / 2) - 11, y: this.rotateHandleY() })
         }
       }
     }
