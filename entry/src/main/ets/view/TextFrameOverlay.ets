@@ -12,16 +12,6 @@ export struct TextFrameOverlay {
     return v * this.zoomRatio;
   }
 
-  @Builder
-  private handle(x: number, y: number) {
-    Column()
-      .width(7)
-      .height(7)
-      .backgroundColor(Color.White)
-      .border({ width: 1, color: Color.Black })
-      .position({ x: this.px(x) - 3.5, y: this.px(y) - 3.5 })
-  }
-
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       Stack({ alignContent: Alignment.TopStart }) {
@@ -35,14 +25,32 @@ export struct TextFrameOverlay {
           .height(this.px(this.frameH))
           .border({ width: 1, color: Color.Black, style: BorderStyle.Dashed })
           .hitTestBehavior(HitTestMode.Transparent)
-        this.handle(0, 0)
-        this.handle(this.frameW / 2, 0)
-        this.handle(this.frameW, 0)
-        this.handle(0, this.frameH / 2)
-        this.handle(this.frameW, this.frameH / 2)
-        this.handle(0, this.frameH)
-        this.handle(this.frameW / 2, this.frameH)
-        this.handle(this.frameW, this.frameH)
+        // 不能用带参 @Builder 连续调用：多个句柄会叠到第一次位置，
+        // 调整尺寸后尤其明显；这里显式写 8 个节点。
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(0) - 3.5, y: this.px(0) - 3.5 })
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(this.frameW / 2) - 3.5, y: this.px(0) - 3.5 })
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(this.frameW) - 3.5, y: this.px(0) - 3.5 })
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(0) - 3.5, y: this.px(this.frameH / 2) - 3.5 })
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(this.frameW) - 3.5, y: this.px(this.frameH / 2) - 3.5 })
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(0) - 3.5, y: this.px(this.frameH) - 3.5 })
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(this.frameW / 2) - 3.5, y: this.px(this.frameH) - 3.5 })
+        Column().width(7).height(7).backgroundColor(Color.White)
+          .border({ width: 1, color: Color.Black })
+          .position({ x: this.px(this.frameW) - 3.5, y: this.px(this.frameH) - 3.5 })
         // 旋转按钮：框上缘正中外侧（与选区旋转手柄同一视觉）
         Stack() {
           Image($r('app.media.Paint_Fluent_Icons_Regular_Rotate'))
