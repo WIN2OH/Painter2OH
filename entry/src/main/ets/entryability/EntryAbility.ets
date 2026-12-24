@@ -1,7 +1,7 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
-import { deviceInfo } from '@kit.BasicServicesKit';
+import { deviceInfo, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit';
 import { paint } from '../model/PaintModel';
 import { CanvasSizeStore, StoreContext } from '../engine/persist/CanvasSizeStore';
 
@@ -25,6 +25,7 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
   }
 
+  @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   onWindowStageCreate(windowStage: window.WindowStage): void {
     // Main window is created, set main page for this ability
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
@@ -44,10 +45,11 @@ export default class EntryAbility extends UIAbility {
       }
       try {
         let windowClass = windowStage.getMainWindowSync();
+
         if (deviceInfo.deviceType == '2in1') {
-/*          windowClass.resizeAsync(900,1395).catch((error: number) => {
-            hilog.error(error, 'testTag', 'Failed to resizeAsync. Cause: %{public}s'); // 窗口尺寸失败
-          })*/
+          /*          windowClass.resizeAsync(900,1395).catch((error: number) => {
+                      hilog.error(error, 'testTag', 'Failed to resizeAsync. Cause: %{public}s'); // 窗口尺寸失败
+                    })*/
           windowClass.setWindowLimits({
             maxWidth: Infinity,
             minWidth: 800,
@@ -62,6 +64,14 @@ export default class EntryAbility extends UIAbility {
           } catch (error) {
             hilog.info(error, 'testTag', 'Failed to setWindowDecorVisible. Cause: %{public}s'); //  设置系统标题栏在窗口中隐藏失败
           }
+        } else {
+          windowClass.setSpecificSystemBarEnabled('navigationIndicator', false)
+            .then(() => {
+              hilog.info(DOMAIN, 'testTag', 'Succeeded in setSpecificSystemBarEnabled.');
+            })
+            .catch((err: BusinessError) => {
+              console.error(`隐藏导航条失败，错误码：${err.code}，错误信息：${err.message}`);
+            });
         }
       } catch (error) {
         // Handle the error.
@@ -96,7 +106,7 @@ export default class EntryAbility extends UIAbility {
 
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
-      } catch (err) {
+    } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
     }
   }
