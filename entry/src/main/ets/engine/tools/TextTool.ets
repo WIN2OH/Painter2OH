@@ -4,12 +4,13 @@
  * 编辑中文字由预览层实时渲染（refreshTextPreview，与提交渲染器同一路径，
  * 保证编辑态与提交态字号/位置/对齐逐像素一致——TextArea 仅承载输入与光标）。
  */
-import { paint, TEXT_BOX_W } from '../../model/PaintModel';
+import { paint, PaintState } from '../../model/PaintModel';
 import { StrokeItem } from '../../model/StrokeItem';
 import { ToolEvent, ToolHandler } from './ToolRegistry';
 import { StrokeCommand } from '../commands/StrokeCommands';
-import { history, ToolSession } from '../PaintCommand';
+import { history, RenderContext, ToolSession } from '../PaintCommand';
 import { Preview } from '../render/Preview';
+import { screenDensity } from '../render/DocumentBitmap';
 
 export class TextTool extends ToolHandler {
   isClickType(): boolean {
@@ -20,11 +21,90 @@ export class TextTool extends ToolHandler {
   onClick(ev: ToolEvent): void {
     paint.textX = ev.x;
     paint.textY = ev.y;
+    paint.resetTextBox();
     paint.textStr = '';
     paint.textSecondary = ev.secondary;
     paint.textEditing = true;
     refreshTextPreview();
   }
+}
+
+/** 仅改变文字框的排版范围，不缩放字形，也不触发位图选区操作。 */
+export class TextBoxDrag {
+  private start: ToolEvent = new ToolEvent(0, 0);
+  private x: number = 0;
+  private y: number = 0;
+  private w: number = 0;
+  private h: number = 0;
+  private col: number = 0;
+  private row: number = 0;
+
+  begin(ev: ToolEvent): boolean {
+    this.start = ev;
+    this.x = paint.textX;
+    this.y = paint.textY;
+    this.w = paint.textBoxW;
+    this.h = paint.textBoxH;
+    const radius = 10 * 100 / paint.zoom;
+    this.col = Math.max(0, Math.min(2, Math.round((ev.x - this.x) * 2 / this.w)));
+    this.row = Math.max(0, Math.min(2, Math.round((ev.y - this.y) * 2 / this.h)));
+    return (this.col !== 1 || this.row !== 1) &&
+      Math.hypot(ev.x - this.x - this.col * this.w / 2, ev.y - this.y - this.row * this.h / 2) <= radius;
+  }
+
+  update(ev: ToolEvent): void {
+    const dx = Math.round(ev.x - this.start.x);
+    const dy = Math.round(ev.y - this.start.y);
+    const minW = Math.min(paint.canvasW, PaintState.TEXT_BOX_MIN_W);
+    const minH = Math.max(PaintState.TEXT_BOX_MIN_H, paint.fontSize * 1.25 + 12);
+    const right = this.x + this.w;
+    const bottom = this.y + this.h;
+    if (this.col === 0) {
+      paint.textX = Math.max(0, Math.min(right - minW, this.x + dx));
+      paint.textBoxW = right - paint.textX;
+    } else if (this.col === 2) {
+      paint.textBoxW = Math.min(paint.canvasW - this.x, Math.max(minW, this.w + dx));
+    }
+    if (this.row === 0) {
+      paint.textY = Math.max(0, Math.min(bottom - minH, this.y + dy));
+      paint.textBoxMinH = bottom - paint.textY;
+    } else if (this.row === 2) {
+      paint.textBoxMinH = Math.min(paint.canvasH - this.y, Math.max(minH, this.h + dy));
+    }
+    refreshTextPreview();
+    if (this.row === 0 && paint.textY + paint.textBoxH > bottom) {
+      paint.textY = Math.max(0, bottom - paint.textBoxH);
+      refreshTextPreview();
+    }
+  }
+}
+
+/** 只对渲染副本折行，保留输入原文和手动换行，拉宽后可重新排版。 */
+function layoutText(s: StrokeItem): string {
+  const ctx = RenderContext.instance.ctx;
+  if (ctx === null || s.text.length === 0) {
+    return s.text;
+  }
+  const lines: string[] = [];
+  ctx.save();
+  try {
+    const style = (s.bold ? 'bold ' : '') + (s.italic ? 'italic ' : '');
+    ctx.font = `${style}${s.fontSize * screenDensity()}px ${s.fontFamily}`;
+    for (const paragraph of s.text.split('\n')) {
+      let line = '';
+      for (const ch of paragraph) {
+        if (line.length > 0 && ctx.measureText(line + ch).width > s.boxW) {
+          lines.push(line);
+          line = '';
+        }
+        line += ch;
+      }
+      lines.push(line);
+    }
+  } finally {
+    ctx.restore();
+  }
+  return lines.join('\n');
 }
 
 /** 构造当前编辑状态的 text 笔画（提交与预览共用，保证两态渲染一致） */
@@ -46,7 +126,8 @@ function buildEditingItem(): StrokeItem {
   s.align = paint.textAlign;
   s.bgFill = paint.textBgFill;
   s.bgColor = paint.secondaryColor(paint.textSecondary);
-  s.boxW = TEXT_BOX_W;
+  s.boxW = paint.textBoxW;
+  s.text = layoutText(s);
   return s;
 }
 
@@ -55,7 +136,10 @@ export function refreshTextPreview(): void {
   if (!paint.textEditing) {
     return;
   }
-  ToolSession.preview = buildEditingItem();
+  const item = buildEditingItem();
+  paint.textBoxH = Math.max(PaintState.TEXT_BOX_MIN_H, paint.textBoxMinH,
+    item.text.split('\n').length * item.fontSize * 1.25 + 12);
+  ToolSession.preview = item;
   Preview.render();
 }
 
@@ -64,14 +148,12 @@ export function commitEditingText(): void {
   if (!paint.textEditing) {
     return;
   }
+  const s = buildEditingItem();
   paint.textEditing = false;
-  const str = paint.textStr;
   paint.textStr = '';
   Preview.clear();
-  if (str.trim() === '') {
+  if (s.text.trim() === '') {
     return;
   }
-  const s = buildEditingItem();
-  s.text = str;
   history.execute(new StrokeCommand(s));
 }

@@ -7,6 +7,7 @@ import { StrokeItem } from '../../model/StrokeItem';
 import { BrushKind } from '../../model/PaintModel';
 import { BrushStrokes } from './BrushStrokes';
 import { ShapeGeometry } from './ShapeGeometry';
+import { screenDensity } from './DocumentBitmap';
 
 export type StrokeRenderer = (ctx: CanvasRenderer, s: StrokeItem) => void;
 
@@ -93,7 +94,9 @@ export class StrokeRenderers {
     // 文字（多行 fillText；对齐以 boxW 为基准宽；背景填充逐行色块；下划线/删除线手绘）
     StrokeRenderers.register('text', (ctx, s) => {
       const style = (s.bold ? 'bold ' : '') + (s.italic ? 'italic ' : '');
-      ctx.font = `${style}${s.fontSize}px ${s.fontFamily}`;
+      // 文档位图 ctx 用 1/density 变换；字体 px 也受该变换缩放，需先乘 density 才能得到
+      // 与 lineHeight/选区框一致的字符高度（否则字形只有行高的一半）。
+      ctx.font = `${style}${s.fontSize * screenDensity()}px ${s.fontFamily}`;
       ctx.textBaseline = 'top';
       ctx.globalAlpha = s.alpha;
       const lines = s.text.split('\n');

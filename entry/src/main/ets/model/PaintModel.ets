@@ -59,6 +59,8 @@ export enum PaintShape {
 /** 新文档默认画布尺寸（像素） */
 export const DEFAULT_CANVAS_W: number = 1152;
 export const DEFAULT_CANVAS_H: number = 648;
+/** 文字框默认宽（逻辑 px）。 */
+export const TEXT_BOX_W: number = 240;
 
 /** 全局应用状态（V2 可观察单例） */
 @ObservedV2
@@ -188,6 +190,12 @@ export class PaintState {
   @Trace textY: number = 0;
   /** 编辑中文字内容 */
   @Trace textStr: string = '';
+  /** 文字编辑框宽（逻辑 px，与选区框一致的可调控制柄；对齐/换行基准） */
+  @Trace textBoxW: number = TEXT_BOX_W;
+  /** 文字编辑框高（逻辑 px；随内容自动增长，拖动手柄可手动加高） */
+  @Trace textBoxH: number = 0;
+  /** 手动设置的高度下限，自动换行减少时允许收回多余高度。 */
+  textBoxMinH: number = 0;
   /** 本次文字编辑是否由右键发起（右键 = 用另一个颜色，左键 = 用活动颜色） */
   @Trace textSecondary: boolean = false;
   /** 文字格式（原版文本格式条：字体/字号/加粗/斜体/下划线/删除线/对齐/背景填充） */
@@ -201,6 +209,19 @@ export class PaintState {
   @Trace textAlign: string = 'left';
   /** 背景填充（色块用颜色2） */
   @Trace textBgFill: boolean = false;
+
+  /** 文字框最小宽高（逻辑 px，拖动手柄的下限） */
+  static readonly TEXT_BOX_MIN_W: number = 48;
+  static readonly TEXT_BOX_MIN_H: number = 24;
+
+  /** 新建时保留落点，靠近右下角则为最小编辑区域留出空间。 */
+  resetTextBox(): void {
+    this.textBoxMinH = 0;
+    this.textBoxH = Math.max(PaintState.TEXT_BOX_MIN_H, this.fontSize * 1.25 + 12);
+    this.textX = Math.max(0, Math.min(this.textX, this.canvasW - PaintState.TEXT_BOX_MIN_W));
+    this.textY = Math.max(0, Math.min(this.textY, this.canvasH - this.textBoxH));
+    this.textBoxW = Math.min(TEXT_BOX_W, this.canvasW - this.textX);
+  }
 
   /** Ribbon 底缘 y（vp，PaintRibbon onAreaChange 上报；文本格式条浮层定位用） */
   @Trace ribbonBottom: number = 0;
@@ -621,8 +642,6 @@ export const SHAPE_FILL_ITEMS: ShapeFillItem[] = [
 /** 形状大小下拉项（原版 Size：1px/3px/5px/8px，纹理填充笔触宽） */
 export const SHAPE_FILL_SIZES: number[] = [1, 3, 5, 8];
 
-/** 文字框宽（逻辑 px，编辑框与提交渲染的对齐基准） */
-export const TEXT_BOX_W: number = 240;
 /** 字号下拉项（原版字号 ComboBox） */
 export const FONT_SIZES: number[] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72, 96, 128, 172, 256];
 /** 字体下拉项（鸿蒙可用字体族；Canvas font 不识别的名自动回退默认） */

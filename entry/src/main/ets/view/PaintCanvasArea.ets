@@ -3,11 +3,11 @@
  * 职责仅剩：布局、坐标换算、手势转发 ToolRegistry、全量重放（撤销/缩放/尺寸变化）。
  * 绘制逻辑全部在 engine/（工具、渲染注册表、命令）。
  */
-import { paint, PaintTool, TEXT_BOX_W } from '../model/PaintModel';
+import { paint, PaintTool } from '../model/PaintModel';
 import { history, PaintCommand } from '../engine/PaintCommand';
 import { ToolRegistry, ToolEvent } from '../engine/tools/ToolRegistry';
 import { AllTools } from '../engine/tools/AllTools';
-import { commitEditingText, refreshTextPreview } from '../engine/tools/TextTool';
+import { commitEditingText, refreshTextPreview, TextBoxDrag } from '../engine/tools/TextTool';
 import { Preview } from '../engine/render/Preview';
 import { DocumentBitmap } from '../engine/render/DocumentBitmap';
 import { MainCanvas } from '../engine/render/MainCanvas';
@@ -60,7 +60,8 @@ export struct PaintCanvasArea {
   private rightDownY: number = 0;
   /** 右键按下已在 onMouse 中处理：若 onClick 也因右键触发，跳过一次避免重复落笔 */
   private suppressClick: boolean = false;
-  /** 拖拽模式：0=工具手势，1=选区缩放，2=画布缩放，3=选区内容旋转 */
+  private textDrag: TextBoxDrag = new TextBoxDrag();
+  /** 拖拽模式：0=工具手势，1=选区缩放，2=画布缩放，3=选区内容旋转，4=文字框缩放 */
   private dragMode: number = 0;
   /** 缩放句柄索引：0 左上/1 上/2 右上/3 左/4 右/5 左下/6 下/7 右下 */
   private resizeHandle: number = -1;
@@ -185,10 +186,9 @@ export struct PaintCanvasArea {
     if (!paint.textEditing || paint.tool !== PaintTool.Text) {
       return false;
     }
-    const lines = paint.textStr.split('\n').length;
-    const h = lines * paint.fontSize * 1.25 + 12;
-    return lx >= paint.textX && lx <= paint.textX + TEXT_BOX_W
-      && ly >= paint.textY && ly <= paint.textY + h;
+    const grip = 4 / this.scaleFactor();
+    return lx >= paint.textX - grip && lx <= paint.textX + paint.textBoxW + grip
+      && ly >= paint.textY - grip && ly <= paint.textY + paint.textBoxH + grip;
   }
 
   /** 画布内容尺寸（vp，随缩放变化） */
@@ -368,7 +368,7 @@ export struct PaintCanvasArea {
         return true;
       }
     }
-    if (!paint.selectionActive) {
+    if (!paint.selectionActive && !paint.textEditing) {
       const ci = this.nearestHandle(ev, this.canvasHandlePoints(), radius);
       if (ci >= 0) {
         this.dragMode = 2;
@@ -576,7 +576,7 @@ export struct PaintCanvasArea {
 
   /** Scroll 层触摸：画布控制柄完整显示在画布外侧，父 Stack 命中不到，改在 Scroll 层接管 */
   private tryBeginCanvasHandleTouch(sx: number, sy: number): boolean {
-    if (paint.selectionActive) {
+    if (paint.selectionActive || paint.textEditing) {
       return false;
     }
     const pts = this.scrollCanvasHandlePoints();
@@ -690,7 +690,7 @@ export struct PaintCanvasArea {
           }
           // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区或全屏查看模式时隐藏）
           // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
-          if (!paint.selectionActive && !paint.fullscreen) {
+          if (!paint.selectionActive && !paint.textEditing && !paint.fullscreen) {
             // 左上 / 上中 / 右上（柄内边缘贴画布边）
             Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
               .position({ x: -7, y: -7 })
@@ -715,10 +715,26 @@ export struct PaintCanvasArea {
           // 文字本体由预览层渲染（与提交渲染器同一路径，两态逐像素一致）；
           // TextArea 仅承载输入与光标：文字透明、背景透明、px2fp 强制像素字号（免受系统字体缩放影响）。
           if (paint.textEditing && paint.tool === PaintTool.Text) {
+            // 透明输入层置顶，避免选框节点截获光标定位和输入焦点。
+            SelectionOverlay({
+              active: true,
+              showRotation: false,
+              selX: paint.textX,
+              selY: paint.textY,
+              selW: paint.textBoxW,
+              selH: paint.textBoxH,
+              zoomRatio: this.scaleFactor()
+            })
             TextArea({ text: paint.textStr, placeholder: '' })
-              .width(TEXT_BOX_W * this.scaleFactor())
-              .fontSize(this.safePx2fp(paint.fontSize * this.scaleFactor()))
-              .lineHeight(this.safePx2fp(paint.fontSize * this.scaleFactor() * 1.25))
+              .width(paint.textBoxW * this.scaleFactor())
+              .height(paint.textBoxH * this.scaleFactor())
+              .wordBreak(WordBreak.BREAK_ALL)
+              .fontSize(this.safePx2fp(
+                paint.fontSize * this.scaleFactor() * DocumentBitmap.density))
+              // 画布文字在文档位图里按 1:1 文档像素排布，投屏时再乘屏幕密度；
+              // TextArea 的 lineHeight 是 fp（物理像素），漏乘 density 会让光标行距只有文字的一半。
+              .lineHeight(this.safePx2fp(
+                paint.fontSize * this.scaleFactor() * 1.25 * DocumentBitmap.density))
               .fontFamily(paint.fontFamily)
               .fontWeight(paint.bold ? 700 : 400)
               .fontStyle(paint.italic ? FontStyle.Italic : FontStyle.Normal)
@@ -727,8 +743,7 @@ export struct PaintCanvasArea {
               .caretColor(ACCENT)
               .backgroundColor(Color.Transparent)
               .borderRadius(0)
-              .border({ width: 1, color: ACCENT, style: BorderStyle.Dashed })
-              .constraintSize({ minHeight: paint.fontSize * this.scaleFactor() * 1.25 + 12 })
+              .border({ width: 0 })
               .padding(0)
               .position({ x: paint.textX * this.scaleFactor(), y: paint.textY * this.scaleFactor() })
               .onChange((v: string) => {
@@ -826,6 +841,13 @@ export struct PaintCanvasArea {
               const ev = this.logical(finger.localX, finger.localY, this.mouseRight);
               this.lastDocX = ev.x;
               this.lastDocY = ev.y;
+              // Pan 开始时触点已有位移，按最初按下位置判断是否抓住文字框。
+              if (paint.textEditing && paint.tool === PaintTool.Text &&
+                this.textDrag.begin(this.logical(finger.localX - e.offsetX, finger.localY - e.offsetY))) {
+                this.dragMode = 4;
+                this.textDrag.update(ev);
+                return;
+              }
               // 句柄优先：选区缩放 / 画布缩放（不进入工具手势）
               if (this.beginHandleDrag(ev)) {
                 return;
@@ -854,6 +876,10 @@ export struct PaintCanvasArea {
                 this.applySelectionResize(ev);
                 return;
               }
+              if (this.dragMode === 4) {
+                this.textDrag.update(ev);
+                return;
+              }
               if (this.dragMode === 2) {
                 this.updateCanvasResize(ev);
                 return;
@@ -870,6 +896,11 @@ export struct PaintCanvasArea {
               }
               if (this.dragMode === 1) {
                 this.commitSelectionTransform();
+                return;
+              }
+              if (this.dragMode === 4) {
+                this.dragMode = 0;
+                this.resizeHandle = -1;
                 return;
               }
               if (this.dragMode === 2) {
