@@ -12,6 +12,7 @@ import { DocumentBitmap } from '../render/DocumentBitmap';
 import { Preview } from '../render/Preview';
 import { SelectionFloat } from './SelectionFloat';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
+import { ToolRegistry } from '../tools/ToolRegistry';
 
 class ChangeSelectionCommand extends PaintCommand {
   readonly modifiesDocument: boolean = false;
@@ -56,6 +57,8 @@ export function switchPaintTool(tool: PaintTool): void {
   if (paint.tool === PaintTool.Select && tool !== PaintTool.Select) {
     deselect();
   }
+  // 形状工具切走时收口正在绘制的多边形（原版行为：切换工具即应用）。
+  ToolRegistry.handlerOf(paint.tool).onDeactivate();
   paint.setTool(tool);
 }
 

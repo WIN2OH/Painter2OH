@@ -22,6 +22,10 @@ export abstract class ToolHandler {
   onActivate(): void {
   }
 
+  /** 切换到其他工具前调用：工具可在此收口未完成的多段操作。 */
+  onDeactivate(): void {
+  }
+
   /** 按下（笔画/拖拽起点） */
   onDown(ev: ToolEvent): void {
   }

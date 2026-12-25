@@ -148,6 +148,21 @@ export class ShapeGeometry {
     ctx.closePath();
   }
 
+  /** 多边形工具的实际顶点（文档坐标扁平数组），不套用规则正多边形。 */
+  static pointsPath(ctx: CanvasRenderer, pts: number[], close: boolean): void {
+    ctx.beginPath();
+    if (pts.length < 2) {
+      return;
+    }
+    ctx.moveTo(pts[0], pts[1]);
+    for (let i = 2; i + 1 < pts.length; i += 2) {
+      ctx.lineTo(pts[i], pts[i + 1]);
+    }
+    if (close) {
+      ctx.closePath();
+    }
+  }
+
   static ngonPath(ctx: CanvasRenderer, cx: number, cy: number, r: number, n: number, start: number): void {
     for (let i = 0; i < n; i++) {
       const a = start + i * (Math.PI * 2 / n);

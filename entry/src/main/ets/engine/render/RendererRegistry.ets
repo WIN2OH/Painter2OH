@@ -4,7 +4,7 @@
  * render() 惰性注册内置渲染器（避免模块顶层交叉求值）。
  */
 import { StrokeItem } from '../../model/StrokeItem';
-import { BrushKind } from '../../model/PaintModel';
+import { BrushKind, PaintShape } from '../../model/PaintModel';
 import { BrushStrokes } from './BrushStrokes';
 import { ShapeGeometry } from './ShapeGeometry';
 import { screenDensity } from './DocumentBitmap';
@@ -65,7 +65,13 @@ export class StrokeRenderers {
 
     // 形状（原版语义：轮廓=描边宽 outlineWidth，填充=fillMode 用 fillColor，大小=纹理笔触 fillSize）
     StrokeRenderers.register('shape', (ctx, s) => {
-      const closed = ShapeGeometry.buildPath(ctx, s.shape, s.x0, s.y0, s.x1, s.y1);
+      let closed: boolean;
+      if (s.shape === PaintShape.Polygon && s.pts.length >= 4) {
+        ShapeGeometry.pointsPath(ctx, s.pts, s.polygonClosed);
+        closed = s.polygonClosed;
+      } else {
+        closed = ShapeGeometry.buildPath(ctx, s.shape, s.x0, s.y0, s.x1, s.y1);
+      }
       // 填充（closed 形状才有；纹理填充 = clip 后沿水平扫描线用对应笔刷铺满）
       if (closed && s.fillMode !== 'none') {
         if (s.fillMode === 'solid' || s.fillMode === 'oilbrush') {

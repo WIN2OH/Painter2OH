@@ -7,7 +7,7 @@ import { ToolSession, history } from '../PaintCommand';
 import { StrokeItem } from '../../model/StrokeItem';
 import { StrokeCommand } from '../commands/StrokeCommands';
 import { Preview } from '../render/Preview';
-import { PaintTool, paint } from '../../model/PaintModel';
+import { PaintShape, PaintTool, paint } from '../../model/PaintModel';
 
 export class FreehandTool extends ToolHandler {
   /** ''=铅笔基线 | 'brush'=笔刷 | 'eraser'=橡皮 */
@@ -74,9 +74,122 @@ export class FreehandTool extends ToolHandler {
   }
 }
 
-/** 形状拖拽工具：预览层实时预览，抬手提交（轮廓宽/填充模式/填充色来自形状组三下拉） */
+/**
+ * 形状拖拽工具：预览层实时预览，抬手提交（轮廓宽/填充模式/填充色来自形状组三下拉）。
+ * 多边形例外：先拖出第一条边，再依次点击各顶点，双击完成闭合。
+ */
 export class ShapeTool extends ToolHandler {
+  private polyActive: boolean = false;
+  private polyFirstDrag: boolean = false;
+  private polyPoints: number[] = [];
+  private polyItem: StrokeItem | null = null;
+  private polyLastClickAt: number = 0;
+  private polyLastClickX: number = 0;
+  private polyLastClickY: number = 0;
+
+  private isPolygonTool(): boolean {
+    return paint.shape === PaintShape.Polygon;
+  }
+
+  private polygonItem(x: number, y: number, secondary: boolean): StrokeItem | null {
+    const s = new StrokeItem();
+    s.kind = 'shape';
+    s.isShape = true;
+    s.shape = PaintShape.Polygon;
+    s.color = paint.primaryColor(secondary);
+    s.alpha = paint.opacity / 100;
+    s.outlineWidth = paint.shapeOutlineWidth;
+    s.width = paint.shapeOutlineWidth;
+    s.fillMode = paint.shapeFillMode;
+    s.fillColor = paint.secondaryColor(secondary);
+    s.fillSize = paint.shapeFillSize;
+    s.x0 = x;
+    s.y0 = y;
+    s.x1 = x;
+    s.y1 = y;
+    s.polygonClosed = false;
+    return s;
+  }
+
+  /** 预览只复制最终顶点，不把鼠标临时点写进 polyPoints。 */
+  private renderPolygon(extraX: number = NaN, extraY: number = NaN): void {
+    const s = this.polyItem;
+    if (s === null) {
+      return;
+    }
+    const pts = this.polyPoints.slice(0);
+    if (!isNaN(extraX) && !isNaN(extraY)) {
+      pts.push(extraX, extraY);
+    }
+    s.pts = pts;
+    s.x0 = pts.length >= 2 ? pts[0] : s.x0;
+    s.y0 = pts.length >= 2 ? pts[1] : s.y0;
+    s.x1 = pts.length >= 2 ? pts[pts.length - 2] : s.x1;
+    s.y1 = pts.length >= 2 ? pts[pts.length - 1] : s.y1;
+    ToolSession.preview = s;
+    Preview.render();
+  }
+
+  private resetPolygon(): void {
+    this.polyActive = false;
+    this.polyFirstDrag = false;
+    this.polyPoints = [];
+    this.polyItem = null;
+    this.polyLastClickAt = 0;
+  }
+
+  private finishPolygon(): void {
+    const s = this.polyItem;
+    if (s !== null && this.polyPoints.length >= 6) {
+      s.polygonClosed = true;
+      history.execute(new StrokeCommand(s));
+      Preview.clear();
+    } else {
+      Preview.clear();
+    }
+    this.resetPolygon();
+  }
+
+  /** 双击（或双击式触摸）收口；首击已经加入最后一个顶点。 */
+  private onClickPolygon(ev: ToolEvent): void {
+    if (!this.polyActive) {
+      this.polyActive = true;
+      this.polyFirstDrag = false;
+      this.polyItem = this.polygonItem(ev.x, ev.y, ev.secondary);
+      this.polyPoints = [ev.x, ev.y];
+      this.renderPolygon();
+    } else {
+      const now = Date.now();
+      const dbl = now - this.polyLastClickAt < 350
+        && Math.abs(ev.x - this.polyLastClickX) < 8
+        && Math.abs(ev.y - this.polyLastClickY) < 8;
+      if (dbl && this.polyPoints.length >= 6) {
+        this.finishPolygon();
+        return;
+      }
+      this.polyPoints.push(ev.x, ev.y);
+      this.renderPolygon();
+    }
+    this.polyLastClickAt = Date.now();
+    this.polyLastClickX = ev.x;
+    this.polyLastClickY = ev.y;
+  }
+
   onDown(ev: ToolEvent): void {
+    if (this.isPolygonTool()) {
+      if (this.polyActive) {
+        return;
+      }
+      this.polyActive = true;
+      this.polyFirstDrag = true;
+      this.polyItem = this.polygonItem(ev.x, ev.y, ev.secondary);
+      this.polyPoints = [ev.x, ev.y];
+      this.renderPolygon(ev.x, ev.y);
+      return;
+    }
+    if (this.polyActive) {
+      this.resetPolygon();
+    }
     const s = new StrokeItem();
     s.kind = 'shape';
     s.isShape = true;
@@ -98,6 +211,12 @@ export class ShapeTool extends ToolHandler {
   }
 
   onMove(ev: ToolEvent): void {
+    if (this.isPolygonTool()) {
+      if (this.polyActive && this.polyFirstDrag) {
+        this.renderPolygon(ev.x, ev.y);
+      }
+      return;
+    }
     const s = ToolSession.preview;
     if (s === null || !s.isShape) {
       return;
@@ -108,11 +227,32 @@ export class ShapeTool extends ToolHandler {
   }
 
   onUp(_ev: ToolEvent): void {
+    if (this.isPolygonTool()) {
+      if (this.polyActive && this.polyFirstDrag) {
+        this.polyPoints.push(_ev.x, _ev.y);
+        this.polyFirstDrag = false;
+        this.renderPolygon();
+      }
+      return;
+    }
     const s = ToolSession.preview;
     if (s === null) {
       return;
     }
     history.execute(new StrokeCommand(s));
     Preview.clear();
+  }
+
+  onClick(ev: ToolEvent): void {
+    if (this.isPolygonTool()) {
+      this.onClickPolygon(ev);
+    }
+  }
+
+  /** 切换工具/形状时自动把未闭合的多边形收口（不足三个顶点则丢弃）。 */
+  onDeactivate(): void {
+    if (this.polyActive) {
+      this.finishPolygon();
+    }
   }
 }

@@ -56,4 +56,6 @@ export class StrokeItem {
   boxH: number = 0;
   /** 文字旋转角度（度，顺时针；0=水平） */
   rotation: number = 0;
+  /** 多边形是否闭合：绘制过程中 false（只描开放折线），双击/切换工具收口后 true。 */
+  polygonClosed: boolean = true;
 }
