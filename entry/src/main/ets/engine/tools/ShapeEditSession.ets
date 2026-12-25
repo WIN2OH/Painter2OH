@@ -25,16 +25,37 @@ export class ShapeEditSession {
   private basePts: number[] = [];
   private baseRotation: number = 0;
   private startAngle: number = 0;
+  private outlineSlot: number = 1;
+  private fillSlot: number = 2;
 
   active(): boolean {
     return this.item !== null;
   }
 
-  begin(item: StrokeItem): void {
+  begin(item: StrokeItem, secondary: boolean = false): void {
     this.item = item;
+    const active = paint.activeColor;
+    this.outlineSlot = secondary ? (active === 1 ? 2 : 1) : active;
+    this.fillSlot = this.outlineSlot === 1 ? 2 : 1;
     paint.shapeEditing = true;
     this.sync();
     ToolSession.preview = item;
+    Preview.render();
+  }
+
+  /** 形状编辑中实时跟随颜色/轮廓/填充设置，而不是只影响下一次绘制。 */
+  applyStyle(): void {
+    const item = this.item;
+    if (item === null) {
+      return;
+    }
+    item.color = this.outlineSlot === 2 ? paint.color2 : paint.color1;
+    item.fillColor = this.fillSlot === 2 ? paint.color2 : paint.color1;
+    item.alpha = paint.opacity / 100;
+    item.outlineWidth = paint.shapeOutlineWidth;
+    item.width = paint.shapeOutlineWidth;
+    item.fillMode = paint.shapeFillMode;
+    item.fillSize = paint.shapeFillSize;
     Preview.render();
   }
 

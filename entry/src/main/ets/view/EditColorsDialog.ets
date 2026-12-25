@@ -11,6 +11,7 @@ import {
   ColorRGB, ColorHSV, parseHex, rgbToHex, rgbToHsv, hsvToRgb, hsvToHex, clampNum
 } from '../engine/color/ColorUtils';
 import { refreshTextPreview } from '../engine/tools/TextTool';
+import { shapeTool } from '../engine/tools/AllTools';
 import { TEXT_MAIN } from './Common';
 import { DialogFrame } from './widgets/DialogFrame';
 import { PaintButton } from './widgets/PaintButton';
@@ -214,6 +215,7 @@ export struct EditColorsDialog {
   private apply(): void {
     paint.setActiveColor(this.currentHex());
     refreshTextPreview();
+    shapeTool.edit.applyStyle();
     paint.editColorsOpen = false;
   }
 
@@ -629,5 +631,4 @@ export struct EditColorsDialog {
     })
   }
 }
-
 

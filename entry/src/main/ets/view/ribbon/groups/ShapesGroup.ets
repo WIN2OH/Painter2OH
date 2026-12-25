@@ -5,6 +5,7 @@
  */
 import { paint, PaintTool, ShapeItem, SHAPE_ROWS, ShapeFillItem, SHAPE_FILL_ITEMS, SHAPE_OUTLINE_WIDTHS, SHAPE_FILL_SIZES } from '../../../model/PaintModel';
 import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
+import { shapeTool } from '../../../engine/tools/AllTools';
 import { IconButton, CompactDropButton, DropButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { OutlineFlyoutRow, FillFlyoutRow, SizeFlyoutRow } from './ShapesFlyout';
@@ -59,6 +60,7 @@ struct ShapesGroupBody {
           selected: paint.shapeOutlineWidth === w,
           onPick: (picked: number): void => {
             paint.shapeOutlineWidth = picked;
+            shapeTool.edit.applyStyle();
             this.outlinePopup = false;
             this.closeAfter();
           }
@@ -78,6 +80,7 @@ struct ShapesGroupBody {
           selected: paint.shapeFillMode === it.mode,
           onPick: (mode: string): void => {
             paint.shapeFillMode = mode;
+            shapeTool.edit.applyStyle();
             this.fillPopup = false;
             this.closeAfter();
           }
@@ -97,6 +100,7 @@ struct ShapesGroupBody {
           selected: paint.shapeFillSize === sz,
           onPick: (picked: number): void => {
             paint.shapeFillSize = picked;
+            shapeTool.edit.applyStyle();
             this.sizePopup = false;
             this.closeAfter();
           }

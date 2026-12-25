@@ -88,6 +88,7 @@ export class ShapeTool extends ToolHandler {
   private polyLastClickAt: number = 0;
   private polyLastClickX: number = 0;
   private polyLastClickY: number = 0;
+  private polySecondary: boolean = false;
 
   private isPolygonTool(): boolean {
     return paint.shape === PaintShape.Polygon;
@@ -144,7 +145,7 @@ export class ShapeTool extends ToolHandler {
     const s = this.polyItem;
     if (s !== null && this.polyPoints.length >= 6) {
       s.polygonClosed = true;
-      this.edit.begin(s);
+      this.edit.begin(s, this.polySecondary);
     } else {
       Preview.clear();
     }
@@ -156,6 +157,7 @@ export class ShapeTool extends ToolHandler {
     if (!this.polyActive) {
       this.polyActive = true;
       this.polyFirstDrag = false;
+      this.polySecondary = ev.secondary;
       this.polyItem = this.polygonItem(ev.x, ev.y, ev.secondary);
       this.polyPoints = [ev.x, ev.y];
       this.renderPolygon();
@@ -186,6 +188,7 @@ export class ShapeTool extends ToolHandler {
       }
       this.polyActive = true;
       this.polyFirstDrag = true;
+      this.polySecondary = ev.secondary;
       this.polyItem = this.polygonItem(ev.x, ev.y, ev.secondary);
       this.polyPoints = [ev.x, ev.y];
       this.renderPolygon(ev.x, ev.y);
@@ -243,7 +246,7 @@ export class ShapeTool extends ToolHandler {
     if (s === null) {
       return;
     }
-    this.edit.begin(s);
+    this.edit.begin(s, _ev.secondary);
   }
 
   onClick(ev: ToolEvent): void {

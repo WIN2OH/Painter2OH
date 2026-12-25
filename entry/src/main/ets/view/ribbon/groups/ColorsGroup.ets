@@ -5,6 +5,7 @@ import { paint, PALETTE_ROW1, PALETTE_ROW2 } from '../../../model/PaintModel';
 import { GroupCaption, IconButton } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { refreshTextPreview } from '../../../engine/tools/TextTool';
+import { shapeTool } from '../../../engine/tools/AllTools';
 
 /** 调色板色块（浮层内用；带当前活动色描边的选中环） */
 @ComponentV2
@@ -44,6 +45,11 @@ export struct ColorsGroup {
   /** 折叠态调色板浮层开关 */
   @Local private colorsPopup: boolean = false;
 
+  private refreshTextAndShape(): void {
+    refreshTextPreview();
+    shapeTool.edit.applyStyle();
+  }
+
   private pickColor(c: string): void {
     if (c === '') {
       return;
@@ -53,7 +59,7 @@ export struct ColorsGroup {
     } else {
       paint.color2 = c;
     }
-    refreshTextPreview();
+    this.refreshTextAndShape();
     this.colorsPopup = false;
   }
 
@@ -233,7 +239,7 @@ export struct ColorsGroup {
                   } else {
                     paint.color2 = c;
                   }
-                  refreshTextPreview();
+                  this.refreshTextAndShape();
                 })
               })
             }
@@ -255,7 +261,7 @@ export struct ColorsGroup {
                   } else {
                     paint.color2 = c;
                   }
-                  refreshTextPreview();
+                  this.refreshTextAndShape();
                 })
               })
             }
@@ -289,7 +295,7 @@ export struct ColorsGroup {
                     } else {
                       paint.color2 = c;
                     }
-                    refreshTextPreview();
+                    this.refreshTextAndShape();
                   }
                 })
               }, (c: string, idx: number) => idx.toString() + '_' + c)
