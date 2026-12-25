@@ -65,6 +65,31 @@ export class StrokeRenderers {
 
     // 形状（原版语义：轮廓=描边宽 outlineWidth，填充=fillMode 用 fillColor，大小=纹理笔触 fillSize）
     StrokeRenderers.register('shape', (ctx, s) => {
+      let bx0 = Math.min(s.x0, s.x1);
+      let by0 = Math.min(s.y0, s.y1);
+      let bx1 = Math.max(s.x0, s.x1);
+      let by1 = Math.max(s.y0, s.y1);
+      if (s.pts.length >= 4) {
+        bx0 = s.pts[0];
+        bx1 = s.pts[0];
+        by0 = s.pts[1];
+        by1 = s.pts[1];
+        for (let i = 2; i + 1 < s.pts.length; i += 2) {
+          bx0 = Math.min(bx0, s.pts[i]);
+          bx1 = Math.max(bx1, s.pts[i]);
+          by0 = Math.min(by0, s.pts[i + 1]);
+          by1 = Math.max(by1, s.pts[i + 1]);
+        }
+      }
+      const rotated = s.rotation !== 0;
+      if (rotated) {
+        ctx.save();
+        const cx = (bx0 + bx1) / 2;
+        const cy = (by0 + by1) / 2;
+        ctx.translate(cx, cy);
+        ctx.rotate(s.rotation * Math.PI / 180);
+        ctx.translate(-cx, -cy);
+      }
       let closed: boolean;
       if (s.shape === PaintShape.Polygon && s.pts.length >= 4) {
         ShapeGeometry.pointsPath(ctx, s.pts, s.polygonClosed);
@@ -95,6 +120,9 @@ export class StrokeRenderers {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      if (rotated) {
+        ctx.restore();
+      }
     });
 
     // 文字（多行 fillText；对齐以 boxW 为基准宽；背景填充逐行色块；下划线/删除线手绘）

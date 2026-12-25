@@ -8,6 +8,7 @@ import { StrokeItem } from '../../model/StrokeItem';
 import { StrokeCommand } from '../commands/StrokeCommands';
 import { Preview } from '../render/Preview';
 import { PaintShape, PaintTool, paint } from '../../model/PaintModel';
+import { ShapeEditSession } from './ShapeEditSession';
 
 export class FreehandTool extends ToolHandler {
   /** ''=铅笔基线 | 'brush'=笔刷 | 'eraser'=橡皮 */
@@ -79,6 +80,7 @@ export class FreehandTool extends ToolHandler {
  * 多边形例外：先拖出第一条边，再依次点击各顶点，双击完成闭合。
  */
 export class ShapeTool extends ToolHandler {
+  readonly edit: ShapeEditSession = new ShapeEditSession();
   private polyActive: boolean = false;
   private polyFirstDrag: boolean = false;
   private polyPoints: number[] = [];
@@ -142,8 +144,7 @@ export class ShapeTool extends ToolHandler {
     const s = this.polyItem;
     if (s !== null && this.polyPoints.length >= 6) {
       s.polygonClosed = true;
-      history.execute(new StrokeCommand(s));
-      Preview.clear();
+      this.edit.begin(s);
     } else {
       Preview.clear();
     }
@@ -176,6 +177,9 @@ export class ShapeTool extends ToolHandler {
   }
 
   onDown(ev: ToolEvent): void {
+    if (this.edit.active()) {
+      this.edit.commit();
+    }
     if (this.isPolygonTool()) {
       if (this.polyActive) {
         return;
@@ -239,11 +243,16 @@ export class ShapeTool extends ToolHandler {
     if (s === null) {
       return;
     }
-    history.execute(new StrokeCommand(s));
-    Preview.clear();
+    this.edit.begin(s);
   }
 
   onClick(ev: ToolEvent): void {
+    if (this.edit.active()) {
+      if (!this.edit.contains(ev.x, ev.y)) {
+        this.edit.commit();
+      }
+      return;
+    }
     if (this.isPolygonTool()) {
       this.onClickPolygon(ev);
     }
@@ -253,6 +262,9 @@ export class ShapeTool extends ToolHandler {
   onDeactivate(): void {
     if (this.polyActive) {
       this.finishPolygon();
+    }
+    if (this.edit.active()) {
+      this.edit.commit();
     }
   }
 }

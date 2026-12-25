@@ -200,6 +200,14 @@ export class PaintState {
   @Trace textRotation: number = 0;
   /** 正在拖拽创建文字区（此时只显示选区样式边框，不显示输入框/控制柄） */
   @Trace textDrafting: boolean = false;
+
+  /** 形状绘制后的矢量编辑态：先保留预览，调整完再写入文档位图。 */
+  @Trace shapeEditing: boolean = false;
+  @Trace shapeEditX: number = 0;
+  @Trace shapeEditY: number = 0;
+  @Trace shapeEditW: number = 0;
+  @Trace shapeEditH: number = 0;
+  @Trace shapeEditAngle: number = 0;
   /** 本次文字编辑是否由右键发起（右键 = 用另一个颜色，左键 = 用活动颜色） */
   @Trace textSecondary: boolean = false;
   /** 文字格式（原版文本格式条：字体/字号/加粗/斜体/下划线/删除线/对齐/背景填充） */
@@ -439,6 +447,7 @@ export class PaintState {
     this.dpi = 120;
     this.textEditing = false;
     this.textDrafting = false;
+    this.shapeEditing = false;
     this.clearSelection();
   }
 

@@ -6,7 +6,7 @@
 import { paint, PaintTool } from '../model/PaintModel';
 import { history, PaintCommand } from '../engine/PaintCommand';
 import { ToolRegistry, ToolEvent } from '../engine/tools/ToolRegistry';
-import { AllTools } from '../engine/tools/AllTools';
+import { AllTools, shapeTool } from '../engine/tools/AllTools';
 import { commitEditingText, refreshTextPreview, TextBoxDrag } from '../engine/tools/TextTool';
 import { Preview } from '../engine/render/Preview';
 import { DocumentBitmap } from '../engine/render/DocumentBitmap';
@@ -338,6 +338,14 @@ export struct PaintCanvasArea {
   /** 判断按下点是否抓住句柄/旋转手柄；抓住则进入对应拖拽模式（返回 true 表示已接管本次手势） */
   private beginHandleDrag(ev: ToolEvent): boolean {
     const radius = 10 / this.scaleFactor();
+    if (paint.tool === PaintTool.Shape && paint.shapeEditing) {
+      const hit = shapeTool.edit.hit(ev.x, ev.y);
+      if (hit >= 0) {
+        this.dragMode = 5;
+        shapeTool.edit.beginDrag(hit, ev.x, ev.y);
+        return true;
+      }
+    }
     if (paint.selectionActive && !paint.selDrafting) {
       // 旋转手柄优先（覆盖层圆钮在选框外，先于缩放句柄命中）
       const rp = this.selectionRotateHandlePoint();
@@ -691,7 +699,8 @@ export struct PaintCanvasArea {
           }
           // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区或全屏查看模式时隐藏）
           // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
-          if (!paint.selectionActive && !paint.textEditing && !paint.textDrafting && !paint.fullscreen) {
+          if (!paint.selectionActive && !paint.textEditing && !paint.textDrafting
+            && !paint.shapeEditing && !paint.fullscreen) {
             // 左上 / 上中 / 右上（柄内边缘贴画布边）
             Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
               .position({ x: -7, y: -7 })
@@ -711,6 +720,17 @@ export struct PaintCanvasArea {
               .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: paint.canvasH * paint.zoom / 100 })
             Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
               .position({ x: paint.canvasW * paint.zoom / 100, y: paint.canvasH * paint.zoom / 100 })
+          }
+          // 形状绘制完成后先保留矢量预览，显示与选区一致的可调框。
+          if (paint.shapeEditing && paint.tool === PaintTool.Shape) {
+            TextFrameOverlay({
+              frameX: paint.shapeEditX,
+              frameY: paint.shapeEditY,
+              frameW: paint.shapeEditW,
+              frameH: paint.shapeEditH,
+              frameAngle: paint.shapeEditAngle,
+              zoomRatio: this.scaleFactor()
+            })
           }
           // 文字编辑框（原版：虚线边框 + 闪烁光标；格式实时跟随文本格式条）
           // 文字本体由预览层渲染（与提交渲染器同一路径，两态逐像素一致）；
@@ -903,6 +923,10 @@ export struct PaintCanvasArea {
                 this.textDrag.update(ev);
                 return;
               }
+              if (this.dragMode === 5) {
+                shapeTool.edit.updateDrag(ev.x, ev.y);
+                return;
+              }
               if (this.dragMode === 2) {
                 this.updateCanvasResize(ev);
                 return;
@@ -924,6 +948,11 @@ export struct PaintCanvasArea {
               if (this.dragMode === 4) {
                 this.dragMode = 0;
                 this.resizeHandle = -1;
+                return;
+              }
+              if (this.dragMode === 5) {
+                shapeTool.edit.endDrag();
+                this.dragMode = 0;
                 return;
               }
               if (this.dragMode === 2) {
@@ -948,6 +977,8 @@ export struct PaintCanvasArea {
                   Preview.clear();
                 }
                 this.selResizeFloating = false;
+              } else if (this.dragMode === 5) {
+                shapeTool.edit.cancelDrag();
               }
               this.dragMode = 0;
               this.resizeHandle = -1;
@@ -981,6 +1012,13 @@ export struct PaintCanvasArea {
         }
         const t = e.touches[0];
         if (e.type === TouchType.Down) {
+          if (paint.shapeEditing) {
+            const outsideEv = this.viewportPoint(t.x, t.y);
+            if (this.outsideCanvas(outsideEv)) {
+              shapeTool.edit.commit();
+              return;
+            }
+          }
           if (SelectionFloat.active && paint.tool === PaintTool.Select && !paint.selMoving) {
             const ev = this.viewportPoint(t.x, t.y);
             if (this.outsideCanvas(ev) && SelectionMask.contains(ev.x, ev.y)) {
