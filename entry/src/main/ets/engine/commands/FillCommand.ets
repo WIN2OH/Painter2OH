@@ -1,11 +1,12 @@
 /**
  * 油漆桶填充命令：apply = 对当前画布像素洪水填充（种子点重放语义自洽）
  */
-import { PaintCommand, RenderContext, history } from '../PaintCommand';
+import { RenderContext, history } from '../PaintCommand';
+import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 import { PixelOps } from '../ops/PixelOps';
 import { paint } from '../../model/PaintModel';
 
-export class FillCommand extends PaintCommand {
+export class FillCommand extends LayerPixelCommand {
   readonly seedX: number;
   readonly seedY: number;
   readonly color: string;
@@ -21,7 +22,7 @@ export class FillCommand extends PaintCommand {
     this.label = 'fill';
   }
 
-  apply(): void {
+  paintPixels(): void {
     const rc = RenderContext.instance;
     if (rc.ctx !== null) {
       // 画布尺寸直读模型（RenderContext.canvasW 从不维护、恒为初值 1024×768 的历史遗留坑）

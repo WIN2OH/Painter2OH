@@ -6,6 +6,7 @@ import { history, RenderContext } from '../PaintCommand';
 import { FillCommand } from '../commands/FillCommand';
 import { PixelOps } from '../ops/PixelOps';
 import { paint } from '../../model/PaintModel';
+import { canEditLayer } from './LayerEditing';
 
 export class FillTool extends ToolHandler {
   isClickType(): boolean {
@@ -13,6 +14,7 @@ export class FillTool extends ToolHandler {
   }
 
   onClick(ev: ToolEvent): void {
+    if (!canEditLayer()) { return; }
     // 左键用活动颜色，右键用另一个颜色
     history.execute(new FillCommand(ev.x, ev.y, paint.primaryColor(ev.secondary), paint.fillTolerance));
   }
@@ -28,7 +30,7 @@ export class PickerTool extends ToolHandler {
     if (rc.ctx === null) {
       return;
     }
-    const c = PixelOps.pickColor(rc.ctx, paint.canvasW, paint.canvasH, ev.x, ev.y);
+    const c = PixelOps.pickCompositeColor(paint.canvasW, paint.canvasH, ev.x, ev.y);
     if (c === '') {
       return;
     }

@@ -277,7 +277,9 @@ export class StrokeRenderers {
     ctx.globalAlpha = 1;
   }
 
-  /** 橡皮只在采样点盖整数方块，不插入过渡笔尖。合并为一次非零环绕填充，重叠处透明度不叠加。 */
+  /** 橡皮只在采样点盖整数方块，不插入过渡笔尖。合并为一次非零环绕填充，重叠处透明度不叠加。
+   *  分层文档里橡皮擦的是「本层像素」（destination-out），露出下面的层与背景，
+   *  而不是涂白——否则擦除会在层上留下不透明白块，盖住下层内容。 */
   static pixelStrokeSquare(ctx: CanvasRenderer, s: StrokeItem): void {
     if (s.pts.length < 2 || s.alpha <= 0) {
       return;
@@ -285,7 +287,12 @@ export class StrokeRenderers {
     const w = Math.max(1, Math.round(s.width));
     const half = Math.floor(w / 2);
     ctx.save();
-    ctx.fillStyle = s.color;
+    if (s.style === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000000';
+    } else {
+      ctx.fillStyle = s.color;
+    }
     ctx.globalAlpha = s.alpha;
     ctx.beginPath();
     for (let i = 0; i + 1 < s.pts.length; i += 2) {

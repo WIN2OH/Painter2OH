@@ -20,12 +20,13 @@ import { PixelShear } from './PixelShear';
 import { PixelRotate } from './PixelRotate';
 import { SelectionPixelTransform, SelectionTransformResult } from './SelectionPixelTransform';
 import { LengthMetricsUnit } from '@kit.ArkUI';
+import { layers } from '../layers/LayerState';
 
 export class ImageTransforms {
   /** 读整幅文档像素（无位图/失败返回 null） */
-  static docImage(): ImageData | null {
+  static docImage(id: number = layers.activeId): ImageData | null {
     settleSelection();
-    const ctx = DocumentBitmap.ctx;
+    const ctx = DocumentBitmap.contextFor(id);
     if (ctx === null) {
       return null;
     }
@@ -54,13 +55,25 @@ export class ImageTransforms {
   }
 
   /** 提交变换（入历史；apply 内重建位图并写回像素） */
-  private static commit(img: ImageData | null, oldW: number, oldH: number,
+  private static commit(imgs: ImageData[], oldW: number, oldH: number,
     newW: number, newH: number, label: string): boolean {
-    if (img === null) {
+    if (imgs.length !== layers.items.length) {
       return false;
     }
-    history.execute(new DocumentTransformCommand(img, oldW, oldH, newW, newH, label));
+    const ids: number[] = [];
+    for (const layer of layers.items) { ids.push(layer.id); }
+    history.execute(new DocumentTransformCommand(ids, imgs, oldW, oldH, newW, newH, label));
     return true;
+  }
+
+  private static docImages(): ImageData[] | null {
+    const result: ImageData[] = [];
+    for (const layer of layers.items) {
+      const img = ImageTransforms.docImage(layer.id);
+      if (img === null) { return null; }
+      result.push(img);
+    }
+    return result;
   }
 
   /** 提交选区级变换（画布尺寸不变，选区随实际内容更新）。 */
@@ -93,10 +106,12 @@ export class ImageTransforms {
     if (w === oldW && h === oldH && x === 0 && y === 0) {
       return false;
     }
-    const src = ImageTransforms.docImage();
-    if (src === null || src.width < 1) {
+    const sources = ImageTransforms.docImages();
+    if (sources === null || sources.length === 0 || sources[0].width < 1) {
       return false;
     }
+    const outputs: ImageData[] = [];
+    for (const src of sources) {
     // 文档坐标 → 缓冲像素
     const fx = src.width / oldW;
     const fy = src.height / oldH;
@@ -121,12 +136,15 @@ export class ImageTransforms {
         od[di + 3] = sd[si + 3];
       }
     }
-    return ImageTransforms.commit(out, oldW, oldH, Math.max(1, Math.round(bw / fx)), Math.max(1, Math.round(bh / fy)), 'crop');
+    outputs.push(out);
+    }
+    return ImageTransforms.commit(outputs, oldW, oldH, w, h, 'crop');
   }
 
   /** 旋转（顺时针 90 / 180 / 270 度） */
   static rotate(degrees: number): boolean {
     if (SelectionMask.active()) {
+      if (!layers.active.visible) { return false; }
       settleSelection();
       const src = ImageTransforms.docImage();
       if (src === null) {
@@ -138,10 +156,12 @@ export class ImageTransforms {
     }
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    const src = ImageTransforms.docImage();
-    if (src === null || src.width < 1) {
+    const sources = ImageTransforms.docImages();
+    if (sources === null || sources.length === 0 || sources[0].width < 1) {
       return false;
     }
+    const outputs: ImageData[] = [];
+    for (const src of sources) {
     const sw = src.width;
     const sh = src.height;
     const sd = src.data;
@@ -161,7 +181,8 @@ export class ImageTransforms {
           od[di + 3] = sd[si + 3];
         }
       }
-      return ImageTransforms.commit(out, oldW, oldH, oldW, oldH, 'rotate-180');
+      outputs.push(out);
+      continue;
     }
     // 90 / 270：宽高互换。顺时针 90：新(x', y') = 旧(x = y', y = sh-1-x')
     const nw = sh;
@@ -184,7 +205,11 @@ export class ImageTransforms {
         od[di + 3] = sd[si + 3];
       }
     }
-    return ImageTransforms.commit(out, oldW, oldH, nw, nh, clockwise ? 'rotate-90' : 'rotate-270');
+    outputs.push(out);
+    }
+    const isHalf = degrees === 180;
+    return ImageTransforms.commit(outputs, oldW, oldH, isHalf ? oldW : oldH,
+      isHalf ? oldH : oldW, degrees === 180 ? 'rotate-180' : (degrees === 270 ? 'rotate-270' : 'rotate-90'));
   }
 
   /**
@@ -206,6 +231,7 @@ export class ImageTransforms {
       return true;
     }
     if (SelectionMask.active()) {
+      if (!layers.active.visible) { return false; }
       settleSelection();
       const src = ImageTransforms.docImage();
       if (src === null) {
@@ -222,21 +248,27 @@ export class ImageTransforms {
     }
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    const src = ImageTransforms.docImage();
-    if (src === null || src.width < 1 || src.height < 1) {
+    const sources = ImageTransforms.docImages();
+    if (sources === null || sources.length === 0 || sources[0].width < 1 || sources[0].height < 1) {
       return false;
     }
-    const r = PixelRotate.rotate(src.data, src.width, src.height, a);
-    if (r === null) {
-      return false;
+    const outputs: ImageData[] = [];
+    for (const src of sources) {
+      const r = PixelRotate.rotate(src.data, src.width, src.height, a);
+      if (r === null) { return false; }
+      const out = ImageTransforms.blank(r.w, r.h, r.out);
+      if (out === null) { return false; }
+      outputs.push(out);
     }
-    const out = ImageTransforms.blank(r.w, r.h, r.out);
-    return ImageTransforms.commit(out, oldW, oldH, r.w, r.h, 'rotate-custom');
+    const nw = outputs[0].width;
+    const nh = outputs[0].height;
+    return ImageTransforms.commit(outputs, oldW, oldH, nw, nh, 'rotate-custom');
   }
 
   /** 翻转：horizontal=true 左右翻转，false 上下翻转 */
   static flip(horizontal: boolean): boolean {
     if (SelectionMask.active()) {
+      if (!layers.active.visible) { return false; }
       settleSelection();
       const src = ImageTransforms.docImage();
       if (src === null) {
@@ -248,10 +280,12 @@ export class ImageTransforms {
     }
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    const src = ImageTransforms.docImage();
-    if (src === null || src.width < 1) {
+    const sources = ImageTransforms.docImages();
+    if (sources === null || sources.length === 0 || sources[0].width < 1) {
       return false;
     }
+    const outputs: ImageData[] = [];
+    for (const src of sources) {
     const sw = src.width;
     const sh = src.height;
     const sd = src.data;
@@ -272,7 +306,9 @@ export class ImageTransforms {
         od[di + 3] = sd[si + 3];
       }
     }
-    return ImageTransforms.commit(out, oldW, oldH, oldW, oldH, horizontal ? 'flip-h' : 'flip-v');
+    outputs.push(out);
+    }
+    return ImageTransforms.commit(outputs, oldW, oldH, oldW, oldH, horizontal ? 'flip-h' : 'flip-v');
   }
 
   /**
@@ -289,21 +325,28 @@ export class ImageTransforms {
     // 非法宽高回退为当前尺寸（对话框已校验，此处防御非有限值导致 NaN 尺寸）
     const tw = (isNaN(width) || width <= 0) ? oldW : Math.max(1, Math.min(10000, Math.round(width)));
     const th = (isNaN(height) || height <= 0) ? oldH : Math.max(1, Math.min(10000, Math.round(height)));
-    const src = ImageTransforms.docImage();
-    if (src === null || src.width < 1 || src.height < 1) {
+    const sources = ImageTransforms.docImages();
+    if (sources === null || sources.length === 0 || sources[0].width < 1 || sources[0].height < 1) {
       return false;
     }
-    const sw = src.width;
-    const sh = src.height;
+    const sw = sources[0].width;
+    const sh = sources[0].height;
     // 无变化：不产生空命令
     if (tw === sw && th === sh && a === 0 && b === 0) {
       return true;
     }
-    const r = PixelShear.resizeAndShear(src.data, sw, sh, tw, th, a, b);
-    if (r === null) {
-      return false;
+    const outputs: ImageData[] = [];
+    let outW = 0;
+    let outH = 0;
+    for (const src of sources) {
+      const r = PixelShear.resizeAndShear(src.data, src.width, src.height, tw, th, a, b);
+      if (r === null) { return false; }
+      const out = ImageTransforms.blank(r.w, r.h, r.out);
+      if (out === null) { return false; }
+      outputs.push(out);
+      outW = r.w;
+      outH = r.h;
     }
-    const out = ImageTransforms.blank(r.w, r.h, r.out);
-    return ImageTransforms.commit(out, oldW, oldH, r.w, r.h, 'resize-skew');
+    return ImageTransforms.commit(outputs, oldW, oldH, outW, outH, 'resize-skew');
   }
 }

@@ -12,6 +12,9 @@ import { drawSelectionOutline } from './SelectionOutline';
 import { SelectionFloat } from '../selection/SelectionFloat';
 import { paint } from '../../model/PaintModel';
 import { display } from '@kit.ArkUI';
+import { DocumentBitmap } from './DocumentBitmap';
+import { layers } from '../layers/LayerState';
+import { MainCanvas } from './MainCanvas';
 
 function previewDensity(): number {
   try {
@@ -33,6 +36,13 @@ export class Preview {
   /** 与选择工具共用未提交的采样点，不逐帧写入可观察的选区模型。 */
   private static lasso: number[] | null = null;
   private static lassoPhase: number = 0;
+  /** True while this transparent Canvas displays a complete replacement scene. */
+  private static replacesMain: boolean = false;
+  /** 橡皮预览用的「当前层副本」位图（本层像素 + 擦除结果） */
+  private static scratch: OffscreenCanvas | null = null;
+  private static scratchCtx: OffscreenCanvasRenderingContext2D | null = null;
+  private static scratchW: number = 0;
+  private static scratchH: number = 0;
 
   /** 正常拖动只描最后一段，画布缩放重绘时再从头描。 */
   static previewLasso(points: number[]): void {
@@ -83,8 +93,24 @@ export class Preview {
     sc.setTransform(1, 0, 0, 1, 0, 0);
     sc.clearRect(0, 0, paint.canvasW * z, paint.canvasH * z);
     if (Preview.lasso !== null && paint.selDrafting) {
+      if (Preview.replacesMain) {
+        Preview.replacesMain = false;
+        MainCanvas.refresh();
+      }
       Preview.lassoPhase = drawSelectionOutline(sc, Preview.lasso, z, false);
       return;
+    }
+    const hasCanvasPreview = ToolSession.preview !== null || SelectionFloat.active;
+    if (!hasCanvasPreview) {
+      if (Preview.replacesMain) {
+        Preview.replacesMain = false;
+        MainCanvas.refresh();
+      }
+      return;
+    }
+    if (!Preview.replacesMain) {
+      Preview.replacesMain = true;
+      MainCanvas.clear();
     }
     Preview.ensure();
     const ctx = Preview.ctx;
@@ -93,32 +119,121 @@ export class Preview {
     }
     const w = Preview.docW;
     const h = Preview.docH;
-    // 1) 文档分辨率重绘（AA 落在文档像素上，与提交后的位图内容同源）
+    // 1) 文档分辨率重绘预览笔画（AA 落在文档像素上）。
     ctx.setTransform(1 / Preview.density, 0, 0, 1 / Preview.density, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (ToolSession.preview !== null) {
-      StrokeRenderers.render(ctx, ToolSession.preview);
-    }
-    // 浮动选区内容改在屏幕层绘制（见下方 sc 分支），离屏位图上 drawImage 不落地
-    // 2) 最近邻投屏（与主画布同一条像素管线）
-    sc.imageSmoothingEnabled = false;
+    // 2) 在屏幕目标上按真实堆叠顺序重建整个场景。destination-out 橡皮
+    //    因而作用于当前层已画内容，而不是一张透明的独立预览位图。
+    sc.setTransform(z, 0, 0, z, 0, 0);
     try {
-      sc.drawImage(ctx.transferToImageBitmap(), 0, 0, w * z, h * z);
-    } catch (e) {
-      // 兜底：transfer 不可用时退回 PixelMap 快照投递
-      try {
-        sc.drawImage(ctx.getPixelMap(0, 0, w / Preview.density, h / Preview.density), 0, 0, w * z, h * z);
-      } catch (e2) {
+      if (layers.backgroundVisible) {
+        sc.fillStyle = layers.background;
+        sc.fillRect(0, 0, w, h);
+      } else {
+        // 透明背景：预览接管主画布后必须自己铺棋盘格，否则编辑中画布会变成"真透明"
+        MainCanvas.drawChecker(sc, w, h, z);
       }
+      const activeIndex = layers.activeIndex;
+      DocumentBitmap.drawLayers(sc, 0, activeIndex);
+      if (layers.active.visible) {
+        const eraserPreview = ToolSession.preview !== null && ToolSession.preview.style === 'eraser';
+    if (eraserPreview) {
+      // 橡皮必须擦在「本层副本」上再合成：直接擦屏幕会把下面的层一起挖掉。
+      try {
+        Preview.renderErasedLayer(sc, w, h);
+      } catch (err) {
+        // 橡皮预览失败时保持上一帧，不影响提交路径
+      }
+        } else {
+          const active = DocumentBitmap.snapshot();
+          if (active !== null) {
+            try {
+              sc.drawImage(active, 0, 0, w, h);
+            } finally {
+              active.release().catch(() => {});
+            }
+          }
+        }
+        if (!eraserPreview && ToolSession.preview !== null) {
+          StrokeRenderers.render(ctx, ToolSession.preview);
+          sc.imageSmoothingEnabled = false;
+          try {
+            sc.drawImage(ctx.transferToImageBitmap(), 0, 0, w, h);
+          } catch (e) {
+            try {
+              const frame = ctx.getPixelMap(0, 0, w / Preview.density, h / Preview.density);
+              try { sc.drawImage(frame, 0, 0, w, h); } finally { frame.release().catch(() => {}); }
+            } catch (e2) {
+            }
+          }
+        }
+        if (SelectionFloat.active) {
+          SelectionFloat.renderOnScreen(sc, z);
+        }
+      }
+      DocumentBitmap.drawLayers(sc, activeIndex + 1, layers.items.length);
+    } catch (e) {
+      // Clear failed partial composition; next render can retry once layer surfaces recover.
+      sc.setTransform(1, 0, 0, 1, 0, 0);
+      sc.clearRect(0, 0, w * z, h * z);
     }
-    // 浮动选区：直接画在屏幕预览层（原位挖白 + 目标贴图）
-    try {
-      SelectionFloat.renderOnScreen(sc, z);
-    } catch (e3) {
-    }
+    sc.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   /** 清空预览层（笔画已提交到主画布后调用） */
+  private static ensureScratch(w: number, h: number): void {
+    const d = Preview.density;
+    if (Preview.scratchCtx !== null && Preview.scratchW === w && Preview.scratchH === h) {
+      return;
+    }
+    Preview.scratch = new OffscreenCanvas(w / d, h / d);
+    Preview.scratchCtx = Preview.scratch.getContext('2d', new RenderingContextSettings(true));
+    Preview.scratchCtx.imageSmoothingEnabled = false;
+    Preview.scratchW = w;
+    Preview.scratchH = h;
+  }
+
+  private static renderErasedLayer(sc: CanvasRenderingContext2D, w: number, h: number): void {
+    const stroke = ToolSession.preview;
+    const src = DocumentBitmap.contextFor(layers.activeId);
+    if (stroke === null || src === null) {
+      return;
+    }
+    const d = Preview.density;
+    Preview.ensureScratch(w, h);
+    const sctx = Preview.scratchCtx;
+    if (sctx === null) {
+      return;
+    }
+    sctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
+    sctx.clearRect(0, 0, w, h);
+    try {
+      const pm = src.getPixelMap(0, 0, w / d, h / d);
+      try {
+        sctx.drawImage(pm, 0, 0, w, h);
+      } finally {
+        pm.release().catch(() => {});
+      }
+    } catch (e) {
+      return;
+    }
+    StrokeRenderers.render(sctx, stroke);
+    sc.imageSmoothingEnabled = false;
+    try {
+      sc.drawImage(sctx.transferToImageBitmap(), 0, 0, w, h);
+    } catch (e) {
+      try {
+        const frame = sctx.getPixelMap(0, 0, w / d, h / d);
+        try {
+          sc.drawImage(frame, 0, 0, w, h);
+        } finally {
+          frame.release().catch(() => {});
+        }
+      } catch (e2) {
+      }
+    }
+  }
+
   static clear(): void {
     ToolSession.preview = null;
     Preview.render();

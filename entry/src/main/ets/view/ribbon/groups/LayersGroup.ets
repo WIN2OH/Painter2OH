@@ -1,9 +1,13 @@
 /**
- * 层组：垂直居中；L5 时折叠为下拉
+ * 层组：垂直居中；L5 时折叠为下拉。点击图标切换右侧图层面板。
  */
-import { paint, PaintTool } from '../../../model/PaintModel';
+import { layers } from '../../../engine/layers/LayerState';
 import { IconButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
+/** 面板开关 */
+function togglePanel(): void {
+  layers.open = !layers.open;
+}
 
 @ComponentV2
 export struct LayersGroup {
@@ -17,7 +21,9 @@ export struct LayersGroup {
             icon: $r('app.media.paint_layers'),
             iconSize: 22,
             btnW: 38,
-            btnH: 38
+            btnH: 38,
+            selected: layers.open,
+            onTap: () => togglePanel()
           })
         }
         .height(78)
@@ -30,6 +36,8 @@ export struct LayersGroup {
       Column() {
         CollapsedItem({
           icon: $r('app.media.paint_layers'),
+          selected: layers.open,
+          onTap: () => togglePanel()
         })
         Blank()
         GroupCaption({ label: '层' })

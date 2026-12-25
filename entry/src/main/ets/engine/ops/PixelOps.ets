@@ -145,4 +145,33 @@ export class PixelOps {
       return '';
     }
   }
+
+  /** Sample the visible document composite (layers + optional background), not only active layer. */
+  static pickCompositeColor(canvasW: number, canvasH: number, x: number, y: number): string {
+    const pm = DocumentBitmap.composite();
+    if (pm === null) { return ''; }
+    try {
+      const info = pm.getImageInfoSync();
+      const w = info.size.width;
+      const h = info.size.height;
+      const px = Math.floor(x * w / canvasW);
+      const py = Math.floor(y * h / canvasH);
+      if (px < 0 || py < 0 || px >= w || py >= h) { return ''; }
+      const rowBytes = pm.getBytesNumberPerRow();
+      if (Math.round(rowBytes / w) !== 4) { return ''; }
+      const buf = new ArrayBuffer(pm.getPixelBytesNumber());
+      pm.readPixelsToBufferSync(buf);
+      const data = new Uint8Array(buf);
+      const i = py * rowBytes + px * 4;
+      const hex = (v: number): string => {
+        const s = v.toString(16);
+        return s.length === 1 ? '0' + s : s;
+      };
+      return '#' + hex(data[i]) + hex(data[i + 1]) + hex(data[i + 2]);
+    } catch (e) {
+      return '';
+    } finally {
+      pm.release().catch(() => {});
+    }
+  }
 }

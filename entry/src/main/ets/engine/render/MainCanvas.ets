@@ -5,14 +5,42 @@
  * 快照失败（像素访问不可用）时退回旧矢量直绘管线兜底。
  */
 import { paint } from '../../model/PaintModel';
-import { history, PaintCommand, RenderContext } from '../PaintCommand';
 import { DocumentBitmap } from './DocumentBitmap';
+import { layers } from '../layers/LayerState';
+import { image } from '@kit.ImageKit';
 
 export class MainCanvas {
   /** 屏幕主画布上下文（PaintCanvasArea 注入） */
   static screenCtx: CanvasRenderingContext2D | null = null;
+  private static retained: image.PixelMap[] = [];
 
-  /** 重投屏幕：文档位图快照 → 最近邻 drawImage 拉伸到 W×zoom、H×zoom */
+  /** Canvas drawImage may consume PixelMap asynchronously; retain a short frame window. */
+  static retainForCanvas(pm: image.PixelMap): void {
+    MainCanvas.retained.push(pm);
+    while (MainCanvas.retained.length > 4) {
+      const old = MainCanvas.retained.shift();
+      if (old !== undefined) { old.release().catch(() => {}); }
+    }
+  }
+
+  static drawChecker(ctx: CanvasRenderingContext2D, w: number, h: number, zoom: number): void {
+    const cell = 8;
+    ctx.save();
+    ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#E5E5E5';
+    for (let y = 0; y < h; y += cell) {
+      for (let x = 0; x < w; x += cell) {
+        if ((Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 0) {
+          ctx.fillRect(x, y, Math.min(cell, w - x), Math.min(cell, h - y));
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  /** 重投屏幕：图层合成快照 → 最近邻 drawImage 拉伸到 W×zoom、H×zoom */
   static refresh(): void {
     const ctx = MainCanvas.screenCtx;
     if (ctx === null) {
@@ -24,18 +52,34 @@ export class MainCanvas {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, w * z, h * z);
-    const pm = DocumentBitmap.snapshot();
+    if (!layers.backgroundVisible) { MainCanvas.drawChecker(ctx, w, h, z); }
+    const pm = DocumentBitmap.composite();
     if (pm !== null) {
       ctx.drawImage(pm, 0, 0, w * z, h * z);
+      MainCanvas.retainForCanvas(pm);
       return;
     }
-    // 兜底：快照不可用时按旧管线矢量直绘（z 变换下重放命令栈），保证内容不丢
+    // 合成快照不可用时直接按层绘制；drawLayers 可能抛出（例如位图分配失败）。
     ctx.setTransform(z, 0, 0, z, 0, 0);
-    const saved = RenderContext.instance.ctx;
-    RenderContext.instance.ctx = ctx;
-    for (const cmd of history.undoStack) {
-      (cmd as PaintCommand).replayPixels();
+    try {
+      if (layers.backgroundVisible) {
+        ctx.fillStyle = layers.background;
+        ctx.fillRect(0, 0, w, h);
+      } else {
+        MainCanvas.drawChecker(ctx, w, h, z);
+      }
+      DocumentBitmap.drawLayers(ctx, 0, layers.items.length);
+    } catch (e) {
+      // Keep the failed frame clear rather than showing stale pixels.
     }
-    RenderContext.instance.ctx = saved;
+  }
+
+  /** 预览全场景接管显示时调用，避免透明孔洞透出旧合成帧。 */
+  static clear(): void {
+    const ctx = MainCanvas.screenCtx;
+    if (ctx === null) { return; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, Math.max(1, paint.canvasW * paint.zoom / 100),
+      Math.max(1, paint.canvasH * paint.zoom / 100));
   }
 }

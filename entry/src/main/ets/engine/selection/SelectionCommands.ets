@@ -13,6 +13,7 @@ import { Preview } from '../render/Preview';
 import { SelectionFloat } from './SelectionFloat';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 import { ToolRegistry } from '../tools/ToolRegistry';
+import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 
 class ChangeSelectionCommand extends PaintCommand {
   readonly modifiesDocument: boolean = false;
@@ -73,7 +74,7 @@ export function stepEditHistory(redo: boolean): void {
 }
 
 /** 删除选区内容：按掩码把选中像素填白（矩形/自由格式/反向共用同一路径） */
-export class DeleteSelectionCommand extends PaintCommand {
+export class DeleteSelectionCommand extends LayerPixelCommand {
   private readonly sel: SelectionSnapshot;
 
   constructor(sel: SelectionSnapshot) {
@@ -83,11 +84,12 @@ export class DeleteSelectionCommand extends PaintCommand {
   }
 
   apply(): void {
-    this.replayPixels();
+    super.apply();
     this.sel.restore();
   }
 
-  replayPixels(): void {
+  /** 清成透明像素：分层文档里删除 = 露出下面的层（而不是填白）。 */
+  paintPixels(): void {
     const rc = RenderContext.instance;
     if (rc.ctx === null) {
       return;
@@ -117,10 +119,10 @@ export class DeleteSelectionCommand extends PaintCommand {
         }
         const ix = Math.floor(x * w / docW);
         const i = (iy * w + ix) * 4;
-        data[i] = 255;
-        data[i + 1] = 255;
-        data[i + 2] = 255;
-        data[i + 3] = 255;
+        data[i] = 0;
+        data[i + 1] = 0;
+        data[i + 2] = 0;
+        data[i + 3] = 0;
       }
     }
     rc.ctx.save();

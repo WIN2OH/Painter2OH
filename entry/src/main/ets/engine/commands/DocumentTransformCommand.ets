@@ -10,18 +10,21 @@ import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { CanvasSizeStore } from '../persist/CanvasSizeStore';
 import { SelectionSnapshot } from '../selection/SelectionMask';
+import { layers } from '../layers/LayerState';
 
 export class DocumentTransformCommand extends PaintCommand {
   /** 变换后的整幅文档像素 */
-  private readonly pixels: ImageData;
+  private readonly layerIds: number[];
+  private readonly pixels: ImageData[];
   private readonly oldW: number;
   private readonly oldH: number;
   private readonly newW: number;
   private readonly newH: number;
   private readonly selectionBefore: SelectionSnapshot;
 
-  constructor(pixels: ImageData, oldW: number, oldH: number, newW: number, newH: number, label: string) {
+  constructor(layerIds: number[], pixels: ImageData[], oldW: number, oldH: number, newW: number, newH: number, label: string) {
     super();
+    this.layerIds = layerIds;
     this.pixels = pixels;
     this.oldW = oldW;
     this.oldH = oldH;
@@ -43,18 +46,21 @@ export class DocumentTransformCommand extends PaintCommand {
 
   /** 历史重绘仅写像素，不重置后续修改过的文档尺寸。 */
   replayPixels(): void {
-    const ctx = DocumentBitmap.ctx;
-    if (ctx === null) {
-      return;
+    for (let i = 0; i < this.layerIds.length; i++) {
+      const id = this.layerIds[i];
+      const ctx = DocumentBitmap.contextFor(id);
+      if (ctx === null) { continue; }
+      ctx.save();
+      try {
+        ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.putImageData(this.pixels[i], 0, 0);
+        DocumentBitmap.invalidate(id);
+      } finally {
+        ctx.restore();
+      }
     }
-    ctx.save();
-    try {
-      ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.putImageData(this.pixels, 0, 0);
-    } finally {
-      ctx.restore();
-    }
+    DocumentBitmap.bind(layers.activeId);
   }
 
   revert(): void {

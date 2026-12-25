@@ -4,7 +4,8 @@
  * 绘制逻辑全部在 engine/（工具、渲染注册表、命令）。
  */
 import { paint, PaintTool } from '../model/PaintModel';
-import { history, PaintCommand } from '../engine/PaintCommand';
+import { history } from '../engine/PaintCommand';
+import { canEditLayer } from '../engine/tools/LayerEditing';
 import { ToolRegistry, ToolEvent } from '../engine/tools/ToolRegistry';
 import { AllTools, shapeTool } from '../engine/tools/AllTools';
 import { commitEditingText, refreshTextPreview, TextBoxDrag } from '../engine/tools/TextTool';
@@ -15,7 +16,7 @@ import { SelectionFloat } from '../engine/selection/SelectionFloat';
 import { SelectionMask, SelectionSnapshot } from '../engine/selection/SelectionMask';
 import { deselect, settleSelection } from '../engine/selection/SelectionCommands';
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
-import { DocumentTransformCommand } from '../engine/commands/DocumentTransformCommand';
+import { replayLayers } from '../engine/layers/LayerReplay';
 import { VSlider } from './widgets/VSlider';
 import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollBar';
 import { SelectionOverlay } from './SelectionOverlay';
@@ -84,6 +85,13 @@ export struct PaintCanvasArea {
   @Local private canvasResizeW: number = 0;
   @Local private canvasResizeH: number = 0;
 
+  private historyListener: number = 0;
+
+  aboutToDisappear(): void {
+    history.unsubscribe(this.historyListener);
+    DocumentBitmap.ui = null;
+  }
+
   aboutToAppear(): void {
     AllTools.registerBuiltinTools();
     // 位图显示管线：命令渲染进文档分辨率离屏位图（DocumentBitmap，经 RenderContext 注入），
@@ -91,7 +99,8 @@ export struct PaintCanvasArea {
     // 放大 = 像素锯齿（对齐原版 DIB 语义），100% 时与矢量直绘逐像素等价。
     MainCanvas.screenCtx = this.ctx;
     Preview.screenCtx = this.previewCtx;
-    history.subscribe(() => this.onHistoryChange());
+    DocumentBitmap.ui = this.getUIContext();
+    this.historyListener = history.subscribe(() => this.onHistoryChange());
   }
 
   private scaleFactor(): number {
@@ -105,32 +114,15 @@ export struct PaintCanvasArea {
       history.needsReplay = false;
       this.replayAll();
     } else {
+      DocumentBitmap.updateThumbs();
       MainCanvas.refresh();
     }
   }
 
   /** 全量重放：清空文档位图并按序重放命令栈，重投屏幕与预览层（撤销/新建/文档尺寸变化） */
   private replayAll(): void {
-    DocumentBitmap.ensure();
-    const ctx = DocumentBitmap.ctx;
-    if (ctx === null) {
-      return;
-    }
-    const d = DocumentBitmap.density;
-    ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
-    ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
-    // 文档级变换（裁剪/翻转/旋转/重设大小）已把结果烘焙成整幅位图：
-    // 从最后一个变换命令开始重放，更早的命令不再重复绘制（否则会被覆盖错位）。
-    let start = 0;
-    for (let i = history.undoStack.length - 1; i >= 0; i--) {
-      if (history.undoStack[i] instanceof DocumentTransformCommand) {
-        start = i;
-        break;
-      }
-    }
-    for (let i = start; i < history.undoStack.length; i++) {
-      (history.undoStack[i] as PaintCommand).replayPixels();
-    }
+    replayLayers();
+    DocumentBitmap.updateThumbs();
     MainCanvas.refresh();
     Preview.render();
   }
@@ -154,8 +146,13 @@ export struct PaintCanvasArea {
     return new ToolEvent(lx / k, ly / k, secondary);
   }
 
+  private allowTool(): boolean {
+    return paint.tool === PaintTool.Picker || paint.tool === PaintTool.Magnifier || canEditLayer();
+  }
+
   /** 画布点击统一入口：文字编辑框外先提交，再交给当前工具单击（左键 / 右键共用） */
   private tapAt(ev: ToolEvent): void {
+    if (!this.allowTool()) { return; }
     if (this.insideEditBox(ev.x, ev.y)) {
       return;
     }
@@ -167,6 +164,7 @@ export struct PaintCanvasArea {
 
   /** 右键按下：单击类工具立即执行，绘制类工具开始笔画（右键拖动由 onMouse 后续驱动） */
   private beginRight(ev: ToolEvent): void {
+    if (!this.allowTool()) { return; }
     this.rightDrawing = true;
     this.rightMoved = false;
     this.rightDownX = ev.x;
@@ -653,7 +651,7 @@ export struct PaintCanvasArea {
           Canvas(this.ctx)
             .width(paint.canvasW * paint.zoom / 100)
             .height(paint.canvasH * paint.zoom / 100)
-            .backgroundColor($r('app.color.paint_surface_white'))
+            .backgroundColor(Color.Transparent)
             .onAreaChange(() => {
               // 画布组件尺寸变化（缩放/文档尺寸）：文档位图未重建（纯缩放）则只重投屏幕；
               // 文档尺寸变化时 ensure 重建空位图 → 全量重放命令栈
@@ -872,6 +870,7 @@ export struct PaintCanvasArea {
         .priorityGesture(
           PanGesture({ fingers: 1, direction: PanDirection.All, distance: 1 })
             .onActionStart((e: GestureEvent) => {
+              if (!this.allowTool()) { this.dragMode = -1; return; }
               if (this.rightDrawing) {
                 return;
               }
@@ -903,6 +902,7 @@ export struct PaintCanvasArea {
               ToolRegistry.current().onDown(ev);
             })
             .onActionUpdate((e: GestureEvent) => {
+              if (this.dragMode === -1) { return; }
               if (this.rightDrawing) {
                 return;
               }
@@ -938,6 +938,7 @@ export struct PaintCanvasArea {
               ToolRegistry.current().onMove(ev);
             })
             .onActionEnd(() => {
+              if (this.dragMode === -1) { this.dragMode = 0; return; }
               if (this.rightDrawing) {
                 return;
               }
@@ -968,6 +969,7 @@ export struct PaintCanvasArea {
               ToolRegistry.current().onUp(new ToolEvent(this.lastDocX, this.lastDocY, this.mouseRight));
             })
             .onActionCancel(() => {
+              if (this.dragMode === -1) { this.dragMode = 0; return; }
               if (this.dragMode === 2) {
                 this.commitCanvasResize();
               } else if (this.dragMode === 1 || this.dragMode === 3) {

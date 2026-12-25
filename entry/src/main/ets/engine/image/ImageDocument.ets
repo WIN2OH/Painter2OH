@@ -19,6 +19,7 @@ import { decodeImage, DecodedImage } from './ImageLoader';
 import { isPickerCancel, pickImageUri } from './ImagePicker';
 import { resetSaveTarget } from '../export/ImageSaver';
 import { CanvasSizeStore } from '../persist/CanvasSizeStore';
+import { layers } from '../layers/LayerState';
 
 /** 解码长边上限：2560² RGBA ≈ 26MB，足以覆盖 3120×2080 模拟器截图且不拖垮模拟器 */
 export const MAX_IMAGE_DIM: number = 2560;
@@ -63,6 +64,9 @@ function applyDocument(context: common.Context, img: DecodedImage): void {
   paint.canvasH = img.height;
   CanvasSizeStore.save(context, paint.canvasW, paint.canvasH);
   pickOpenZoom();
+  // 打开图片 = 新文档：先清掉旧图层，再清历史（clear 触发的重放会为新的空白层分配位图），
+  // 图片命令随后写入这个空白层。
+  layers.reset();
   history.clear();
   history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
   // 打开图片属于「新文档」，不算未保存修改
@@ -144,6 +148,7 @@ export function newImageDocument(context: common.Context): void {
   SelectionFloat.cancel();
   paint.resetDocument();
   CanvasSizeStore.save(context, paint.canvasW, paint.canvasH);
+  layers.reset();
   history.clear();
   resetSaveTarget();
   paint.title = '无标题 - 画图';

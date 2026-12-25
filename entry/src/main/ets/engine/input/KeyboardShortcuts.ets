@@ -19,6 +19,8 @@ import { requestNewDocument, requestOpenDocument } from '../image/ImageDocument'
 import { saveImage } from '../export/ImageSaver';
 import { KeyMap } from './KeyMap';
 import { AppWindow } from '../window/AppWindow';
+import { LayerActions } from '../layers/LayerActions';
+import { layers } from '../layers/LayerState';
 
 export class KeyboardShortcuts {
   /** Index.onKeyEvent 入口（context/ui 由视图转发，只处理按下事件） */
@@ -48,7 +50,32 @@ export class KeyboardShortcuts {
         stepEditHistory(true);
         break;
       case KeyCode.KEYCODE_N:
-        requestNewDocument(context);
+        // Ctrl+Shift+N = 新建图层（原版），Ctrl+N = 新建文档
+        if (shiftDown) {
+          LayerActions.add();
+        } else {
+          requestNewDocument(context);
+        }
+        break;
+      case KeyCode.KEYCODE_H:
+        // Ctrl+H：隐藏/显示当前图层
+        if (shiftDown) {
+          layers.open = !layers.open;
+        } else {
+          LayerActions.toggle(layers.activeId);
+        }
+        break;
+      case KeyCode.KEYCODE_PAGE_UP:
+        // Ctrl+Shift+Page Up：当前层上移一位
+        LayerActions.move(layers.activeId, layers.activeIndex + 1);
+        break;
+      case KeyCode.KEYCODE_PAGE_DOWN:
+        LayerActions.move(layers.activeId, layers.activeIndex - 1);
+        break;
+      case KeyCode.KEYCODE_FORWARD_DEL:
+        if (shiftDown) {
+          LayerActions.remove(layers.activeId);
+        }
         break;
       case KeyCode.KEYCODE_O:
         requestOpenDocument(context, ui);

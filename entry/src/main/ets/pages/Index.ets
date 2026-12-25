@@ -17,6 +17,9 @@ import { RotateCustomDialog } from '../view/RotateCustomDialog';
 import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
+import { LayerPanel } from '../view/layers/LayerPanel';
+import { BackgroundColorDialog } from '../view/layers/BackgroundColorDialog';
+import { layers } from '../engine/layers/LayerState';
 import { paint, PaintTool } from '../model/PaintModel';
 import { KeyboardShortcuts } from '../engine/input/KeyboardShortcuts';
 import { AppWindow } from '../engine/window/AppWindow';
@@ -45,22 +48,21 @@ struct Index {
           PaintCommandBar()
           PaintRibbon()
         }
-        // 画布区：宽屏 = 缩略图停靠右侧单独占位（画布收缩、滚动条留在面板左侧，原版 AppChrome 右列布局）；
-        // 手机 = 画布独占（缩略图为浮动卡片，根 Stack 挂载）
-        if (this.wideDevice()) {
-          Row() {
-            PaintCanvasArea()
-              .layoutWeight(1)
-            if (!paint.fullscreen && paint.thumbnailOpen) {
-              ThumbnailPanel({ docked: true })
-            }
-          }
-          .width('100%')
-          .layoutWeight(1)
-        } else {
+        // 画布区：右侧停靠栏（图层 / 缩略图）单独占位，画布收缩、滚动条留在栏左侧
+        // （原版 AppChrome 右列布局）；全屏隐藏。图层栏对所有设备形态都停靠，
+        // 手机端缩略图仍走根 Stack 的浮动卡片。
+        Row() {
           PaintCanvasArea()
             .layoutWeight(1)
+          if (!paint.fullscreen && this.wideDevice() && paint.thumbnailOpen) {
+            ThumbnailPanel({ docked: true })
+          }
+          if (!paint.fullscreen && layers.open) {
+            LayerPanel()
+          }
         }
+        .width('100%')
+        .layoutWeight(1)
         if (!paint.fullscreen && paint.showStatusBar) {
           PaintStatusBar()
         }
@@ -129,6 +131,11 @@ struct Index {
             x: Math.max(12, paint.viewportW - thumbnailCardWidth() - 12),
             y: paint.ribbonBottom + 8
           })
+      }
+
+      // 图层背景颜色（层面板 → 背景色块）
+      if (!paint.fullscreen && layers.bgColorOpen) {
+        BackgroundColorDialog({ onClose: () => { layers.bgColorOpen = false; } })
       }
 
       // 保存提示对话框（退出/新建/打开前，有未保存修改时；通过后执行待办动作）

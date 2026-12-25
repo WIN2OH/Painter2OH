@@ -1,9 +1,10 @@
 /** 选区级旋转/翻转命令：结果是一整幅文档像素，画布尺寸不变。 */
-import { history, PaintCommand } from '../PaintCommand';
+import { history } from '../PaintCommand';
+import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { SelectionSnapshot } from '../selection/SelectionMask';
 
-export class SelectionTransformCommand extends PaintCommand {
+export class SelectionTransformCommand extends LayerPixelCommand {
   private readonly pixels: ImageData;
   private readonly before: SelectionSnapshot;
   private readonly after: SelectionSnapshot;
@@ -18,11 +19,11 @@ export class SelectionTransformCommand extends PaintCommand {
 
   apply(): void {
     DocumentBitmap.ensure();
-    this.replayPixels();
+    super.apply();
     this.after.restore();
   }
 
-  replayPixels(): void {
+  paintPixels(): void {
     const ctx = DocumentBitmap.ctx;
     if (ctx === null) {
       return;
@@ -32,6 +33,7 @@ export class SelectionTransformCommand extends PaintCommand {
       ctx.clearRect(0, 0, DocumentBitmap.docW, DocumentBitmap.docH);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.putImageData(this.pixels, 0, 0);
+      DocumentBitmap.invalidate(this.layerId);
     } finally {
       ctx.restore();
     }

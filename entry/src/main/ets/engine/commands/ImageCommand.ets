@@ -4,10 +4,11 @@
  * 像素内容本身保存在命令里，重放时重新 drawImage，不改画布位图。
  */
 import { image } from '@kit.ImageKit';
-import { history, PaintCommand, RenderContext } from '../PaintCommand';
+import { history, RenderContext } from '../PaintCommand';
+import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 import { SelectionSnapshot } from '../selection/SelectionMask';
 
-export class ImageCommand extends PaintCommand {
+export class ImageCommand extends LayerPixelCommand {
   private readonly pixelMap: image.PixelMap;
   private readonly dx: number;
   private readonly dy: number;
@@ -27,14 +28,14 @@ export class ImageCommand extends PaintCommand {
     this.label = 'image';
   }
 
-  apply(): void {
-    this.replayPixels();
+  paintPixels(): void {
+    this.replayLayerPixels();
     if (this.selectionBefore !== null) {
       new SelectionSnapshot(this.dx, this.dy, this.dw, this.dh, [], false).restore();
     }
   }
 
-  replayPixels(): void {
+  replayLayerPixels(): void {
     const rc = RenderContext.instance;
     if (rc.ctx !== null) {
       rc.ctx.drawImage(this.pixelMap, this.dx, this.dy, this.dw, this.dh);
