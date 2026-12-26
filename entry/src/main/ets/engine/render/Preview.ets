@@ -133,14 +133,12 @@ export class Preview {
       const activeIndex = layers.activeIndex;
       DocumentBitmap.drawLayers(sc, 0, activeIndex);
       if (layers.active.visible) {
-        const eraserPreview = ToolSession.preview !== null && ToolSession.preview.style === 'eraser';
-    if (eraserPreview) {
-      // 橡皮必须擦在「本层副本」上再合成：直接擦屏幕会把下面的层一起挖掉。
-      try {
-        Preview.renderErasedLayer(sc, w, h);
-      } catch (err) {
-        // 橡皮预览失败时保持上一帧，不影响提交路径
-      }
+        // 橡皮与浮动选区都要画在「本层副本」上再合成：否则源位置无法表现成透明，
+        // 直接把本层整幅画上去会在源位置留下内容（或靠填白遮住下层，见截图问题）。
+        const reworkActive = (ToolSession.preview !== null && ToolSession.preview.style === 'eraser')
+          || SelectionFloat.active;
+        if (reworkActive) {
+          Preview.renderReworkedLayer(sc, w, h);
         } else {
           const active = DocumentBitmap.snapshot();
           if (active !== null) {
@@ -151,7 +149,7 @@ export class Preview {
             }
           }
         }
-        if (!eraserPreview && ToolSession.preview !== null) {
+        if (!reworkActive && ToolSession.preview !== null) {
           StrokeRenderers.render(ctx, ToolSession.preview);
           sc.imageSmoothingEnabled = false;
           try {
@@ -163,9 +161,6 @@ export class Preview {
             } catch (e2) {
             }
           }
-        }
-        if (SelectionFloat.active) {
-          SelectionFloat.renderOnScreen(sc, z);
         }
       }
       DocumentBitmap.drawLayers(sc, activeIndex + 1, layers.items.length);
@@ -190,10 +185,10 @@ export class Preview {
     Preview.scratchH = h;
   }
 
-  private static renderErasedLayer(sc: CanvasRenderingContext2D, w: number, h: number): void {
-    const stroke = ToolSession.preview;
+  /** 本层副本 = 当前层像素 + 正在进行的擦除/选区抬起，再叠加浮动像素，最后整幅合成到屏幕 */
+  private static renderReworkedLayer(sc: CanvasRenderingContext2D, w: number, h: number): void {
     const src = DocumentBitmap.contextFor(layers.activeId);
-    if (stroke === null || src === null) {
+    if (src === null) {
       return;
     }
     const d = Preview.density;
@@ -214,7 +209,13 @@ export class Preview {
     } catch (e) {
       return;
     }
-    StrokeRenderers.render(sctx, stroke);
+    const stroke = ToolSession.preview;
+    if (stroke !== null) {
+      StrokeRenderers.render(sctx, stroke);
+    }
+    if (SelectionFloat.active) {
+      SelectionFloat.renderPreview(sctx);
+    }
     sc.imageSmoothingEnabled = false;
     try {
       sc.drawImage(sctx.transferToImageBitmap(), 0, 0, w, h);

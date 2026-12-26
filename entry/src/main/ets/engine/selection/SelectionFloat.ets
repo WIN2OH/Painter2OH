@@ -1,216 +1,79 @@
-/**
- * 浮动选区（移动/缩放/旋转选区内容）：把选区内的像素「抬起」，拖动期间由预览层绘制
- * 「原位白色底色 + 目标位置像素图（可含缩放/旋转变换）」，松开时提交为可撤销命令。
- * 仅在拖动期间存在：按下选区内不立即捕获像素，首次移动才 getPixelMap（避免单击也做内存拷贝）。
- * 渲染由 Preview.render 追加调用（本文件不依赖 Preview，避免循环导入）。
- */
+/** 浮动时只修改当前层的预览副本；确认后在原图层执行同一变换。 */
 import { image } from '@kit.ImageKit';
-import { history, PaintCommand, RenderContext } from '../PaintCommand';
+import { history, RenderContext } from '../PaintCommand';
+import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 
-/** 变换选区内容的可撤销命令：原位填白 + 目标位置绘制（平移 + 可选缩放/旋转） */
-export class MoveSelectionCommand extends PaintCommand {
-  /** 矩形路径用：捕获的选区像素图 */
-  private readonly image: image.PixelMap;
-  private readonly sx: number;
-  private readonly sy: number;
-  private readonly sw: number;
-  private readonly sh: number;
-  private readonly dx: number;
-  private readonly dy: number;
-  private readonly dw: number;
-  private readonly dh: number;
-  /** 围绕目标矩形中心的旋转角（弧度） */
-  private readonly rot: number;
-  /** 提交时的选区几何（自由格式/反向选择按掩码搬运，不能整框搬） */
-  private readonly sel: SelectionSnapshot;
-  /** 目标选框（撤销恢复原位选框、重做恢复目标选框） */
-  private readonly target: SelectionSnapshot;
+/** 坐标均为文档像素。调用方已设置密度变换，不再缩放或回写整块底图。 */
+function drawMove(ctx: CanvasRenderer, source: SelectionSnapshot, mask: image.PixelMap | null,
+  pixels: image.PixelMap, x: number, y: number, w: number, h: number, angle: number): void {
+  ctx.save();
+  try {
+    ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = false;
+    if (mask === null) {
+      ctx.clearRect(source.x, source.y, source.w, source.h);
+    } else {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(mask, source.x, source.y, source.w, source.h);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    if (angle !== 0) {
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.translate(-cx, -cy);
+    }
+    // 捕获的像素独立于目标，即使移动前后重叠也不需要再读原图。
+    ctx.drawImage(pixels, x, y, w, h);
+  } finally {
+    ctx.restore();
+  }
+}
 
-  constructor(img: image.PixelMap, sx: number, sy: number, sw: number, sh: number,
-    dx: number, dy: number, dw: number, dh: number, rot: number, sel: SelectionSnapshot,
-    target: SelectionSnapshot) {
+export class MoveSelectionCommand extends LayerPixelCommand {
+  private readonly pixels: image.PixelMap;
+  private readonly mask: image.PixelMap | null;
+  private readonly source: SelectionSnapshot;
+  private readonly target: SelectionSnapshot;
+  private readonly x: number;
+  private readonly y: number;
+  private readonly w: number;
+  private readonly h: number;
+  private readonly angle: number;
+
+  constructor(pixels: image.PixelMap, mask: image.PixelMap | null, source: SelectionSnapshot,
+    target: SelectionSnapshot, x: number, y: number, w: number, h: number, angle: number) {
     super();
-    this.image = img;
-    this.sx = sx;
-    this.sy = sy;
-    this.sw = sw;
-    this.sh = sh;
-    this.dx = dx;
-    this.dy = dy;
-    this.dw = dw;
-    this.dh = dh;
-    this.rot = rot;
-    this.sel = sel;
-    this.target = target;
     this.label = 'move-selection';
+    this.pixels = pixels;
+    this.mask = mask;
+    this.source = source;
+    this.target = target;
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.angle = angle;
   }
 
-  /**
-   * 纯像素搬运（整幅读写）：先把选区像素读到临时缓冲，再把原位置按掩码擦白，
-   * 最后按偏移写回目标位置。走 getImageData/putImageData 通道（与油漆桶同源，
-   * 实测 drawImage(PixelMap) 在文档位图上是空白，故不使用）。
-   */
   apply(): void {
-    this.paintPixels();
-    // 选框跟随内容：重做回到目标位置（撤销时 revert 会设回原位）
+    super.apply();
     this.target.restore();
   }
 
-  /** 重放只还原像素，不改选框（否则撤销后选框会被重放改回目标位置） */
-  replayPixels(): void {
-    this.paintPixels();
-  }
-
-  private paintPixels(): void {
-    const rc = RenderContext.instance;
-    if (rc.ctx === null) {
-      return;
-    }
-    // 简单矩形选区：沿用历史验证可靠的「原位 fillRect 擦白 + drawImage 贴图」路径。
-    // （2026-12-17 实测：把擦白换成 getImageData/putImageData 后，紧随其后的 drawImage 不再落地，
-    //   目标区变空白；矩形场景无需像素级擦除，直接走旧路径最稳。）
-    if (!this.sel.raster && this.sel.path.length < 6) {
-      rc.ctx.fillStyle = '#FFFFFF';
-      rc.ctx.fillRect(this.sx, this.sy, this.sw, this.sh);
-      rc.ctx.save();
-      if (this.rot !== 0) {
-        const cx = this.dx + this.dw / 2;
-        const cy = this.dy + this.dh / 2;
-        rc.ctx.translate(cx, cy);
-        rc.ctx.rotate(this.rot);
-        rc.ctx.translate(-cx, -cy);
-      }
-      if (this.image !== null) {
-        rc.ctx.drawImage(this.image, this.dx, this.dy, this.dw, this.dh);
-      }
-      rc.ctx.restore();
-      return;
-    }
-    // 自由格式/反向：按掩码取出源像素，再按目标矩形做缩放/旋转变换后写回。
-    const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
-    const docW = Math.max(1, Math.round(paint.canvasW));
-    const docH = Math.max(1, Math.round(paint.canvasH));
-    let img: ImageData;
-    try {
-      img = rc.ctx.getImageData(0, 0, docW / d, docH / d);
-    } catch (e) {
-      return;
-    }
-    const w = img.width;
-    const h = img.height;
-    const data = img.data;
-    const sw = this.sw;
-    const sh = this.sh;
-    // 纯平移仍走此前验证过的逐像素搬运，避免缩放/旋转的整幅反解影响普通拖动。
-    if (this.rot === 0 && this.dw === sw && this.dh === sh) {
-      const tmp = new Uint8ClampedArray(sw * sh * 4);
-      for (let y = 0; y < sh; y++) {
-        for (let x = 0; x < sw; x++) {
-          if (!SelectionMask.hit(this.sel, this.sx + x, this.sy + y)) {
-            continue;
-          }
-          const si = ((this.sy + y) * w + (this.sx + x)) * 4;
-          const ti = (y * sw + x) * 4;
-          tmp[ti] = data[si];
-          tmp[ti + 1] = data[si + 1];
-          tmp[ti + 2] = data[si + 2];
-          tmp[ti + 3] = data[si + 3];
-          data[si] = 255;
-          data[si + 1] = 255;
-          data[si + 2] = 255;
-          data[si + 3] = 255;
-        }
-      }
-      for (let y = 0; y < sh; y++) {
-        const ty = this.dy + y;
-        if (ty < 0 || ty >= h) {
-          continue;
-        }
-        for (let x = 0; x < sw; x++) {
-          const tx = this.dx + x;
-          if (tx < 0 || tx >= w) {
-            continue;
-          }
-          const ti = (y * sw + x) * 4;
-          if (tmp[ti + 3] === 0) {
-            continue;
-          }
-          const di = (ty * w + tx) * 4;
-          data[di] = tmp[ti];
-          data[di + 1] = tmp[ti + 1];
-          data[di + 2] = tmp[ti + 2];
-          data[di + 3] = tmp[ti + 3];
-        }
-      }
-      rc.ctx.save();
-      try {
-        rc.ctx.setTransform(1, 0, 0, 1, 0, 0);
-        rc.ctx.putImageData(img, 0, 0);
-      } finally {
-        rc.ctx.restore();
-      }
-      return;
-    }
-    const srcBuf = new Uint8ClampedArray(sw * sh * 4);
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        if (!SelectionMask.hit(this.sel, this.sx + x, this.sy + y)) {
-          continue;
-        }
-        const si = ((this.sy + y) * w + (this.sx + x)) * 4;
-        const ti = (y * sw + x) * 4;
-        srcBuf[ti] = data[si];
-        srcBuf[ti + 1] = data[si + 1];
-        srcBuf[ti + 2] = data[si + 2];
-        srcBuf[ti + 3] = data[si + 3];
-        data[si] = 255;
-        data[si + 1] = 255;
-        data[si + 2] = 255;
-        data[si + 3] = 255;
-      }
-    }
-    const cos = Math.cos(this.rot);
-    const sin = Math.sin(this.rot);
-    const cx = this.dx + this.dw / 2;
-    const cy = this.dy + this.dh / 2;
-    const scaleX = sw / Math.max(1, this.dw);
-    const scaleY = sh / Math.max(1, this.dh);
-    for (let gy = 0; gy < h; gy++) {
-      const v = gy + 0.5 - cy;
-      for (let gx = 0; gx < w; gx++) {
-        const u = gx + 0.5 - cx;
-        // 顺时针正角旋转的逆向采样（与 PixelRotate 同一公式），再映射回源像素网格。
-        const lx = Math.round((u * cos + v * sin) * scaleX + sw / 2 - 0.5);
-        const ly = Math.round((-u * sin + v * cos) * scaleY + sh / 2 - 0.5);
-        if (lx < 0 || ly < 0 || lx >= sw || ly >= sh) {
-          continue;
-        }
-        const ti = (ly * sw + lx) * 4;
-        if (srcBuf[ti + 3] === 0) {
-          continue;
-        }
-        const di = (gy * w + gx) * 4;
-        data[di] = srcBuf[ti];
-        data[di + 1] = srcBuf[ti + 1];
-        data[di + 2] = srcBuf[ti + 2];
-        data[di + 3] = srcBuf[ti + 3];
-      }
-    }
-    rc.ctx.save();
-    try {
-      rc.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      rc.ctx.putImageData(img, 0, 0);
-    } finally {
-      rc.ctx.restore();
+  paintPixels(): void {
+    const ctx = RenderContext.instance.ctx;
+    if (ctx !== null) {
+      drawMove(ctx, this.source, this.mask, this.pixels, this.x, this.y, this.w, this.h, this.angle);
     }
   }
 
   revert(): void {
-    // 像素回到原位的同时，选框也要回到原位（只重放像素、不动选框会显得「框留在目标处」）
-    this.sel.restore();
+    this.source.restore();
     history.needsReplay = true;
   }
 }
@@ -235,7 +98,7 @@ export class SelectionFloat {
   static transforming: boolean = false;
   /** 抬起时的选区几何快照（提交命令按此掩码擦除原位） */
   static selSnap: SelectionSnapshot | null = null;
-  /** 仅浮动预览使用：原位选中的像素为白色，其余透明。普通矩形无需位图。 */
+  /** 原位擦除掩码：选中处不透明，其余透明。矩形无需掩码。 */
   private static sourceMask: image.PixelMap | null = null;
 
   /** 抬起当前选区像素；失败返回 false（此时退化为只移动选框框） */
@@ -262,12 +125,7 @@ export class SelectionFloat {
       // 旧代码直传文档坐标导致捕获区域偏移 density 倍（选区内容错位，2026-12-15 用户反馈修复）。
       const d = DocumentBitmap.density;
       const pm = rc.ctx.getPixelMap(sx / d, sy / d, sw / d, sh / d);
-      // 画布像素本身是透明底（白色来自组件背景）。默认「不透明选择」= 把选区合成到白底上，
-      // 移动时连同白色背景一起搬运（会遮挡下层内容）；开启「透明选择」则保留原始透明像素。
-      if (!paint.transparentSelection) {
-        SelectionFloat.flattenToWhite(pm);
-      }
-      // 同一份原位快照同时决定移走哪些像素和原位露白的形状，不随选框移动。
+      // 保留当前层透明通道，不把背景烘焙进浮块。
       const source = SelectionSnapshot.capture();
       if (source.path.length >= 6 || source.raster) {
         const mask = SelectionFloat.maskToSelection(pm, source);
@@ -326,120 +184,14 @@ export class SelectionFloat {
     SelectionFloat.rot = rot;
   }
 
-  /**
-   * 不透明选择：把 PixelMap 合成到白色背景（alpha 全部置 255）。
-   * 画布 getPixelMap 的背景是透明像素，不处理的话移动选区会天然「透明」；
-   * 原版默认行为是连同白色背景一起搬运 → 这里按 alpha over white 展平。
-   * 仅处理 4 字节/像素格式（RGBA/BGRA），其他格式保持原图。
-   */
-  private static flattenToWhite(pm: image.PixelMap): void {
-    try {
-      const info = pm.getImageInfoSync();
-      const w = info.size.width;
-      const h = info.size.height;
-      const rowBytes = pm.getBytesNumberPerRow();
-      const total = pm.getPixelBytesNumber();
-      if (w <= 0 || h <= 0 || rowBytes <= 0 || total <= 0) {
-        return;
-      }
-      const bpp = Math.round(rowBytes / w);
-      if (bpp !== 4) {
-        return;
-      }
-      const buf = new ArrayBuffer(total);
-      pm.readPixelsToBufferSync(buf);
-      const bytes = new Uint8Array(buf);
-      for (let y = 0; y < h; y++) {
-        const row = y * rowBytes;
-        for (let x = 0; x < w; x++) {
-          const i = row + x * 4;
-          const a = bytes[i + 3];
-          if (a < 255) {
-            // 预乘/直通 alpha 两种布局下都等价于 src over white
-            const inv = 255 - a;
-            bytes[i] = Math.min(255, bytes[i] + inv);
-            bytes[i + 1] = Math.min(255, bytes[i + 1] + inv);
-            bytes[i + 2] = Math.min(255, bytes[i + 2] + inv);
-            bytes[i + 3] = 255;
-          }
-        }
-      }
-      pm.writeBufferToPixelsSync(buf);
-    } catch (_e) {
-      // 读取/写入失败时保留原图（退化为透明搬运）
-    }
-  }
-
-  /** 预览层绘制：原位白底 + 目标位置像素图（含缩放/旋转变换；ctx 已带缩放变换） */
   static renderPreview(ctx: CanvasRenderer): void {
-    if (!SelectionFloat.active || SelectionFloat.image === null) {
-      return;
-    }
-    if (SelectionFloat.selSnap !== null && SelectionFloat.selSnap.path.length < 6
-      && !SelectionFloat.selSnap.raster) {
-      // 矩形：原位填白 + 目标贴图（历史验证可靠）
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH);
-      if (SelectionFloat.image !== null) {
-        ctx.drawImage(SelectionFloat.image,
-          SelectionFloat.srcX + SelectionFloat.dx, SelectionFloat.srcY + SelectionFloat.dy,
-          SelectionFloat.dstW, SelectionFloat.dstH);
-      }
-      return;
-    }
-    if (SelectionFloat.selSnap !== null) {
-      SelectionFloat.translateInCanvas(ctx, SelectionFloat.selSnap);
-    }
-    return;
-    ctx.save();
-    if (SelectionFloat.rot !== 0) {
-      const cx = SelectionFloat.srcX + SelectionFloat.dx + SelectionFloat.dstW / 2;
-      const cy = SelectionFloat.srcY + SelectionFloat.dy + SelectionFloat.dstH / 2;
-      ctx.translate(cx, cy);
-      ctx.rotate(SelectionFloat.rot);
-      ctx.translate(-cx, -cy);
-    }
-    ctx.drawImage(SelectionFloat.image,
-      SelectionFloat.srcX + SelectionFloat.dx, SelectionFloat.srcY + SelectionFloat.dy,
-      SelectionFloat.dstW, SelectionFloat.dstH);
-    ctx.restore();
-  }
-
-  /**
-   * 把浮动内容画到**屏幕预览层**（普通 Canvas 上下文，drawImage(PixelMap) 已验证可靠）。
-   * 离屏文档分辨率预览位图上的 drawImage 实测不落地，所以浮动内容单独走这条通道。
-   */
-  static renderOnScreen(sc: CanvasRenderingContext2D, zoom: number): void {
-    if (!SelectionFloat.active || SelectionFloat.image === null) {
-      return;
-    }
-    const z = zoom;
-    sc.save();
-    // 原位不参与目标的平移、缩放或旋转；仅普通矩形可以整框填白。
-    const mask = SelectionFloat.sourceMask;
-    if (mask !== null) {
-      sc.drawImage(mask, SelectionFloat.srcX * z, SelectionFloat.srcY * z,
-        SelectionFloat.srcW * z, SelectionFloat.srcH * z);
-    } else {
-      sc.fillStyle = '#FFFFFF';
-      sc.fillRect(SelectionFloat.srcX * z, SelectionFloat.srcY * z,
-        SelectionFloat.srcW * z, SelectionFloat.srcH * z);
-    }
-    const bx = paint.selectionActive ? paint.selX : SelectionFloat.srcX + SelectionFloat.dx;
-    const by = paint.selectionActive ? paint.selY : SelectionFloat.srcY + SelectionFloat.dy;
-    const cx = (bx + SelectionFloat.dstW / 2) * z;
-    const cy = (by + SelectionFloat.dstH / 2) * z;
-    if (SelectionFloat.rot !== 0) {
-      sc.translate(cx, cy);
-      sc.rotate(SelectionFloat.rot);
-      sc.translate(-cx, -cy);
-    }
-    // 目标位置以「当前选框」为准（与用户看到的虚线框严格重合）
-    const tx = paint.selectionActive ? paint.selX : SelectionFloat.srcX + SelectionFloat.dx;
-    const ty = paint.selectionActive ? paint.selY : SelectionFloat.srcY + SelectionFloat.dy;
-    sc.drawImage(SelectionFloat.image, tx * z, ty * z,
-      SelectionFloat.dstW * z, SelectionFloat.dstH * z);
-    sc.restore();
+    const source = SelectionFloat.selSnap;
+    const pixels = SelectionFloat.image;
+    if (!SelectionFloat.active || source === null || pixels === null) { return; }
+    drawMove(ctx, source, SelectionFloat.sourceMask, pixels,
+      paint.selectionActive ? paint.selX : source.x + SelectionFloat.dx,
+      paint.selectionActive ? paint.selY : source.y + SelectionFloat.dy,
+      SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot);
   }
 
   /** 若仍有浮动内容则落地（点击框外 / Esc / 切换工具 / 撤销重做前调用） */
@@ -463,84 +215,19 @@ export class SelectionFloat {
       || SelectionFloat.dstW !== SelectionFloat.srcW || SelectionFloat.dstH !== SelectionFloat.srcH
       || SelectionFloat.rot !== 0;
     if (moved) {
-      const command = new MoveSelectionCommand(
-        SelectionFloat.image as image.PixelMap,
-        SelectionFloat.srcX, SelectionFloat.srcY, SelectionFloat.srcW, SelectionFloat.srcH,
+      const command = new MoveSelectionCommand(SelectionFloat.image, SelectionFloat.sourceMask,
+        SelectionFloat.selSnap ?? SelectionSnapshot.capture(), SelectionSnapshot.capture().clippedToCanvas(),
         SelectionFloat.srcX + dx, SelectionFloat.srcY + dy,
-        SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot,
-        SelectionFloat.selSnap !== null ? SelectionFloat.selSnap : SelectionSnapshot.capture(),
-        SelectionSnapshot.capture().clippedToCanvas());
+        SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot);
+      // 转交历史命令，撤销重做仍需使用这两张位图。
+      SelectionFloat.sourceMask = null;
+      SelectionFloat.image = null;
       SelectionFloat.reset();
       history.execute(command);
       return true;
     }
     SelectionFloat.reset();
     return moved;
-  }
-
-  /** 预览用整幅搬运：把选区像素按当前偏移搬到目标位置，原位置擦白 */
-  private static translateInCanvas(ctx: CanvasRenderer, sel: SelectionSnapshot): void {
-    const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
-    const docW = Math.max(1, Math.round(paint.canvasW));
-    const docH = Math.max(1, Math.round(paint.canvasH));
-    let img: ImageData;
-    try {
-      img = ctx.getImageData(0, 0, docW / d, docH / d);
-    } catch (e) {
-      return;
-    }
-    const w = img.width;
-    const h = img.height;
-    const data = img.data;
-    const sw = SelectionFloat.srcW;
-    const sh = SelectionFloat.srcH;
-    const sx0 = SelectionFloat.srcX;
-    const sy0 = SelectionFloat.srcY;
-    const tx0 = sx0 + SelectionFloat.dx;
-    const ty0 = sy0 + SelectionFloat.dy;
-    const tmp = new Uint8ClampedArray(sw * sh * 4);
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        if (!SelectionMask.hit(sel, sx0 + x, sy0 + y)) {
-          continue;
-        }
-        const si = ((sy0 + y) * w + (sx0 + x)) * 4;
-        const ti = (y * sw + x) * 4;
-        tmp[ti] = data[si];
-        tmp[ti + 1] = data[si + 1];
-        tmp[ti + 2] = data[si + 2];
-        tmp[ti + 3] = data[si + 3];
-        data[si] = 255;
-        data[si + 1] = 255;
-        data[si + 2] = 255;
-        data[si + 3] = 255;
-      }
-    }
-    for (let y = 0; y < sh; y++) {
-      const ty = ty0 + y;
-      if (ty < 0 || ty >= h) {
-        continue;
-      }
-      for (let x = 0; x < sw; x++) {
-        const tx = tx0 + x;
-        if (tx < 0 || tx >= w) {
-          continue;
-        }
-        const ti = (y * sw + x) * 4;
-        if (tmp[ti + 3] === 0) {
-          continue;
-        }
-        const di = (ty * w + tx) * 4;
-        data[di] = tmp[ti];
-        data[di + 1] = tmp[ti + 1];
-        data[di + 2] = tmp[ti + 2];
-        data[di + 3] = tmp[ti + 3];
-      }
-    }
-    try {
-      ctx.putImageData(img, 0, 0);
-    } catch (e2) {
-    }
   }
 
   /** 放弃变换（未提交，画布像素未变，只需清预览） */
@@ -558,6 +245,7 @@ export class SelectionFloat {
 
   private static reset(): void {
     SelectionFloat.active = false;
+    SelectionFloat.image?.release().catch(() => {});
     SelectionFloat.image = null;
     SelectionFloat.dx = 0;
     SelectionFloat.dy = 0;
