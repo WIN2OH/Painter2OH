@@ -18,7 +18,6 @@ import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
 import { LayerPanel } from '../view/layers/LayerPanel';
-import { BackgroundColorDialog } from '../view/layers/BackgroundColorDialog';
 import { layers } from '../engine/layers/LayerState';
 import { paint, PaintTool } from '../model/PaintModel';
 import { KeyboardShortcuts } from '../engine/input/KeyboardShortcuts';
@@ -26,16 +25,33 @@ import { AppWindow } from '../engine/window/AppWindow';
 import { ACCENT, hostContextOf } from '../view/Common';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
+import { themeMode } from '../engine/theme/ThemeMode';
 
 @Entry
 @Component
 struct Index {
   @State MainOnFocused: boolean = true;
+  /**
+   * 主题重建计数器：系统深浅色切换时 themeMode.dark 翻转，组件重建让 Canvas 类控件
+   * （棋盘格、缩略预览）的 onReady 重新执行——$r 颜色资源本身由系统自动切换。
+   */
+  @State themeSeq: number = themeMode.dark ? 1 : 0;
+  /** 画布区子组件引用（真实实例，主题切换时让其重投棋盘格等字符串色） */
+  private canvasArea: PaintCanvasArea | null = null;
 
   /** 宽屏设备（2in1/平板）：缩略图停靠画布右侧单独占位；手机用浮动卡片 */
   private wideDevice(): boolean {
     const t = deviceInfo.deviceType;
     return t === '2in1' || t === 'tablet';
+  }
+
+  /** 显式的普通方法（非生命周期）：读取新值并同步到本组件状态 */
+  private bindTheme(): void {
+    if (this.themeSeq !== (themeMode.dark ? 1 : 0)) {
+      this.themeSeq = themeMode.dark ? 1 : 0;
+      // V1 组件读不到 V2 单例的 @Trace：这里显式驱动画布区重投
+      this.canvasArea?.refreshTheme();
+    }
   }
 
   build() {
@@ -52,7 +68,15 @@ struct Index {
         // （原版 AppChrome 右列布局）；全屏隐藏。图层栏对所有设备形态都停靠，
         // 手机端缩略图仍走根 Stack 的浮动卡片。
         Row() {
-          PaintCanvasArea()
+          PaintCanvasArea({ onReady: (area: PaintCanvasArea): void => {
+            this.canvasArea = area;
+            this.bindTheme();
+          } })
+            .onAreaChange((_o: Area, n: Area) => {
+              if (Number(n.width) > 0) {
+                this.bindTheme();
+              }
+            })
             .layoutWeight(1)
           if (!paint.fullscreen && this.wideDevice() && paint.thumbnailOpen) {
             ThumbnailPanel({ docked: true })
@@ -131,11 +155,6 @@ struct Index {
             x: Math.max(12, paint.viewportW - thumbnailCardWidth() - 12),
             y: paint.ribbonBottom + 8
           })
-      }
-
-      // 图层背景颜色（层面板 → 背景色块）
-      if (!paint.fullscreen && layers.bgColorOpen) {
-        BackgroundColorDialog({ onClose: () => { layers.bgColorOpen = false; } })
       }
 
       // 保存提示对话框（退出/新建/打开前，有未保存修改时；通过后执行待办动作）

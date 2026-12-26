@@ -137,6 +137,7 @@ export struct ColorsGroup {
             btnH: 40,
             onTap: () => {
               this.colorsPopup = false;
+              paint.editColorsTarget = 'colors';
               paint.editColorsOpen = true;
             }
           })
@@ -309,6 +310,7 @@ export struct ColorsGroup {
             btnW: 40,
             btnH: 40,
             onTap: () => {
+              paint.editColorsTarget = 'colors';
               paint.editColorsOpen = true;
             }
           })

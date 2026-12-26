@@ -7,12 +7,14 @@
  * 颜色换算（HEX/RGB/HSV）下沉到 engine/color/ColorUtils。
  */
 import { paint, BASIC_COLORS, CUSTOM_COLOR_SLOTS, CUSTOM_COLOR_COLS } from '../model/PaintModel';
+import { layers } from '../engine/layers/LayerState';
+import { LayerActions } from '../engine/layers/LayerActions';
 import {
   ColorRGB, ColorHSV, parseHex, rgbToHex, rgbToHsv, hsvToRgb, hsvToHex, clampNum
 } from '../engine/color/ColorUtils';
 import { refreshTextPreview } from '../engine/tools/TextTool';
 import { shapeTool } from '../engine/tools/AllTools';
-import { TEXT_MAIN } from './Common';
+import { TEXT_MAIN, SWATCH_STROKE, SWATCH_EMPTY_STROKE } from './Common';
 import { DialogFrame } from './widgets/DialogFrame';
 import { PaintButton } from './widgets/PaintButton';
 import { PaintTextBox } from './widgets/TextBox';
@@ -56,7 +58,9 @@ export struct EditColorsDialog {
   private valCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.valSettings);
 
   aboutToAppear(): void {
-    const curHex: string = paint.activeColor === 2 ? paint.color2 : paint.color1;
+    const curHex: string = paint.editColorsTarget === 'background'
+      ? layers.background
+      : (paint.activeColor === 2 ? paint.color2 : paint.color1);
     let rgb: ColorRGB | null = parseHex(curHex);
     if (rgb === null) {
       rgb = new ColorRGB(0, 0, 0);
@@ -213,9 +217,15 @@ export struct EditColorsDialog {
   }
 
   private apply(): void {
-    paint.setActiveColor(this.currentHex());
-    refreshTextPreview();
-    shapeTool.edit.applyStyle();
+    const color: string = this.currentHex();
+    if (paint.editColorsTarget === 'background') {
+      // 只写图层背景色，不动颜色1/颜色2，也不触发文本/形状的样式同步
+      LayerActions.setBackground(color);
+    } else {
+      paint.setActiveColor(color);
+      refreshTextPreview();
+      shapeTool.edit.applyStyle();
+    }
     paint.editColorsOpen = false;
   }
 
@@ -494,7 +504,7 @@ export struct EditColorsDialog {
         .width(22)
         .height(22)
         .fill(color)
-        .stroke('#33000000')
+        .stroke(SWATCH_STROKE)
         .strokeWidth(1)
     }
     .width(26)
@@ -510,14 +520,14 @@ export struct EditColorsDialog {
           .width(22)
           .height(22)
           .fill(this.custom[idx])
-          .stroke('#33000000')
+          .stroke(SWATCH_STROKE)
           .strokeWidth(1)
       } else {
         Circle()
           .width(22)
           .height(22)
           .fill(Color.Transparent)
-          .stroke('#B3B3B3')
+          .stroke(SWATCH_EMPTY_STROKE)
           .strokeWidth(1)
           .strokeDashArray([3, 3])
       }
@@ -566,13 +576,13 @@ export struct EditColorsDialog {
         Stack() {
           Text('+')
             .fontSize(20)
-            .fontColor('#3A3A3A')
+            .fontColor(TEXT_MAIN)
             .fontWeight(FontWeight.Regular)
         }
         .width(24)
         .height(24)
         .borderRadius($r('app.float.paint_radius_control'))
-        .border({ width: 1, color: '#C8C8C8' })
+        .border({ width: 1, color: SWATCH_EMPTY_STROKE })
         .backgroundColor($r('app.color.paint_surface_white'))
         .onClick(() => this.addCustom())
       }
@@ -631,4 +641,3 @@ export struct EditColorsDialog {
     })
   }
 }
-

@@ -9,6 +9,8 @@
 import { layers, PaintLayer } from '../../engine/layers/LayerState';
 import { LayerActions } from '../../engine/layers/LayerActions';
 import { MenuRow } from '../menubar/MenuRows';
+import { paint } from '../../model/PaintModel';
+import { themeMode } from '../../engine/theme/ThemeMode';
 
 /** 卡片宽（缩略图 82 + 左右内边距） */
 const CARD_W: number = 107;
@@ -26,18 +28,25 @@ struct LayerChecker {
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
 
+  private fillCells(dark: boolean): void {
+    const n = Math.ceil(THUMB / CHECK);
+    for (let row = 0; row < n; row++) {
+      for (let col = 0; col < n; col++) {
+        const light = (row + col) % 2 === 0;
+        this.ctx.fillStyle = dark
+          ? (light ? '#3A3A3A' : '#2A2A2A')
+          : (light ? '#FFFFFF' : '#E8E8E8');
+        this.ctx.fillRect(col * CHECK, row * CHECK, CHECK, CHECK);
+      }
+    }
+  }
+
   build() {
     Canvas(this.ctx)
       .width('100%')
       .height('100%')
       .onReady(() => {
-        const n = Math.ceil(THUMB / CHECK);
-        for (let row = 0; row < n; row++) {
-          for (let col = 0; col < n; col++) {
-            this.ctx.fillStyle = (row + col) % 2 === 0 ? '#FFFFFF' : '#E8E8E8';
-            this.ctx.fillRect(col * CHECK, row * CHECK, CHECK, CHECK);
-          }
-        }
+        this.fillCells(themeMode.dark);
       })
   }
 }
@@ -158,10 +167,11 @@ struct LayerRow {
         .height(THUMB)
         .clip(true)
         .borderRadius($r('app.float.paint_radius_control'))
-        .border({
-          width: 1,
-          color: this.selected ? $r('app.color.paint_accent') : $r('app.color.fluent_control_stroke_default')
-        })
+      .border({
+        width: 1,
+        // 深色主题下淡白描边（12%）几乎看不见，选中框用更亮的强调色
+        color: this.selected ? $r('app.color.paint_accent') : $r('app.color.paint_canvas_border')
+      })
         .onClick(() => LayerActions.select(this.layer.id))
         .onMouse((e: MouseEvent) => {
           if (e.action === MouseAction.Press && e.button === MouseButton.Right) {
@@ -269,9 +279,9 @@ export struct LayerPanel {
               Column()
                 .width(THUMB - 20)
                 .height(THUMB - 20)
-                .backgroundColor(layers.background)
-                .borderRadius($r('app.float.paint_radius_control'))
-                .border({ width: 1, color: $r('app.color.fluent_control_stroke_secondary') })
+            .backgroundColor(layers.background)
+            .borderRadius($r('app.float.paint_radius_control'))
+            .border({ width: 1, color: $r('app.color.paint_canvas_border') })
             }
           }
           .width(THUMB)
@@ -280,7 +290,9 @@ export struct LayerPanel {
           .borderRadius($r('app.float.paint_radius_control'))
           .border({ width: 1, color: $r('app.color.fluent_control_stroke_default') })
           .onClick(() => {
-            layers.bgColorOpen = true;
+            // 复用「编辑颜色」对话框，只改背景色，不改颜色1/颜色2
+            paint.editColorsTarget = 'background';
+            paint.editColorsOpen = true;
           })
 
           Row() {

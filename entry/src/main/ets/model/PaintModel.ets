@@ -169,12 +169,16 @@ export class PaintState {
 
   /** 编辑颜色对话框开关（颜色组「编辑颜色」按钮） */
   @Trace editColorsOpen: boolean = false;
+  /** 编辑颜色对话框的目标：'colors'=颜色1/颜色2（默认） | 'background'=图层背景色（不改动画笔颜色） */
+  @Trace editColorsTarget: string = 'colors';
   /** 自定义颜色（编辑颜色对话框「自定义颜色」区，固定 24 槽；空串=空槽） */
   @Trace customColors: string[] = [];
   /** 调色板最下方一行（10 槽）：编辑颜色对话框添加的颜色会出现在这里，满后从最左边覆盖 */
   @Trace customPalette: string[] = ['', '', '', '', '', '', '', '', '', ''];
   /** 调色板自定义行下一次覆盖位置（满后从 0 开始循环） */
   @Trace paletteWriteIdx: number = 0;
+  /** 主题版本号：系统深浅色切换时 +1，驱动 Canvas(棋盘格/缩略预览等字符串色)重绘 */
+  @Trace themeVersion: number = 0;
 
   /** 文档是否有未保存修改（退出/新建/打开前提示保存） */
   @Trace modified: boolean = false;

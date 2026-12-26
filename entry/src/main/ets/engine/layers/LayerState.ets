@@ -20,8 +20,6 @@ export class PaintLayer {
 @ObservedV2
 export class PaintLayers {
   @Trace open: boolean = false;
-  /** 背景颜色对话框开关（纯 UI，不参与文档历史，重置文档时保留） */
-  @Trace bgColorOpen: boolean = false;
   @Trace items: PaintLayer[] = [new PaintLayer()];
   @Trace activeId: number = this.items[0].id;
   @Trace background: string = '#FFFFFF';
