@@ -8,6 +8,7 @@ import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from './DocumentBitmap';
 import { layers } from '../layers/LayerState';
 import { image } from '@kit.ImageKit';
+import { themeMode } from '../theme/ThemeMode';
 
 export class MainCanvas {
   /** 屏幕主画布上下文（PaintCanvasArea 注入） */
@@ -25,11 +26,14 @@ export class MainCanvas {
 
   static drawChecker(ctx: CanvasRenderingContext2D, w: number, h: number, zoom: number): void {
     const cell = 8;
+    // 深色主题用深灰棋盘，浅色用白/浅灰（Canvas 只认字符串色值，取主题镜像）
+    const light = themeMode.dark ? '#3A3A3A' : '#FFFFFF';
+    const dark = themeMode.dark ? '#2A2A2A' : '#E5E5E5';
     ctx.save();
     ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = light;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#E5E5E5';
+    ctx.fillStyle = dark;
     for (let y = 0; y < h; y += cell) {
       for (let x = 0; x < w; x += cell) {
         if ((Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 0) {
@@ -82,4 +86,5 @@ export class MainCanvas {
     ctx.clearRect(0, 0, Math.max(1, paint.canvasW * paint.zoom / 100),
       Math.max(1, paint.canvasH * paint.zoom / 100));
   }
+
 }

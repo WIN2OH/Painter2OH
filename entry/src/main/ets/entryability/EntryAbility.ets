@@ -1,19 +1,35 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, common, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { deviceInfo, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit';
 import { paint } from '../model/PaintModel';
 import { CanvasSizeStore, StoreContext } from '../engine/persist/CanvasSizeStore';
+import { themeMode } from '../engine/theme/ThemeMode';
 
 const DOMAIN = 0x0000;
 
+/** 系统当前是否深色（取不到配置时按浅色处理） */
+function isDarkConfig(context: common.UIAbilityContext): boolean {
+  try {
+    const cfg = context.config.colorMode;
+    return cfg === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+  } catch (e) {
+    return false;
+  }
+}
+
 export default class EntryAbility extends UIAbility {
+  /** 主窗口引用（深浅色切换时刷新窗口底色用；onWindowStageCreate 里赋值） */
+  private static mainWindow: window.Window | null = null;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
     // 画布尺寸持久化（用户要求：保持上次正常退出时的图片尺寸）：
     // UI 创建前恢复——PaintState 单例此刻尚未被视图消费，直接改字段即可生效；
     // 同时注入应用级 Context（模型/命令层 save 时取不到组件 Context 用）
     StoreContext.appContext = this.context.getApplicationContext();
+    // 主题态镜像（Canvas 2D 字符串色需要它：棋盘格等）
+    themeMode.dark = isDarkConfig(this.context);
     const saved = CanvasSizeStore.load(this.context);
     if (saved !== null) {
       paint.canvasW = saved[0];
@@ -77,6 +93,7 @@ export default class EntryAbility extends UIAbility {
         // Handle the error.
       }
       AppStorage.setOrCreate<window.Window>('paintMainWindow', mainWindow);
+      EntryAbility.mainWindow = mainWindow;
       // 维护最大化状态：AppStorage + paint.maximized（V2 组件读后者）
       try {
         const syncMax = (st: window.WindowStatusType): void => {
@@ -92,12 +109,14 @@ export default class EntryAbility extends UIAbility {
       }
       try {
         // 窗口背景色全设备可用
-        mainWindow.setWindowBackgroundColor('#D0F3F3F3');
+        mainWindow.setWindowBackgroundColor(
+          themeMode.dark ? '#D0202020' : '#D0F3F3F3');
       } catch (e) {
       }
       if (deviceInfo.deviceType === '2in1' || deviceInfo.deviceType === 'tablet') {
         // setWindowContainerColor 仅 2in1/平板可用（phone 无此 API）
         try {
+          // 深浅色用同一容器描边（该接口在部分设备不可用，颜色不随主题变化）
           mainWindow.setWindowContainerColor('#00FFFFFF', '#808080');
         } catch (e) {
         }
@@ -117,6 +136,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onForeground(): void {
+    themeMode.dark = isDarkConfig(this.context);
     // Ability has brought to foreground
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onForeground');
   }
@@ -124,5 +144,21 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     // Ability has back to background
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
+  }
+
+  /** 系统深浅色切换：同步主题镜像并刷新窗口底色 */
+  onConfigurationUpdate(config: Configuration): void {
+    try {
+      themeMode.dark = config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    } catch (e) {
+    }
+    try {
+      const mainWindow = EntryAbility.mainWindow;
+      if (mainWindow !== null) {
+        mainWindow.setWindowBackgroundColor(
+          themeMode.dark ? '#D0202020' : '#D0F3F3F3');
+      }
+    } catch (e) {
+    }
   }
 }

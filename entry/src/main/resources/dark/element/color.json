@@ -1,12 +1,320 @@
 {
   "color": [
     {
-      "name": "start_window_background",
+      "name": "fluent_control_fill_disabled",
+      "value": "#0BFFFFFF"
+    },
+    {
+      "name": "fluent_accent_fill_disabled",
+      "value": "#28FFFFFF"
+    },
+    {
+      "name": "fluent_accent_fill_default",
+      "value": "#4CC2FF"
+    },
+    {
+      "name": "fluent_accent_fill_secondary",
+      "value": "#4CC2FF"
+    },
+    {
+      "name": "fluent_accent_fill_tertiary",
+      "value": "#4CC2FF"
+    },
+    {
+      "name": "fluent_accent_selected_text_bg",
+      "value": "#0078D4"
+    },
+    {
+      "name": "fluent_text_primary",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "fluent_text_secondary",
+      "value": "#C5FFFFFF"
+    },
+    {
+      "name": "fluent_text_tertiary",
+      "value": "#87FFFFFF"
+    },
+    {
+      "name": "fluent_text_disabled",
+      "value": "#5DFFFFFF"
+    },
+    {
+      "name": "fluent_text_on_accent",
       "value": "#000000"
     },
     {
+      "name": "fluent_control_fill_default",
+      "value": "#0FFFFFFF"
+    },
+    {
+      "name": "fluent_control_fill_secondary",
+      "value": "#15FFFFFF"
+    },
+    {
+      "name": "fluent_control_fill_tertiary",
+      "value": "#08FFFFFF"
+    },
+    {
+      "name": "fluent_control_fill_quarternary",
+      "value": "#0FFFFFFF"
+    },
+    {
+      "name": "fluent_control_alt_fill_secondary",
+      "value": "#19000000"
+    },
+    {
+      "name": "fluent_control_alt_fill_tertiary",
+      "value": "#0BFFFFFF"
+    },
+    {
+      "name": "fluent_control_alt_fill_quarternary",
+      "value": "#12FFFFFF"
+    },
+    {
+      "name": "fluent_subtle_fill_secondary",
+      "value": "#0FFFFFFF"
+    },
+    {
+      "name": "fluent_subtle_fill_tertiary",
+      "value": "#0AFFFFFF"
+    },
+    {
+      "name": "fluent_control_stroke_default",
+      "value": "#12FFFFFF"
+    },
+    {
+      "name": "fluent_control_stroke_secondary",
+      "value": "#18FFFFFF"
+    },
+    {
+      "name": "fluent_control_strong_stroke",
+      "value": "#8BFFFFFF"
+    },
+    {
+      "name": "fluent_divider_stroke",
+      "value": "#15FFFFFF"
+    },
+    {
+      "name": "fluent_surface_stroke",
+      "value": "#66757575"
+    },
+    {
+      "name": "fluent_solid_bg_base",
+      "value": "#202020"
+    },
+    {
+      "name": "fluent_solid_bg_secondary",
+      "value": "#1C1C1C"
+    },
+    {
+      "name": "fluent_solid_bg_tertiary",
+      "value": "#282828"
+    },
+    {
+      "name": "fluent_solid_bg_quarternary",
+      "value": "#2C2C2C"
+    },
+    {
+      "name": "fluent_card_bg_default",
+      "value": "#0DFFFFFF"
+    },
+    {
+      "name": "fluent_card_bg_secondary",
+      "value": "#08FFFFFF"
+    },
+    {
+      "name": "fluent_layer_bg_default",
+      "value": "#4C3A3A3A"
+    },
+    {
+      "name": "fluent_smoke",
+      "value": "#4D000000"
+    },
+    {
+      "name": "start_window_background",
+      "value": "#202020"
+    },
+    {
+      "name": "window_background",
+      "value": "#202020"
+    },
+    {
+      "name": "paint_accent",
+      "value": "#4CC2FF"
+    },
+    {
+      "name": "paint_hover_bg",
+      "value": "#0FFFFFFF"
+    },
+    {
+      "name": "paint_select_bg",
+      "value": "#334CC2FF"
+    },
+    {
+      "name": "paint_select_bg_alt",
+      "value": "#0FFFFFFF"
+    },
+    {
+      "name": "paint_text_main",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "paint_text_secondary",
+      "value": "#C5FFFFFF"
+    },
+    {
+      "name": "paint_text_status",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "paint_text_status_secondary",
+      "value": "#87FFFFFF"
+    },
+    {
+      "name": "paint_text_title",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "paint_text_caption_hover",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "paint_close_hover",
+      "value": "#C42B1C"
+    },
+    {
+      "name": "paint_close_hover_glyph",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "paint_caption_scrim",
+      "value": "#1AFFFFFF"
+    },
+    {
+      "name": "paint_divider",
+      "value": "#15FFFFFF"
+    },
+    {
+      "name": "paint_status_border",
+      "value": "#15FFFFFF"
+    },
+    {
+      "name": "paint_input_border",
+      "value": "#18FFFFFF"
+    },
+    {
+      "name": "paint_input_error_border",
+      "value": "#FF99A4"
+    },
+    {
+      "name": "paint_slider_track",
+      "value": "#87FFFFFF"
+    },
+    {
+      "name": "paint_slider_track_float",
+      "value": "#87FFFFFF"
+    },
+    {
+      "name": "paint_canvas_bg",
+      "value": "#202020"
+    },
+    {
+      "name": "paint_bar_bg",
+      "value": "#282828"
+    },
+    {
+      "name": "paint_dialog_footer_bg",
+      "value": "#202020"
+    },
+    {
+      "name": "paint_title_bg",
+      "value": "#202020"
+    },
+    {
+      "name": "paint_window_bg",
+      "value": "#202020"
+    },
+    {
+      "name": "paint_surface_white",
+      "value": "#2C2C2C"
+    },
+    {
+      "name": "paint_slider_card_bg",
+      "value": "#CC2C2C2C"
+    },
+    {
+      "name": "paint_slider_card_shadow",
+      "value": "#38000000"
+    },
+    {
+      "name": "paint_canvas_shadow",
+      "value": "#40000000"
+    },
+    {
+      "name": "paint_canvas_border",
+      "value": "#12FFFFFF"
+    },
+    {
+      "name": "paint_canvas_fill",
+      "value": "#262626"
+    },
+    {
+      "name": "paint_color_border",
+      "value": "#12FFFFFF"
+    },
+    {
+      "name": "paint_color_well_empty",
+      "value": "#0FFFFFFF"
+    },
+    {
+      "name": "paint_color_well_ring",
+      "value": "#18FFFFFF"
+    },
+    {
+      "name": "paint_fullscreen_scrim",
+      "value": "#66000000"
+    },
+    {
+      "name": "paint_busy_scrim",
+      "value": "#33000000"
+    },
+    {
+      "name": "paint_dialog_shadow",
+      "value": "#40000000"
+    },
+    {
+      "name": "paint_popup_shadow",
+      "value": "#33000000"
+    },
+    {
+      "name": "paint_thumbnail_bg",
+      "value": "#80202020"
+    },
+    {
+      "name": "paint_thumbnail_border",
+      "value": "#2F2F2F"
+    },
+    {
+      "name": "paint_radio_border",
+      "value": "#87FFFFFF"
+    },
+    {
+      "name": "paint_control_fill_tertiary",
+      "value": "#08FFFFFF"
+    },
+    {
+      "name": "paint_window_container",
+      "value": "#00FFFFFF"
+    },
+    {
+      "name": "paint_window_container_border",
+      "value": "#4DFFFFFF"
+    },
+    {
       "name": "Transparent",
-      "value": "#00000000"
+      "value": "#00FFFFFF"
     }
   ]
 }

@@ -23,6 +23,10 @@ export const BAR_BG = $r('app.color.paint_bar_bg');
 export const TITLE_BG = $r('app.color.paint_title_bg');
 export const CANVAS_BG = $r('app.color.paint_canvas_bg');
 export const SURFACE = $r('app.color.paint_hover_bg');
+/** 色板/色块描边（浅色=淡黑，深色=淡白；勿用固定黑，深色主题下会糊成一块） */
+export const SWATCH_STROKE = $r('app.color.fluent_control_stroke_secondary');
+/** 空色槽的虚线圆环 */
+export const SWATCH_EMPTY_STROKE = $r('app.color.fluent_control_strong_stroke');
 
 /**
  * 安全取组件宿主 UIAbilityContext（getHostContext 推荐替代已 deprecated 的全局 getContext）。

@@ -35,6 +35,8 @@ const SLIDER_MIN_LEN = 24;
 
 @ComponentV2
 export struct PaintCanvasArea {
+  /** 宿主回调：组件实例挂载后把自身交给父级（Index 主题切换时需要显式驱动重投） */
+  @Event onReady: (area: PaintCanvasArea) => void = (_area: PaintCanvasArea) => {};
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private previewSettings: RenderingContextSettings = new RenderingContextSettings(true);
@@ -86,6 +88,16 @@ export struct PaintCanvasArea {
   @Local private canvasResizeH: number = 0;
 
   private historyListener: number = 0;
+  /** 主题切换瞬态：主/预览 Canvas 置 100%，用尺寸变化触发 onAreaChange 按新主题重画 */
+  @Local private themeRefresh: boolean = false;
+
+  /** Index 在系统深浅色切换时调用（V1 组件读不到 V2 单例，只能显式通知） */
+  refreshTheme(): void {
+    this.themeRefresh = true;
+    setTimeout(() => {
+      this.themeRefresh = false;
+    }, 80);
+  }
 
   aboutToDisappear(): void {
     history.unsubscribe(this.historyListener);
@@ -101,6 +113,7 @@ export struct PaintCanvasArea {
     Preview.screenCtx = this.previewCtx;
     DocumentBitmap.ui = this.getUIContext();
     this.historyListener = history.subscribe(() => this.onHistoryChange());
+    this.onReady(this);
   }
 
   private scaleFactor(): number {
@@ -649,8 +662,9 @@ export struct PaintCanvasArea {
         Stack() {
           // 主画布（已提交命令的像素）
           Canvas(this.ctx)
-            .width(paint.canvasW * paint.zoom / 100)
-            .height(paint.canvasH * paint.zoom / 100)
+            // 显式宽高优先于百分比：只在主题切换时临时置 auto，让 onAreaChange 重投（含棋盘格）
+            .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
+            .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
             .backgroundColor(Color.Transparent)
             .onAreaChange(() => {
               // 画布组件尺寸变化（缩放/文档尺寸）：文档位图未重建（纯缩放）则只重投屏幕；
@@ -665,8 +679,8 @@ export struct PaintCanvasArea {
             })
           // 预览层（活跃笔画：自由绘制/形状拖拽；透明）
           Canvas(this.previewCtx)
-            .width(paint.canvasW * paint.zoom / 100)
-            .height(paint.canvasH * paint.zoom / 100)
+            .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
+            .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
             .hitTestBehavior(HitTestMode.Transparent)
           // 选区覆盖层（虚线选框 + 句柄 + 旋转手柄；声明式绘制，事件穿透；
           // 内容变换中（缩放/旋转浮动）只保留选框，不显示句柄——框即目标矩形）
