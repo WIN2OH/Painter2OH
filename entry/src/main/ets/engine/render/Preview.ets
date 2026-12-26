@@ -129,9 +129,6 @@ export class Preview {
       if (layers.backgroundVisible) {
         sc.fillStyle = layers.background;
         sc.fillRect(0, 0, w, h);
-      } else {
-        // 透明背景：预览接管主画布后必须自己铺棋盘格，否则编辑中画布会变成"真透明"
-        MainCanvas.drawChecker(sc, w, h, z);
       }
       const activeIndex = layers.activeIndex;
       DocumentBitmap.drawLayers(sc, 0, activeIndex);

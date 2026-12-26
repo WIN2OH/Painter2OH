@@ -10,7 +10,6 @@ import { layers, PaintLayer } from '../../engine/layers/LayerState';
 import { LayerActions } from '../../engine/layers/LayerActions';
 import { MenuRow } from '../menubar/MenuRows';
 import { paint } from '../../model/PaintModel';
-import { themeMode } from '../../engine/theme/ThemeMode';
 
 /** 卡片宽（缩略图 82 + 左右内边距） */
 const CARD_W: number = 107;
@@ -22,32 +21,15 @@ const ROW_GAP: number = 8;
 /** 棋盘格边长（vp，对齐原版细密透明底） */
 const CHECK: number = 5;
 
-/** 透明底棋盘格（小画布一次绘制，随缩略图尺寸缩放） */
+/** 透明底棋盘格：与原版 Checker.png 同一张 16×16 贴图平铺（深/浅色主题各自取资源目录里的版本） */
 @ComponentV2
 struct LayerChecker {
-  private settings: RenderingContextSettings = new RenderingContextSettings(true);
-  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
-
-  private fillCells(dark: boolean): void {
-    const n = Math.ceil(THUMB / CHECK);
-    for (let row = 0; row < n; row++) {
-      for (let col = 0; col < n; col++) {
-        const light = (row + col) % 2 === 0;
-        this.ctx.fillStyle = dark
-          ? (light ? '#3A3A3A' : '#2A2A2A')
-          : (light ? '#FFFFFF' : '#E8E8E8');
-        this.ctx.fillRect(col * CHECK, row * CHECK, CHECK, CHECK);
-      }
-    }
-  }
-
   build() {
-    Canvas(this.ctx)
+    Column()
       .width('100%')
       .height('100%')
-      .onReady(() => {
-        this.fillCells(themeMode.dark);
-      })
+      .backgroundImage($r('app.media.paint_checker'), ImageRepeat.XY)
+      .backgroundImageSize({ width: CHECK * 2, height: CHECK * 2 })
   }
 }
 

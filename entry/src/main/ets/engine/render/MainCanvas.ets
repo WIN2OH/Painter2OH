@@ -8,7 +8,6 @@ import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from './DocumentBitmap';
 import { layers } from '../layers/LayerState';
 import { image } from '@kit.ImageKit';
-import { themeMode } from '../theme/ThemeMode';
 
 export class MainCanvas {
   /** 屏幕主画布上下文（PaintCanvasArea 注入） */
@@ -24,26 +23,6 @@ export class MainCanvas {
     }
   }
 
-  static drawChecker(ctx: CanvasRenderingContext2D, w: number, h: number, zoom: number): void {
-    const cell = 8;
-    // 深色主题用深灰棋盘，浅色用白/浅灰（Canvas 只认字符串色值，取主题镜像）
-    const light = themeMode.dark ? '#3A3A3A' : '#FFFFFF';
-    const dark = themeMode.dark ? '#2A2A2A' : '#E5E5E5';
-    ctx.save();
-    ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
-    ctx.fillStyle = light;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = dark;
-    for (let y = 0; y < h; y += cell) {
-      for (let x = 0; x < w; x += cell) {
-        if ((Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 0) {
-          ctx.fillRect(x, y, Math.min(cell, w - x), Math.min(cell, h - y));
-        }
-      }
-    }
-    ctx.restore();
-  }
-
   /** 重投屏幕：图层合成快照 → 最近邻 drawImage 拉伸到 W×zoom、H×zoom */
   static refresh(): void {
     const ctx = MainCanvas.screenCtx;
@@ -56,7 +35,6 @@ export class MainCanvas {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, w * z, h * z);
-    if (!layers.backgroundVisible) { MainCanvas.drawChecker(ctx, w, h, z); }
     const pm = DocumentBitmap.composite();
     if (pm !== null) {
       ctx.drawImage(pm, 0, 0, w * z, h * z);
@@ -69,8 +47,6 @@ export class MainCanvas {
       if (layers.backgroundVisible) {
         ctx.fillStyle = layers.background;
         ctx.fillRect(0, 0, w, h);
-      } else {
-        MainCanvas.drawChecker(ctx, w, h, z);
       }
       DocumentBitmap.drawLayers(ctx, 0, layers.items.length);
     } catch (e) {

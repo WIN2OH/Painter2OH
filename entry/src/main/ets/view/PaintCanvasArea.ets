@@ -22,6 +22,7 @@ import { VScrollBar, HScrollBar, SCROLL_BAR_SIZE } from './widgets/CanvasScrollB
 import { SelectionOverlay } from './SelectionOverlay';
 import { TextFrameOverlay } from './TextFrameOverlay';
 import { CANVAS_BG, ACCENT } from './Common';
+import { layers } from '../engine/layers/LayerState';
 
 /** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
 const SLIDER_MAX_LEN = 316;
@@ -661,12 +662,25 @@ export struct PaintCanvasArea {
         Stack() {
         Stack() {
           // 主画布（已提交命令的像素）
-          Canvas(this.ctx)
-            // 显式宽高优先于百分比：只在主题切换时临时置 auto，让 onAreaChange 重投（含棋盘格）
-            .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
-            .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
-            .backgroundColor(Color.Transparent)
-            .onAreaChange(() => {
+          Stack() {
+            // 透明背景棋盘格：原版 Checker.png 16×16 平铺（1 图素 = 1 文档像素 × zoom）
+            Column()
+              .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
+              .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
+              .backgroundImage($r('app.media.paint_checker'), ImageRepeat.XY)
+              .backgroundImageSize({
+                width: 16 * paint.zoom / 100,
+                height: 16 * paint.zoom / 100
+              })
+              // 用透明度（不用可见性）切换：保留布局，避免影响画布居中与手柄定位
+              .opacity(layers.backgroundVisible ? 0 : 1)
+              .hitTestBehavior(HitTestMode.None)
+            Canvas(this.ctx)
+              // 显式宽高优先于百分比：只在主题切换时临时置 auto，让 onAreaChange 重投（含棋盘格）
+              .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
+              .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
+              .backgroundColor(Color.Transparent)
+              .onAreaChange(() => {
               // 画布组件尺寸变化（缩放/文档尺寸）：文档位图未重建（纯缩放）则只重投屏幕；
               // 文档尺寸变化时 ensure 重建空位图 → 全量重放命令栈
               if (DocumentBitmap.ensure()) {
@@ -675,8 +689,12 @@ export struct PaintCanvasArea {
                 MainCanvas.refresh();
                 Preview.render();
               }
-              this.recenterAfterResize();
-            })
+                this.recenterAfterResize();
+              })
+          }
+          .width(paint.canvasW * paint.zoom / 100)
+          .height(paint.canvasH * paint.zoom / 100)
+          .alignContent(Alignment.TopStart)
           // 预览层（活跃笔画：自由绘制/形状拖拽；透明）
           Canvas(this.previewCtx)
             .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
