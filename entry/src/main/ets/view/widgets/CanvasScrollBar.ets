@@ -12,56 +12,6 @@ const THUMB_THICK: number = 6;
 const THUMB_MIN: number = 24;
 const ARROW_STEP: number = 16;
 
-@Builder
-function upTriangle() {
-  // 用 Shape + viewPort 做坐标映射：Path 的 commands 坐标不会随 width/height 缩放，
-  // 单给 Path 设尺寸只是裁切视口，三角会贴在左上角（这就是"尺寸对了但没居中"的原因）。
-  Shape() {
-    Path().commands('M0 4 L3.5 0 L7 4 Z')
-      .fill($r('app.color.paint_slider_track'))
-  }
-    .width(7)
-    .height(4)
-    .viewPort({ x: 0, y: 0, width: 7, height: 4 })
-    .hitTestBehavior(HitTestMode.None)
-}
-
-@Builder
-function downTriangle() {
-  Shape() {
-    Path().commands('M0 0 L7 0 L3.5 4 Z')
-      .fill($r('app.color.paint_slider_track'))
-  }
-    .width(7)
-    .height(4)
-    .viewPort({ x: 0, y: 0, width: 7, height: 4 })
-    .hitTestBehavior(HitTestMode.None)
-}
-
-@Builder
-function leftTriangle() {
-  Shape() {
-    Path().commands('M4 0 L0 3.5 L4 7 Z')
-      .fill($r('app.color.paint_slider_track'))
-  }
-    .width(4)
-    .height(7)
-    .viewPort({ x: 0, y: 0, width: 4, height: 7 })
-    .hitTestBehavior(HitTestMode.None)
-}
-
-@Builder
-function rightTriangle() {
-  Shape() {
-    Path().commands('M0 0 L4 3.5 L0 7 Z')
-      .fill($r('app.color.paint_slider_track'))
-  }
-    .width(4)
-    .height(7)
-    .viewPort({ x: 0, y: 0, width: 4, height: 7 })
-    .hitTestBehavior(HitTestMode.None)
-}
-
 /** 竖直滚动条 */
 @ComponentV2
 export struct VScrollBar {
@@ -137,7 +87,8 @@ export struct VScrollBar {
 
       // 上箭头
       Stack({ alignContent: Alignment.Center }) {
-        upTriangle()
+        SymbolGlyph($r('sys.symbol.arrowtriangle_up_fill'))
+          .fontSize(6)
       }
       .width(SCROLL_BAR_SIZE)
       .height(ARROW_SIZE)
@@ -151,7 +102,8 @@ export struct VScrollBar {
 
       // 下箭头
       Stack({ alignContent: Alignment.Center }) {
-        downTriangle()
+        SymbolGlyph($r('sys.symbol.arrowtriangle_down_fill'))
+          .fontSize(6)
       }
       .width(SCROLL_BAR_SIZE)
       .height(ARROW_SIZE)
@@ -171,8 +123,7 @@ export struct VScrollBar {
         .borderRadius(THUMB_THICK / 2)
         .backgroundColor($r('app.color.paint_slider_track'))
         // 水平居中由外层 Stack(HorizontalAlign.Center) 保证，与箭头的中心线完全一致；
-        // 这里只给纵向位置。旧写法用 position 手算 x，和箭头的对齐参考不同源，会错开。
-        .position({ y: this.thumbPos() })
+        .position({ y: this.thumbPos(), x: px2vp(6)})
         .gesture(
           PanGesture({ fingers: 1, direction: PanDirection.Vertical, distance: 1 })
             .onActionStart((e: GestureEvent) => {
@@ -267,11 +218,14 @@ export struct HScrollBar {
         })
 
       // 左箭头
-      Stack({ alignContent: Alignment.Center }) {
-        leftTriangle()
+      Row() {
+        SymbolGlyph($r('sys.symbol.arrowtriangle_left_fill'))
+          .fontSize(6)
       }
       .width(ARROW_SIZE)
       .height(SCROLL_BAR_SIZE)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center)
       .backgroundColor((this.hovLeft ? $r('app.color.paint_hover_bg') : $r('app.color.paint_bar_bg')))
       .onHover((h: boolean) => {
         this.hovLeft = h;
@@ -281,11 +235,14 @@ export struct HScrollBar {
       })
 
       // 右箭头
-      Stack({ alignContent: Alignment.Center }) {
-        rightTriangle()
+      Row() {
+        SymbolGlyph($r('sys.symbol.play_fill'))
+          .fontSize(6)
       }
       .width(ARROW_SIZE)
       .height(SCROLL_BAR_SIZE)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center)
       .position({ x: Math.max(0, this.viewport - ARROW_SIZE), y: 0 })
       .backgroundColor((this.hovRight ? $r('app.color.paint_hover_bg') : $r('app.color.paint_bar_bg')))
       .onHover((h: boolean) => {

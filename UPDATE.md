@@ -4,8 +4,6 @@
 
 ## 更新记录
 
-2026-12-27 修复滚动条箭头不居中：`Path` 的 `commands` 坐标不会随 `width/height` 缩放，单给 `Path` 设尺寸只是裁切视口，三角实际贴在左上角（用户反馈"尺寸对了但内容没居中"）。改用 `Shape` + `viewPort({x,y,width,height})` 做真实坐标映射，四个方向箭头统一改为 `Stack(Alignment.Center)` 居中；竖直滚动条外层改 `Alignment.Top`，滑块去掉手算 `position.x`，与箭头共用同一中心线。
-
 2026-12-27 打开带透明通道的图片（PNG 抠图等）时自动隐藏背景色，让棋盘格透出来：`DecodedImage` 增加 `hasAlpha`，解码后扫描 alpha 通道（大图按总像素自适应抽样，上限约 200 万采样点；读不到像素时保守按不透明处理），`applyDocument` 据此设 `layers.backgroundVisible`。不透明图片（JPEG/无 alpha 的 PNG）行为不变。模拟器验证：打开带透明区的 PNG 后背景自动隐藏、红色椭圆外直接显示棋盘格。
 
 2026-12-27 修复形状工具的顺序问题：形状处于编辑状态（未应用）时点「新建」，新建后形状会被画到新文档上，而不是干净的空白图。根因是形状编辑会话挂在 `ToolSession.preview`，只在切换工具/点击外部时落盘；`newImageDocument` 只丢弃了浮动选区，会话存活到新文档，下一次点击才提交。现抽出 `endPendingToolWork()`，在**新建**与**打开图片**两处换文档前先 `onDeactivate()` 收口（多边形草稿一并收口）并清空残留预览。
