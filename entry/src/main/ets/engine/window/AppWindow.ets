@@ -19,10 +19,18 @@ export class AppWindow {
     }
     try {
       if (on) {
+        win.setWindowBrightness(1).catch(() => {
+          // 亮度设置失败
+        })
+          // 亮度设置为最大
         win.maximize().catch(() => {
           // 设备不支持最大化（如手机）：仅隐藏应用 UI
         });
       } else if (paint.maximized) {
+        win.setWindowBrightness(-1).catch(() => {
+          // 亮度恢复失败
+        })
+          // 亮度恢复为默认
         win.recover().catch(() => {
           // 恢复失败
         });
