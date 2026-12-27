@@ -663,14 +663,16 @@ export struct PaintCanvasArea {
         Stack() {
           // 主画布（已提交命令的像素）
           Stack() {
-            // 透明背景棋盘格：原版 Checker.png 16×16 平铺（1 图素 = 1 文档像素 × zoom）
+            // 透明背景棋盘格：原版 Checker.png 16×16 平铺。
+            // **尺寸固定 16vp，不随缩放变化**——原版的棋盘格是视图装饰，不是文档像素，
+            // 放大画布时格子保持同样大小（旧实现乘了 zoom，放大后格子跟着变大，与原版不符）。
             Column()
               .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
               .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
               .backgroundImage($r('app.media.paint_checker'), ImageRepeat.XY)
               .backgroundImageSize({
-                width: 16 * paint.zoom / 100,
-                height: 16 * paint.zoom / 100
+                width: 16,
+                height: 16
               })
               // 用透明度（不用可见性）切换：保留布局，避免影响画布居中与手柄定位
               .opacity(layers.backgroundVisible ? 0 : 1)

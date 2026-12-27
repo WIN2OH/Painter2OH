@@ -44,14 +44,27 @@ export struct PaintComboBox {
   @Param onOpenChange: (open: boolean) => void = () => {};
   @Param onPick: (item: string) => void = () => {};
   @Param onTextChange: (value: string) => void = () => {};
+  /**
+   * 编辑结束（回车 / 失焦）时回传最终文本。
+   * 用于「输入过程中不应用、结束编辑才生效」的数值框（如状态栏缩放），
+   * 避免每敲一个字符就触发一次重绘/重排。
+   */
+  @Param onCommitText: (value: string) => void = (_value: string) => {};
 
   @Local private hovered: boolean = false;
   @Local private pressed: boolean = false;
   @Local private focused: boolean = false;
+  /** 编辑中用户实际输入的文本（与外部 value 解耦，避免逐字回传覆盖光标） */
+  @Local private draft: string = '';
   @Local private ItemHovered: Array<boolean> = [false];
 
   private isEditing(): boolean {
     return this.editable && this.focused;
+  }
+
+  /** 编辑结束：把草稿交给调用方应用（回车与失焦共用） */
+  private commitDraft(): void {
+    this.onCommitText(this.draft);
   }
 
   private pickFill(): ResourceColor {
@@ -177,12 +190,18 @@ export struct PaintComboBox {
           .borderRadius(0)
           .onFocus(() => {
             this.focused = true;
+            this.draft = this.value;
           })
           .onBlur(() => {
+            this.commitDraft();
             this.focused = false;
           })
           .onChange((value: string) => {
+            this.draft = value;
             this.onTextChange(value);
+          })
+          .onSubmit(() => {
+            this.commitDraft();
           })
       } else {
         Row() {

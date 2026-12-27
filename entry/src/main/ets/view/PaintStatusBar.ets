@@ -31,12 +31,25 @@ export struct PaintStatusBar {
     paint.setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(v * 10) / 10)));
   }
 
-  /** 编辑态输入的缩放值：仅接受数字（编辑态尾缀 % 已隐藏） */
-  private applyZoomText(s: string): void {
-    const n = Number(s);
-    if (!isNaN(n) && n >= ZOOM_MIN) {
-      this.applyZoom(n);
+  /** 上次已应用的缩放文本：回车与失焦都会提交，靠它去重，避免同一值应用两次（两次整体重绘） */
+  @Local private lastZoomText: string = '';
+
+  /**
+   * 编辑结束时才应用缩放（回车 / 失焦）。
+   * 输入过程中不调用 setZoom——缩放会重投整幅画布位图，逐字符应用既卡顿又会打断输入。
+   * 非法输入（空、非数字、越界）直接忽略，输入框在失焦后自动回到 paint.zoom 的真实值。
+   */
+  private commitZoomText(s: string): void {
+    const trimmed = s.trim();
+    if (trimmed.length === 0 || trimmed === this.lastZoomText) {
+      return;
     }
+    const n = Number(trimmed);
+    if (isNaN(n) || n < ZOOM_MIN) {
+      return;
+    }
+    this.lastZoomText = trimmed;
+    this.applyZoom(n);
   }
 
   /** 鼠标位置文本：不在画布上时为空（原版：空白但列宽保留） */
@@ -145,11 +158,16 @@ export struct PaintStatusBar {
         onPick: (s: string) => {
           const n = Number(s.substring(0, s.length - 1));
           if (!isNaN(n)) {
+            // 记下文字，避免随后失焦时把同一个值再应用一次
+            this.lastZoomText = `${n}`;
             this.applyZoom(n);
           }
         },
-        onTextChange: (s: string) => {
-          this.applyZoomText(s);
+        // 输入过程中只记录，不应用（见 commitZoomText 注释）
+        onTextChange: (_s: string) => {
+        },
+        onCommitText: (s: string) => {
+          this.commitZoomText(s);
         }
       })
         .margin({ left: 8 })
