@@ -403,11 +403,11 @@ export struct ResizeDialog {
   private lockButton() {
     Stack() {
       // 链环图标：PaintIcons.ttf U+E71B 提取的 SVG（12×12，dump：PaintFontIcon 613,300 12x12）；
-      // 选中态（强调色底）用白色着色，未选中用正文色
+      // 选中态（强调色底）用反色着色，未选中用正文色
       Image($r('app.media.paint_aspect_ratio'))
         .width(12)
         .height(12)
-        .fillColor(this.keepRatio ? Color.White : TEXT_MAIN)
+        .fillColor(this.keepRatio ? $r('sys.color.comp_common_contrary') : TEXT_MAIN)
         .draggable(false)
     }
     .width(LOCK_SIZE)
