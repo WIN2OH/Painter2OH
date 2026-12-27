@@ -13,13 +13,14 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { paint } from '../../model/PaintModel';
 import { SelectionFloat } from '../selection/SelectionFloat';
-import { history } from '../PaintCommand';
+import { history, ToolSession } from '../PaintCommand';
 import { ImageCommand } from '../commands/ImageCommand';
 import { decodeImage, DecodedImage } from './ImageLoader';
 import { isPickerCancel, pickImageUri } from './ImagePicker';
 import { resetSaveTarget } from '../export/ImageSaver';
 import { CanvasSizeStore } from '../persist/CanvasSizeStore';
 import { layers } from '../layers/LayerState';
+import { ToolRegistry } from '../tools/ToolRegistry';
 
 /** 解码长边上限：2560² RGBA ≈ 26MB，足以覆盖 3120×2080 模拟器截图且不拖垮模拟器 */
 export const MAX_IMAGE_DIM: number = 2560;
@@ -80,11 +81,27 @@ function applyImport(img: DecodedImage): void {
   history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
 }
 
+/**
+ * 结束当前工具上未落地的绘制：形状编辑会话、未闭合多边形都在 onDeactivate 里收口，
+ * 再清掉残留预览笔画。换文档（新建/打开）前必须调用，否则这些内容会跨文档存活。
+ */
+function endPendingToolWork(): void {
+  try {
+    ToolRegistry.current().onDeactivate();
+  } catch (e) {
+    hilog.warn(0x0000, 'testTag', 'onDeactivate failed before document swap');
+  }
+  ToolSession.preview = null;
+}
+
 async function loadAndApply(context: common.Context, uri: string, asDocument: boolean): Promise<void> {
   paint.busyText = asDocument ? '正在打开图片…' : '正在导入图片…';
   paint.busy = true;
   try {
     if (asDocument) {
+      // 打开图片同样换文档：先把旧文档上未落地的形状会话收口，
+      // 否则它会跟着存活到新打开的图片上（与「新建」同类问题）。
+      endPendingToolWork();
       const img = await decodeImage(uri, MAX_IMAGE_DIM, 0, 0);
       applyDocument(context, img);
     } else {
@@ -144,6 +161,10 @@ export async function importImageToCanvas(context: common.Context, uiContext: UI
 
 /** 新建空白文档，沿用当前宽高并清空历史与保存目标。 */
 export function newImageDocument(context: common.Context): void {
+  // 未落地的形状编辑会话、多边形草稿属于旧文档：必须**先收口**再新建。
+  // 否则会话会活到新文档上，下一次点击才提交，表现为"新建的空白图上凭空出现形状"。
+  // onDeactivate 会在旧文档的位图上提交（随后 history.clear 一并清掉），不会留到新图。
+  endPendingToolWork();
   // 浮动选区属于旧文档：新建时直接丢弃（否则浮动内容会被画到空白新图上）
   SelectionFloat.cancel();
   paint.resetDocument();
