@@ -17,6 +17,7 @@ import { RotateCustomDialog } from '../view/RotateCustomDialog';
 import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
+import { SettingsPage } from '../view/SettingsPage';
 import { LayerPanel } from '../view/layers/LayerPanel';
 import { layers } from '../engine/layers/LayerState';
 import { paint, PaintTool } from '../model/PaintModel';
@@ -31,6 +32,11 @@ import { themeMode } from '../engine/theme/ThemeMode';
 @Component
 struct Index {
   @State MainOnFocused: boolean = true;
+  onBackPress(): boolean {
+    if (!paint.settingsOpen) { return false; }
+    paint.settingsOpen = false;
+    return true;
+  }
   /**
    * 主题重建计数器：系统深浅色切换时 themeMode.dark 翻转，组件重建让 Canvas 类控件
    * （棋盘格、缩略预览）的 onReady 重新执行——$r 颜色资源本身由系统自动切换。
@@ -62,7 +68,9 @@ struct Index {
             PaintTitleBar()
           }
           PaintCommandBar()
+            .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
           PaintRibbon()
+            .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
         }
         // 画布区：右侧停靠栏（图层 / 缩略图）单独占位，画布收缩、滚动条留在栏左侧
         // （原版 AppChrome 右列布局）；全屏隐藏。图层栏对所有设备形态都停靠，
@@ -87,8 +95,10 @@ struct Index {
         }
         .width('100%')
         .layoutWeight(1)
+        .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
         if (!paint.fullscreen && paint.showStatusBar) {
           PaintStatusBar()
+            .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
         }
       }
       .width('100%')
@@ -113,6 +123,7 @@ struct Index {
         .align(Alignment.Center)
         .position({ y: paint.ribbonBottom + 8 })
         .hitTestBehavior(HitTestMode.Transparent)
+        .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
       }
 
       // 全屏查看模式（原版逻辑）：纯展示——透明拦截层盖住画布（画笔/工具/滚动条不再响应），
@@ -157,6 +168,19 @@ struct Index {
           })
       }
 
+      if (paint.settingsOpen) {
+        Column() {
+          if (deviceInfo.deviceType === '2in1') {
+            PaintTitleBar()
+          }
+          Stack() {
+            // 拦截层放在设置控件后方，不阻止主题选项和返回按钮接收点击。
+            Column().width('100%').height('100%').hitTestBehavior(HitTestMode.Block)
+            SettingsPage({ onBack: (): void => { paint.settingsOpen = false; } })
+          }.width('100%').layoutWeight(1)
+        }.width('100%').height('100%').backgroundColor(Color.Transparent)
+      }
+
       // 保存提示对话框（退出/新建/打开前，有未保存修改时；通过后执行待办动作）
       if (paint.savePromptOpen) {
         SaveChangesDialog()
@@ -179,6 +203,7 @@ struct Index {
         .backgroundColor($r('app.color.paint_busy_scrim'))
         .hitTestBehavior(HitTestMode.Block)
       }
+
     }
     .width('100%')
     .height('100%')

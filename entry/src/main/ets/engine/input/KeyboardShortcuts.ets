@@ -28,6 +28,13 @@ export class KeyboardShortcuts {
     if (e.type !== KeyType.Down) {
       return;
     }
+    if (paint.settingsOpen) {
+      if (e.keyCode === KeyCode.KEYCODE_ESCAPE) {
+        if (paint.savePromptOpen) { KeyboardShortcuts.handleEsc(); }
+        else { paint.settingsOpen = false; }
+      }
+      return;
+    }
     // KeyEvent 无 ctrlKey 属性：修饰键状态用 getModifierKeyState（API 12+，可选方法需判空）
     const ctrlDown = e.getModifierKeyState ? e.getModifierKeyState(['Ctrl']) : false;
     const shiftDown = e.getModifierKeyState ? e.getModifierKeyState(['Shift']) : false;

@@ -169,6 +169,8 @@ export class PaintState {
 
   /** 编辑颜色对话框开关（颜色组「编辑颜色」按钮） */
   @Trace editColorsOpen: boolean = false;
+  /** 设置页面开关（命令栏齿轮） */
+  @Trace settingsOpen: boolean = false;
   /** 编辑颜色对话框的目标：'colors'=颜色1/颜色2（默认） | 'background'=图层背景色（不改动画笔颜色） */
   @Trace editColorsTarget: string = 'colors';
   /** 自定义颜色（编辑颜色对话框「自定义颜色」区，固定 24 槽；空串=空槽） */

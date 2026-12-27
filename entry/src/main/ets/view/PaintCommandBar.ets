@@ -140,7 +140,14 @@ export struct PaintCommandBar {
       Blank()
 
       IconButton({ icon: $r('app.media.paint_feedback'), iconSize: 18, btnW: 34, btnH: 32 })
-      IconButton({ icon: $r('app.media.paint_settings'), iconSize: 18, btnW: 34, btnH: 32 })
+      IconButton({
+        icon: $r('app.media.paint_settings'),
+        iconSize: 18,
+        btnW: 34,
+        btnH: 32,
+        selected: paint.settingsOpen,
+        onTap: () => { paint.settingsOpen = true; }
+      })
     }
     .width('100%')
     .height(38)
