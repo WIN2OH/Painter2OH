@@ -17,12 +17,45 @@ export class DecodedImage {
   width: number;
   height: number;
   name: string;
+  /** 是否含真正透明的像素（打开时据此自动隐藏背景色） */
+  hasAlpha: boolean = false;
 
   constructor(pixelMap: image.PixelMap, width: number, height: number, name: string) {
     this.pixelMap = pixelMap;
     this.width = width;
     this.height = height;
     this.name = name;
+  }
+}
+
+/**
+ * 扫描 alpha 通道判断是否存在透明像素。
+ * 抽样步长按总像素自适应（大图隔行采样），避免打开大图时逐像素扫描卡住 UI；
+ * 读不到像素时返回 false（保守按不透明处理，宁可保留背景色也不误隐藏）。
+ */
+function detectAlpha(pm: image.PixelMap, w: number, h: number): boolean {
+  try {
+    const rowBytes = pm.getBytesNumberPerRow();
+    const total = pm.getPixelBytesNumber();
+    if (w <= 0 || h <= 0 || rowBytes < w * 4 || total < rowBytes * h) {
+      return false;
+    }
+    const buf = new ArrayBuffer(total);
+    pm.readPixelsToBufferSync(buf);
+    const bytes = new Uint8Array(buf);
+    // 最多采样约 200 万像素：4 字节/像素 × 200 万 ≈ 8MB 扫描量
+    const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 2000000)));
+    for (let y = 0; y < h; y += step) {
+      const row = y * rowBytes;
+      for (let x = 0; x < w; x += step) {
+        if (bytes[row + x * 4 + 3] < 255) {
+          return true;
+        }
+      }
+    }
+    return false;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -117,7 +150,9 @@ export async function decodeImage(source: string, maxDim: number, fitW: number, 
       gotH = got.size.height;
     } catch (e) {
     }
-    return new DecodedImage(pm, gotW, gotH, name);
+    const decoded = new DecodedImage(pm, gotW, gotH, name);
+    decoded.hasAlpha = detectAlpha(pm, gotW, gotH);
+    return decoded;
   } finally {
     if (src !== null) {
       try {

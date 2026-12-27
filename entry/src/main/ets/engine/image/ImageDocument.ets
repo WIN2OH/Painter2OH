@@ -68,6 +68,10 @@ function applyDocument(context: common.Context, img: DecodedImage): void {
   // 打开图片 = 新文档：先清掉旧图层，再清历史（clear 触发的重放会为新的空白层分配位图），
   // 图片命令随后写入这个空白层。
   layers.reset();
+  // 带透明通道的图片（如 PNG 抠图）：自动隐藏背景色，让棋盘格透出来，
+  // 否则白色背景会盖住透明区域，看不出哪里是透明的（也无法直接编辑透明区）。
+  // 不透明图片（JPEG 等）保持默认显示背景，与原有打开行为一致。
+  layers.backgroundVisible = !img.hasAlpha;
   history.clear();
   history.execute(new ImageCommand(img.pixelMap, 0, 0, img.width, img.height));
   // 打开图片属于「新文档」，不算未保存修改
