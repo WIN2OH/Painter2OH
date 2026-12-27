@@ -147,6 +147,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   /** 系统深浅色切换：同步主题镜像并刷新窗口底色 */
+  @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   onConfigurationUpdate(config: Configuration): void {
     try {
       themeMode.dark = config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
