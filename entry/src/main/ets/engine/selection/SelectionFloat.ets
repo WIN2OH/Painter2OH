@@ -3,21 +3,51 @@ import { image } from '@kit.ImageKit';
 import { history, RenderContext } from '../PaintCommand';
 import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 import { paint } from '../../model/PaintModel';
+import { layers } from '../layers/LayerState';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 
-/** 坐标均为文档像素。调用方已设置密度变换，不再缩放或回写整块底图。 */
+/** '#RRGGBB' / '#AARRGGBB' → [r,g,b]；无法解析返回 null */
+function parseHexColor(color: string): number[] | null {
+  if (color.length < 7 || color.charAt(0) !== '#') {
+    return null;
+  }
+  const body = color.length >= 9 ? color.substring(3) : color.substring(1);
+  const value = parseInt(body.substring(0, 6), 16);
+  if (isNaN(value)) {
+    return null;
+  }
+  return [(value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF];
+}
+
+/**
+ * 坐标均为文档像素。调用方已设置密度变换，不再缩放或回写整块底图。
+ * fillColor 为空 = 透明选择：原位擦成透明（露出下层）；否则用背景色（颜色 2）回填原位，
+ * 与原版一致——普通模式搬走选区后留下的是背景色，不是白洞也不是空洞。
+ */
 function drawMove(ctx: CanvasRenderer, source: SelectionSnapshot, mask: image.PixelMap | null,
-  pixels: image.PixelMap, x: number, y: number, w: number, h: number, angle: number): void {
+  pixels: image.PixelMap, x: number, y: number, w: number, h: number, angle: number,
+  fillColor: string): void {
   ctx.save();
   try {
     ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = false;
     if (mask === null) {
-      ctx.clearRect(source.x, source.y, source.w, source.h);
+      if (fillColor === '') {
+        ctx.clearRect(source.x, source.y, source.w, source.h);
+      } else {
+        ctx.fillStyle = fillColor;
+        ctx.fillRect(source.x, source.y, source.w, source.h);
+      }
     } else {
+      // 非矩形：只处理真正选中的像素（掩码不透明处）；不透明选择模式下先铺背景色再挖选区位
       ctx.globalCompositeOperation = 'destination-out';
       ctx.drawImage(mask, source.x, source.y, source.w, source.h);
+      if (fillColor !== '') {
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = fillColor;
+        ctx.fillRect(source.x, source.y, source.w, source.h);
+      }
     }
     ctx.globalCompositeOperation = 'source-over';
     if (angle !== 0) {
@@ -44,9 +74,12 @@ export class MoveSelectionCommand extends LayerPixelCommand {
   private readonly w: number;
   private readonly h: number;
   private readonly angle: number;
+  /** 原位回填色；空串 = 透明选择（原位留透明，露出下层） */
+  private readonly fillColor: string;
 
   constructor(pixels: image.PixelMap, mask: image.PixelMap | null, source: SelectionSnapshot,
-    target: SelectionSnapshot, x: number, y: number, w: number, h: number, angle: number) {
+    target: SelectionSnapshot, x: number, y: number, w: number, h: number, angle: number,
+    fillColor: string) {
     super();
     this.label = 'move-selection';
     this.pixels = pixels;
@@ -58,6 +91,7 @@ export class MoveSelectionCommand extends LayerPixelCommand {
     this.w = w;
     this.h = h;
     this.angle = angle;
+    this.fillColor = fillColor;
   }
 
   apply(): void {
@@ -68,7 +102,8 @@ export class MoveSelectionCommand extends LayerPixelCommand {
   paintPixels(): void {
     const ctx = RenderContext.instance.ctx;
     if (ctx !== null) {
-      drawMove(ctx, this.source, this.mask, this.pixels, this.x, this.y, this.w, this.h, this.angle);
+      drawMove(ctx, this.source, this.mask, this.pixels, this.x, this.y, this.w, this.h, this.angle,
+        this.fillColor);
     }
   }
 
@@ -98,6 +133,8 @@ export class SelectionFloat {
   static transforming: boolean = false;
   /** 抬起时的选区几何快照（提交命令按此掩码擦除原位） */
   static selSnap: SelectionSnapshot | null = null;
+  /** 原位回填色：普通模式取颜色 2，透明选择留空串（原位透明） */
+  static fillColor: string = '#FFFFFF';
   /** 原位擦除掩码：选中处不透明，其余透明。矩形无需掩码。 */
   private static sourceMask: image.PixelMap | null = null;
 
@@ -127,6 +164,16 @@ export class SelectionFloat {
       const pm = rc.ctx.getPixelMap(sx / d, sy / d, sw / d, sh / d);
       // 保留当前层透明通道，不把背景烘焙进浮块。
       const source = SelectionSnapshot.capture();
+      // 原版语义（对齐 Win11 画图）：
+      // - 普通模式：选区像素原样搬运，**原位用颜色 2（背景色）回填**——所以搬走后原地留背景色；
+      // - 透明选择：搬运时把与颜色 2 一致的像素抠掉，原位也不回填（留透明，露出下层内容）；
+      // - 图层背景设为透明（背景层隐藏）：没有可回填的背景色，同样留透明，
+      //   否则在有透明区域的图片上搬动会把白洞糊进去。
+      const backgroundTransparent = !layers.backgroundVisible;
+      SelectionFloat.fillColor = (paint.transparentSelection || backgroundTransparent) ? '' : paint.color2;
+      if (paint.transparentSelection) {
+        SelectionFloat.keyOutBackground(pm, paint.color2);
+      }
       if (source.path.length >= 6 || source.raster) {
         const mask = SelectionFloat.maskToSelection(pm, source);
         if (mask === null) {
@@ -152,6 +199,50 @@ export class SelectionFloat {
     } catch (e) {
       SelectionFloat.reset();
       return false;
+    }
+  }
+
+  /**
+   * 透明选择：把浮块里与 keyColor 精确一致的**不透明**像素置为透明。
+   * 只动匹配色（容差 0），透明像素与其它颜色原样保留；
+   * 非 4 字节/像素或读写失败时保持原图（退化成普通搬运，不会丢内容）。
+   */
+  private static keyOutBackground(pm: image.PixelMap, keyColor: string): void {
+    const rgb = parseHexColor(keyColor);
+    if (rgb === null) {
+      return;
+    }
+    try {
+      const size = pm.getImageInfoSync().size;
+      const w = size.width;
+      const h = size.height;
+      const rowBytes = pm.getBytesNumberPerRow();
+      const total = pm.getPixelBytesNumber();
+      if (w <= 0 || h <= 0 || rowBytes < w * 4 || total < rowBytes * h) {
+        return;
+      }
+      const buf = new ArrayBuffer(total);
+      pm.readPixelsToBufferSync(buf);
+      const bytes = new Uint8Array(buf);
+      for (let y = 0; y < h; y++) {
+        const row = y * rowBytes;
+        for (let x = 0; x < w; x++) {
+          const i = row + x * 4;
+          // 已是透明的像素不做处理（避免把全透明像素"点亮"）
+          if (bytes[i + 3] === 0) {
+            continue;
+          }
+          if (bytes[i] === rgb[0] && bytes[i + 1] === rgb[1] && bytes[i + 2] === rgb[2]) {
+            bytes[i] = 0;
+            bytes[i + 1] = 0;
+            bytes[i + 2] = 0;
+            bytes[i + 3] = 0;
+          }
+        }
+      }
+      pm.writeBufferToPixelsSync(buf);
+    } catch (e) {
+      // 失败时保持原图
     }
   }
 
@@ -191,7 +282,7 @@ export class SelectionFloat {
     drawMove(ctx, source, SelectionFloat.sourceMask, pixels,
       paint.selectionActive ? paint.selX : source.x + SelectionFloat.dx,
       paint.selectionActive ? paint.selY : source.y + SelectionFloat.dy,
-      SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot);
+      SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot, SelectionFloat.fillColor);
   }
 
   /** 若仍有浮动内容则落地（点击框外 / Esc / 切换工具 / 撤销重做前调用） */
@@ -218,7 +309,7 @@ export class SelectionFloat {
       const command = new MoveSelectionCommand(SelectionFloat.image, SelectionFloat.sourceMask,
         SelectionFloat.selSnap ?? SelectionSnapshot.capture(), SelectionSnapshot.capture().clippedToCanvas(),
         SelectionFloat.srcX + dx, SelectionFloat.srcY + dy,
-        SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot);
+        SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot, SelectionFloat.fillColor);
       // 转交历史命令，撤销重做仍需使用这两张位图。
       SelectionFloat.sourceMask = null;
       SelectionFloat.image = null;
