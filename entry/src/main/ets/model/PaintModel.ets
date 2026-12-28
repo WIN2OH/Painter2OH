@@ -1,7 +1,8 @@
 /**
  * Windows 画图 (MS Paint) 风格鸿蒙应用 —— 全局状态与数据模型
  */
-import { CanvasSizeStore } from '../engine/persist/CanvasSizeStore';
+import { CanvasSizeStore, StoreContext } from '../engine/persist/CanvasSizeStore';
+import { RibbonStore } from '../engine/persist/RibbonStore';
 
 export enum PaintTool {
   Select = 0,
@@ -241,8 +242,16 @@ export class PaintState {
     this.textBoxW = TEXT_BOX_W;
   }
 
-  /** Ribbon 底缘 y（vp，PaintRibbon onAreaChange 上报；文本格式条浮层定位用） */
-  @Trace ribbonBottom: number = 0;
+  @Trace ribbonAutoHide: boolean = false;
+  @Trace ribbonFloating: boolean = false;
+
+  setRibbonAutoHide(autoHide: boolean): void {
+    this.ribbonFloating = false;
+    this.ribbonAutoHide = autoHide;
+    if (StoreContext.appContext !== null) {
+      RibbonStore.save(StoreContext.appContext, autoHide);
+    }
+  }
 
   /** 鼠标是否停留在画布上（状态栏「鼠标位置」显示/清空用） */
   @Trace mouseOnCanvas: boolean = false;

@@ -14,6 +14,7 @@ export struct PaintCommandBar {
   @Local private fileOpen: boolean = false;
   @Local private editOpen: boolean = false;
   @Local private viewOpen: boolean = false;
+  @Local private toggleHover: boolean = false;
 
   /** 三菜单互斥：打开一个关闭其余 */
   private toggle(which: string): void {
@@ -137,6 +138,25 @@ export struct PaintCommandBar {
         onTap: () => stepEditHistory(true)
       })
 
+      if (paint.ribbonAutoHide) {
+        VDivider({ lineHeight: 22 })
+        Row({ space: 8 }) {
+          Image(paint.ribbonFloating ? $r('app.media.paint_eye_off') : $r('app.media.paint_eye_on'))
+            .width(16).height(16)
+          if (paint.windowW >= 520) {
+            Text(paint.ribbonFloating ? '隐藏工具栏' : '显示工具栏')
+              .fontSize($r('app.float.paint_font_body')).fontColor($r('app.color.paint_text_main'))
+          }
+        }
+        .height(30).padding({ left: 9, right: 9 })
+        .borderRadius($r('app.float.paint_radius_control'))
+        .borderWidth(1).borderColor($r('app.color.fluent_control_stroke_default'))
+        .backgroundColor(this.toggleHover ? $r('app.color.fluent_control_fill_secondary') :
+          $r('app.color.fluent_control_fill_default'))
+        .accessibilityText(paint.ribbonFloating ? '隐藏工具栏' : '显示工具栏')
+        .onHover((hover: boolean) => { this.toggleHover = hover; })
+        .onClick(() => { paint.ribbonFloating = !paint.ribbonFloating; })
+      }
       Blank()
 
       IconButton({ icon: $r('app.media.paint_feedback'), iconSize: 18, btnW: 34, btnH: 32 })

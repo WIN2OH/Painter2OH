@@ -4,6 +4,7 @@ import { window } from '@kit.ArkUI';
 import { deviceInfo, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit';
 import { paint } from '../model/PaintModel';
 import { CanvasSizeStore, StoreContext } from '../engine/persist/CanvasSizeStore';
+import { RibbonStore } from '../engine/persist/RibbonStore';
 import { themeMode } from '../engine/theme/ThemeMode';
 import { syncWindowTheme } from '../engine/theme/WindowTheme';
 
@@ -30,6 +31,8 @@ export default class EntryAbility extends UIAbility {
     // UI 创建前恢复——PaintState 单例此刻尚未被视图消费，直接改字段即可生效；
     // 同时注入应用级 Context（模型/命令层 save 时取不到组件 Context 用）
     StoreContext.appContext = this.context.getApplicationContext();
+    paint.ribbonFloating = false;
+    paint.ribbonAutoHide = RibbonStore.load(StoreContext.appContext);
     // 主题态镜像（Canvas 2D 字符串色需要它：棋盘格等）
     themeMode.initialize(this.context, isDarkConfig(this.context));
     const saved = CanvasSizeStore.load(this.context);
@@ -48,6 +51,11 @@ export default class EntryAbility extends UIAbility {
     // Main window is created, set main page for this ability
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
 
+    windowStage.on('windowStageEvent', (event: window.WindowStageEventType) => {
+      if (event === window.WindowStageEventType.INACTIVE) {
+        paint.ribbonFloating = false;
+      }
+    });
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));

@@ -4,6 +4,12 @@
 
 ## 更新记录
 
+2026-12-28 图像组「删除背景」接入 HMS Core Vision Kit 主体分割。无选区时处理当前图层整图；有选区时只替换选区内像素，支持普通/自由形状/反向选区，撤销重做沿用像素历史。`BackgroundRemovalHms.ets` 独立承载 `@kit.CoreVisionKit`；OpenHarmony 分支改用 `BackgroundRemovalOhos.ets` 空实现，不依赖 HMS Kit。
+
+2026-12-28 工具栏显示模式改为切换时保存、启动时恢复。自动隐藏模式下不记忆浮层的临时展开状态，首次启动默认常驻。
+
+2026-12-28 工具栏右下角新增「始终显示工具栏 / 自动隐藏工具栏」。自动隐藏时从命令栏临时展开，浮层不挤动画布；点击外部、窗口失焦或按 Esc 收起。
+
 2026-12-27 缩放输入框改为编辑结束才应用：`PaintComboBox` 新增 `onCommitText`（回车 `onSubmit` / 失焦 `onBlur` 触发），内部用 `draft` 与外部 `value` 解耦；状态栏缩放框的 `onTextChange` 只记录不再 `setZoom`，避免逐字符重投整幅画布导致卡顿与输入干扰。回车/失焦按 `lastZoomText` 去重，非法输入忽略并回落真实值。棋盘格改为固定 16vp 不随缩放变化（原版语义）。滚动条箭头改用 Stack 居中、滑块与箭头同轴。
 
 2026-12-27 打开带透明通道的图片（PNG 抠图等）时自动隐藏背景色，让棋盘格透出来：`DecodedImage` 增加 `hasAlpha`，解码后扫描 alpha 通道（大图按总像素自适应抽样，上限约 200 万采样点；读不到像素时保守按不透明处理），`applyDocument` 据此设 `layers.backgroundVisible`。不透明图片（JPEG/无 alpha 的 PNG）行为不变。模拟器验证：打开带透明区的 PNG 后背景自动隐藏、红色椭圆外直接显示棋盘格。

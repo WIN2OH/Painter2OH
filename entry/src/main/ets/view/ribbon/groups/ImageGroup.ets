@@ -9,6 +9,8 @@ import { IconButton, CompactDropButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { MenuRow } from '../../menubar/MenuRows';
 import { ImageTransforms } from '../../../engine/image/ImageTransforms';
+// OpenHarmony branch: replace this import with BackgroundRemovalOhos (no CoreVisionKit dependency).
+import { removeImageBackground } from '../../../engine/image/BackgroundRemovalHms';
 
 /** 图像组整组内容（展开态与折叠浮层共用；inFlyout=true 时不画组名、动作后收起浮层） */
 @ComponentV2
@@ -24,6 +26,12 @@ struct ImageGroupBody {
     if (this.inFlyout) {
       this.onClose();
     }
+  }
+
+  private removeBackground(): void {
+    removeImageBackground(this.getUIContext()).then((changed: boolean) => {
+      if (changed && this.inFlyout) { this.onClose(); }
+    });
   }
 
   /** 旋转菜单（原版：向右旋转 90° / 向左旋转 90° / 旋转 180° / 旋转自定义；图标为 PaintIcons 字体字形） */
@@ -145,7 +153,8 @@ struct ImageGroupBody {
           icon: $r('app.media.paint_bgremoval'),
           iconSize: 19,
           btnW: 32,
-          btnH: 32
+          btnH: 32,
+          onTap: () => { this.removeBackground(); }
         })
         Stack() {
           CompactDropButton({

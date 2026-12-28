@@ -3,7 +3,7 @@
  * 档位表（对齐原版）：
  *   L0 ≥1080 全展开 | L1 ≥1065 选择折叠 | L2 ≥745 图像+形状折叠
  *   L3 ≥647 工具+画笔折叠 | L4 ≥345 颜色折叠 | L5 <345 全折叠可横滚
- * 外层 Stack 承载折叠态布局（脱离横向 Scroll 裁剪）。
+ * 档位宽度不含右侧固定的显示模式按钮。
  * 弹窗已改用系统 bindPopup（挂在各组按钮容器上）。
  */
 import { SelectGroup } from './ribbon/groups/SelectGroup';
@@ -14,13 +14,31 @@ import { ShapesGroup } from './ribbon/groups/ShapesGroup';
 import { ColorsGroup } from './ribbon/groups/ColorsGroup';
 import { CopilotGroup } from './ribbon/groups/CopilotGroup';
 import { LayersGroup } from './ribbon/groups/LayersGroup';
-import { VDivider } from './Common';
+import { IconButton, VDivider } from './Common';
+import { MenuCheckRow } from './menubar/MenuRows';
 import { paint } from '../model/PaintModel';
+
+export const RIBBON_HEIGHT: number = 112;
+const MODE_WIDTH: number = 28;
 
 @ComponentV2
 export struct PaintRibbon {
   /** 折叠档位 */
   @Local collapsed: number = 0;
+  @Local private modeOpen: boolean = false;
+
+  private chooseMode(autoHide: boolean): void {
+    this.modeOpen = false;
+    paint.setRibbonAutoHide(autoHide);
+  }
+
+  @Builder
+  private modeMenu() {
+    Column() {
+      MenuCheckRow({ label: '始终显示工具栏', checked: !paint.ribbonAutoHide, onTap: () => this.chooseMode(false) })
+      MenuCheckRow({ label: '自动隐藏工具栏', checked: paint.ribbonAutoHide, onTap: () => this.chooseMode(true) })
+    }.width(164).padding(4)
+  }
 
   @Builder
   private fullRibbon() {
@@ -51,25 +69,34 @@ export struct PaintRibbon {
       .padding({ left: 10, right: 10, top: 8, bottom: 4 })
       .constraintSize({ minWidth: '100%' })
     }
-    .width('100%')
-    .height(112)
+    .layoutWeight(1)
+    .height(RIBBON_HEIGHT)
     .scrollable(ScrollDirection.Horizontal)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.None)
-    .backgroundColor($r('app.color.fluent_layer_bg_default'))
   }
 
   build() {
-    Stack() {
+    Row() {
       this.fullRibbon()
+      Row() {
+        IconButton({ icon: $r('app.media.paint_caret'), iconSize: 12, btnW: MODE_WIDTH, btnH: 26,
+          onTap: () => { this.modeOpen = !this.modeOpen; } })
+      }
+      .accessibilityText('工具栏显示选项')
+      .bindPopup(this.modeOpen, {
+        builder: this.modeMenu, placement: Placement.BottomRight, enableArrow: false, autoCancel: true,
+        radius: $r('app.float.paint_radius_card'), popupColor: $r('app.color.paint_bar_bg'),
+        onStateChange: (e: PopupStateChangeParam) => { this.modeOpen = e.isVisible; }
+      })
     }
+    .alignItems(VerticalAlign.Bottom)
+    .backgroundColor(paint.ribbonFloating ? $r('app.color.paint_bar_bg') : $r('app.color.fluent_layer_bg_default'))
     .width('100%')
-    .height(112)
+    .height(RIBBON_HEIGHT)
     .onAreaChange((_old: Area, nw: Area) => {
-      // Ribbon 底缘（文本格式条浮层定位用；y 参照系经 Phase 3 验证可靠）
-      paint.ribbonBottom = Number(nw.globalPosition.y) + Number(nw.height);
       // 分级折叠（与原版一致：组从完整态变为下拉单项，全部左对齐）
-      const w = Number(nw.width);
+      const w = Number(nw.width) - MODE_WIDTH;
       if (w >= 1080) {
         this.collapsed = 0; // 全展开（内容约 1074vp）
       } else if (w >= 1065) {
@@ -86,4 +113,3 @@ export struct PaintRibbon {
     })
   }
 }
-

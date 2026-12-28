@@ -7,7 +7,7 @@
  */
 import { PaintTitleBar } from '../view/PaintTitleBar';
 import { PaintCommandBar } from '../view/PaintCommandBar';
-import { PaintRibbon } from '../view/PaintRibbon';
+import { PaintRibbon, RIBBON_HEIGHT } from '../view/PaintRibbon';
 import { PaintCanvasArea } from '../view/PaintCanvasArea';
 import { PaintStatusBar } from '../view/PaintStatusBar';
 import { TextToolbar } from '../view/TextToolbar';
@@ -32,7 +32,14 @@ import { themeMode } from '../engine/theme/ThemeMode';
 @Component
 struct Index {
   @State MainOnFocused: boolean = true;
+  @State private commandBottom: number = 0;
+
+  private workspaceTop(): number {
+    return this.commandBottom + (paint.ribbonAutoHide ? 0 : RIBBON_HEIGHT);
+  }
+
   onBackPress(): boolean {
+    if (paint.ribbonFloating) { paint.ribbonFloating = false; return true; }
     if (!paint.settingsOpen) { return false; }
     paint.settingsOpen = false;
     return true;
@@ -67,10 +74,18 @@ struct Index {
           if (deviceInfo.deviceType === '2in1') {
             PaintTitleBar()
           }
-          PaintCommandBar()
-            .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
-          PaintRibbon()
-            .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
+          Column() {
+            PaintCommandBar()
+          }.width('100%')
+          .onAreaChange((_old: Area, area: Area) => {
+            // 与根 Stack 共用局部原点，不重复计入系统安全区。
+            this.commandBottom = Number(area.position.y) + Number(area.height);
+          })
+          .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
+          if (!paint.ribbonAutoHide) {
+            PaintRibbon()
+              .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
+          }
         }
         // 画布区：右侧停靠栏（图层 / 缩略图）单独占位，画布收缩、滚动条留在栏左侧
         // （原版 AppChrome 右列布局）；全屏隐藏。图层栏对所有设备形态都停靠，
@@ -121,7 +136,7 @@ struct Index {
         }
         .width('100%')
         .align(Alignment.Center)
-        .position({ y: paint.ribbonBottom + 8 })
+        .position({ y: this.workspaceTop() + 8 })
         .hitTestBehavior(HitTestMode.Transparent)
         .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
       }
@@ -137,6 +152,18 @@ struct Index {
           .onClick(() => {
             AppWindow.setFullscreen(false);
           })
+      }
+
+      // 自动隐藏时不占画布空间。外部首次按下只关闭浮层，避免落笔。
+      if (paint.ribbonFloating && !paint.fullscreen && !paint.settingsOpen) {
+        Column().width('100%').height('100%').hitTestBehavior(HitTestMode.Block)
+          .onTouch((event: TouchEvent) => {
+            if (event.type === TouchType.Down) { paint.ribbonFloating = false; }
+          })
+        Column() {
+          PaintRibbon()
+        }.width('100%').position({ x: 0, y: this.commandBottom })
+        .shadow({ radius: 10, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
       }
 
       // 图像属性对话框（文件 → 图像属性 / Ctrl+E）
@@ -160,11 +187,11 @@ struct Index {
       }
 
       // 缩略图面板（手机：画布区右上浮动卡片，不占布局；宽屏走画布区停靠，见上方 Row）
-      if (!paint.fullscreen && paint.thumbnailOpen && !this.wideDevice()) {
+      if (!paint.fullscreen && !paint.ribbonFloating && paint.thumbnailOpen && !this.wideDevice()) {
         ThumbnailPanel()
           .position({
             x: Math.max(12, paint.viewportW - thumbnailCardWidth() - 12),
-            y: paint.ribbonBottom + 8
+            y: this.workspaceTop() + 8
           })
       }
 
