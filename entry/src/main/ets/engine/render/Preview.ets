@@ -15,6 +15,7 @@ import { display } from '@kit.ArkUI';
 import { DocumentBitmap } from './DocumentBitmap';
 import { layers } from '../layers/LayerState';
 import { MainCanvas } from './MainCanvas';
+import { BlurClearSession } from '../image/BlurClearSession';
 
 function previewDensity(): number {
   try {
@@ -100,7 +101,7 @@ export class Preview {
       Preview.lassoPhase = drawSelectionOutline(sc, Preview.lasso, z, false);
       return;
     }
-    const hasCanvasPreview = ToolSession.preview !== null || SelectionFloat.active;
+    const hasCanvasPreview = ToolSession.preview !== null || SelectionFloat.active || BlurClearSession.hasMask();
     if (!hasCanvasPreview) {
       if (Preview.replacesMain) {
         Preview.replacesMain = false;
@@ -164,6 +165,19 @@ export class Preview {
         }
       }
       DocumentBitmap.drawLayers(sc, activeIndex + 1, layers.items.length);
+      if (BlurClearSession.hasMask()) {
+        BlurClearSession.drawPreview(ctx);
+        sc.imageSmoothingEnabled = false;
+        try {
+          sc.drawImage(ctx.transferToImageBitmap(), 0, 0, w, h);
+        } catch (e) {
+          try {
+            const frame = ctx.getPixelMap(0, 0, w / Preview.density, h / Preview.density);
+            try { sc.drawImage(frame, 0, 0, w, h); } finally { frame.release().catch(() => {}); }
+          } catch (e2) {
+          }
+        }
+      }
     } catch (e) {
       // Clear failed partial composition; next render can retry once layer surfaces recover.
       sc.setTransform(1, 0, 0, 1, 0, 0);

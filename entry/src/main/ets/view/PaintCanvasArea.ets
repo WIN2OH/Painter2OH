@@ -14,7 +14,7 @@ import { DocumentBitmap } from '../engine/render/DocumentBitmap';
 import { MainCanvas } from '../engine/render/MainCanvas';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
 import { SelectionMask, SelectionSnapshot } from '../engine/selection/SelectionMask';
-import { deselect, settleSelection } from '../engine/selection/SelectionCommands';
+import { deselect } from '../engine/selection/SelectionCommands';
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
 import { replayLayers } from '../engine/layers/LayerReplay';
 import { VSlider } from './widgets/VSlider';
@@ -23,6 +23,7 @@ import { SelectionOverlay } from './SelectionOverlay';
 import { TextFrameOverlay } from './TextFrameOverlay';
 import { CANVAS_BG, ACCENT } from './Common';
 import { layers } from '../engine/layers/LayerState';
+import { BlurClearSession } from '../engine/image/BlurClearSession';
 
 /** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
 const SLIDER_MAX_LEN = 316;
@@ -30,6 +31,8 @@ const SLIDER_MAX_LEN = 316;
 const DECOR_PAD = 24;
 /** 浮动滑条卡片除滑条外的固定占用：上下内边距 12+14 + 图标 16 + 图标下间距 8 */
 const SLIDER_CARD_CHROME = 50;
+/** 橡皮「生成式清除」按钮块（28 高 + 6 上间距）：仅橡皮的大小卡需要，另一张卡用留白补齐等高 */
+const SLIDER_MAGIC_BTN_BLOCK = 34;
 /** 滑条卡片与画布视口上下的留白总量（vp）；最小长度略大于滑块盘直径，保证滑块仍可拖动 */
 const SLIDER_VIEW_GAP = 12;
 const SLIDER_MIN_LEN = 24;
@@ -224,8 +227,15 @@ export struct PaintCanvasArea {
       return SLIDER_MAX_LEN;
     }
     const reserved = SLIDER_CARD_CHROME + SLIDER_VIEW_GAP
+      + (paint.tool === PaintTool.Eraser ? SLIDER_MAGIC_BTN_BLOCK : 0)
       + (this.hasHBar() ? SCROLL_BAR_SIZE : 0);
     return Math.max(SLIDER_MIN_LEN, Math.min(SLIDER_MAX_LEN, Math.floor(this.areaH - reserved)));
+  }
+
+  /** 两张滑条卡统一高度：橡皮时含底部清除按钮块，保证大小/不透明度容器等高 */
+  private sliderCardH(): number {
+    return this.sliderLen() + SLIDER_CARD_CHROME
+      + (paint.tool === PaintTool.Eraser ? SLIDER_MAGIC_BTN_BLOCK : 0);
   }
 
   /** 纵向滚动条：内容高度超过可用高度（扣除横向滚动条占用）时常驻显示 */
@@ -496,7 +506,7 @@ export struct PaintCanvasArea {
     Preview.render();
   }
 
-  /** 拖动画布句柄：更新预览尺寸（右/下边自然增减；左/上边反向，画布左上角为锚点） */
+  /** 拖动画布句柄：更新预览尺寸，固定对边或对角。 */
   private updateCanvasResize(ev: ToolEvent): void {
     const dx = ev.x - this.resizeStartX;
     const dy = ev.y - this.resizeStartY;
@@ -540,14 +550,16 @@ export struct PaintCanvasArea {
 
   /** 松手应用画布尺寸（进入历史：可撤销/重做） */
   private commitCanvasResize(): void {
+    // 左/上侧句柄改变的是画布原点：新画布中旧内容必须向右/下平移，
+    // 否则提交后历史重放会把内容重新贴回左上角，看起来像始终从左上角裁剪。
+    const shiftX = (this.resizeHandle === 0 || this.resizeHandle === 3 || this.resizeHandle === 5)
+      ? this.canvasResizeW - paint.canvasW : 0;
+    const shiftY = (this.resizeHandle === 0 || this.resizeHandle === 1 || this.resizeHandle === 2)
+      ? this.canvasResizeH - paint.canvasH : 0;
     this.canvasResizeActive = false;
     this.dragMode = 0;
     this.resizeHandle = -1;
-    if (this.canvasResizeW !== paint.canvasW || this.canvasResizeH !== paint.canvasH) {
-      // 画布尺寸变化进入历史（可撤销/重做）
-      settleSelection();
-      history.execute(new CanvasResizeCommand(paint.canvasW, paint.canvasH, this.canvasResizeW, this.canvasResizeH));
-    }
+    CanvasResizeCommand.resize(this.canvasResizeW, this.canvasResizeH, shiftX, shiftY);
   }
 
   /** 松手提交选区内容变换（缩放/旋转；抬起失败则只是改了选框，无历史） */
@@ -575,6 +587,29 @@ export struct PaintCanvasArea {
 
   private outsideCanvas(ev: ToolEvent): boolean {
     return ev.x < 0 || ev.y < 0 || ev.x >= paint.canvasW || ev.y >= paint.canvasH;
+  }
+
+  private applyBlurClear(): void {
+    BlurClearSession.apply().then((ok: boolean) => {
+      if (ok) {
+        paint.blurClearMode = false;
+        paint.blurClearSubtract = false;
+        Preview.clear();
+        MainCanvas.refresh();
+      } else {
+        try {
+          this.getUIContext().getPromptAction().showToast({ message: '请先涂抹清除区域。', duration: 2000 });
+        } catch (e) { }
+      }
+    }).catch(() => { });
+  }
+
+  private cancelBlurClear(): void {
+    BlurClearSession.cancel();
+    paint.blurClearMode = false;
+    paint.blurClearSubtract = false;
+    Preview.clear();
+    MainCanvas.refresh();
   }
 
   /** 画布控制柄在 Scroll 视口内的位置（vp，画布完整显示时才有效；柄在画布外侧） */
@@ -837,6 +872,7 @@ export struct PaintCanvasArea {
           this.recenterAfterResize();
         })
         .onClick((e: ClickEvent) => {
+          if (paint.blurClearMode) { return; }
           const right = this.lastRight;
           // 右键已在 onMouse 按下时处理过：若 onClick 也因右键触发则跳过，避免重复落笔
           if (right && this.suppressClick) {
@@ -917,6 +953,11 @@ export struct PaintCanvasArea {
               const ev = this.logical(finger.localX, finger.localY, this.mouseRight);
               this.lastDocX = ev.x;
               this.lastDocY = ev.y;
+              if (paint.blurClearMode) {
+                BlurClearSession.begin(ev.x, ev.y);
+                Preview.render();
+                return;
+              }
               // Pan 开始时触点已有位移，按最初按下位置判断是否抓住文字框。
               if (paint.textEditing && paint.tool === PaintTool.Text &&
                 this.textDrag.begin(this.logical(finger.localX - e.offsetX, finger.localY - e.offsetY))) {
@@ -949,6 +990,11 @@ export struct PaintCanvasArea {
               const ev = this.logical(finger.localX, finger.localY, this.mouseRight);
               this.lastDocX = ev.x;
               this.lastDocY = ev.y;
+              if (paint.blurClearMode) {
+                BlurClearSession.move(ev.x, ev.y);
+                Preview.render();
+                return;
+              }
               if (this.dragMode === 1) {
                 this.applySelectionResize(ev);
                 return;
@@ -974,6 +1020,12 @@ export struct PaintCanvasArea {
             .onActionEnd(() => {
               if (this.dragMode === -1) { this.dragMode = 0; return; }
               if (this.rightDrawing) {
+                return;
+              }
+              if (paint.blurClearMode) {
+                BlurClearSession.end();
+                Preview.render();
+                this.dragMode = 0;
                 return;
               }
               if (this.dragMode === 1) {
@@ -1004,6 +1056,12 @@ export struct PaintCanvasArea {
             })
             .onActionCancel(() => {
               if (this.dragMode === -1) { this.dragMode = 0; return; }
+              if (paint.blurClearMode) {
+                BlurClearSession.end();
+                Preview.render();
+                this.dragMode = 0;
+                return;
+              }
               if (this.dragMode === 2) {
                 this.commitCanvasResize();
               } else if (this.dragMode === 1 || this.dragMode === 3) {
@@ -1155,7 +1213,8 @@ export struct PaintCanvasArea {
       if (!paint.fullscreen
         && (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush
         || paint.tool === PaintTool.Eraser || paint.tool === PaintTool.Fill)) {
-        Row({ space: 10 }) {
+        // 原版 SlidersContainer：两卡间距 8vp，卡宽 40vp；橡皮时尺寸卡底部带生成式清除按钮，两卡保持等高。
+        Row({ space: 8 }) {
         // 大小滑条（铅笔/画笔/橡皮）
         if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush || paint.tool === PaintTool.Eraser) {
           Column() {
@@ -1172,7 +1231,30 @@ export struct PaintCanvasArea {
               },
               len: this.sliderLen()
             })
+            Blank()
+            if (paint.tool === PaintTool.Eraser && !paint.blurClearMode) {
+              // 原版 magicEraserButton 位于大小卡内部、滑轨下方（28×28，无底色）。
+              Button() {
+                Image($r('app.media.paint_eraser_tool')).width(16).height(16)
+              }
+              .width(28)
+              .height(28)
+              .margin({ top: 6 })
+              .type(ButtonType.Normal)
+              .borderRadius($r('app.float.paint_radius_control'))
+              .backgroundColor(paint.blurClearMode ? $r('app.color.fluent_subtle_fill_secondary') : Color.Transparent)
+              .border({ width: 1, color: paint.blurClearMode ? ACCENT : Color.Transparent })
+              .stateEffect(true)
+              .accessibilityText('生成式清除')
+              .onClick(() => {
+                paint.blurClearMode = !paint.blurClearMode;
+                paint.blurClearSubtract = false;
+                BlurClearSession.cancel();
+                Preview.clear();
+              })
+            }
           }
+          .height(this.sliderCardH())
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
           .backgroundBlurStyle(BlurStyle.Thick)
@@ -1196,6 +1278,7 @@ export struct PaintCanvasArea {
               len: this.sliderLen()
             })
           }
+          .height(this.sliderCardH())
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
           .backgroundBlurStyle(BlurStyle.Thick)
@@ -1231,6 +1314,46 @@ export struct PaintCanvasArea {
       .padding({ left: 12 })
         // 避免空白部分遮挡绘图区
       .hitTestBehavior(HitTestMode.Transparent)
+      }
+      // 外层 Stack 是 Start 对齐：绝对定位到画布区右上角（对齐 dump 的悬浮工具栏）。
+      if (paint.blurClearMode && this.areaW > 0) {
+        Row({ space: 12 }) {
+          Row({ space: 0 }) {
+            Button() {
+              Text('+').fontSize(20).fontColor(paint.blurClearSubtract ? '#1B1B1B' : '#0067C0')
+            }
+            .width(40)
+            .height(36)
+            .onClick(() => {
+              paint.blurClearSubtract = false;
+              Preview.render();
+            })
+            Button() {
+              Text('−').fontSize(20).fontColor(paint.blurClearSubtract ? '#0067C0' : '#1B1B1B')
+            }
+            .width(40)
+            .height(36)
+            .onClick(() => {
+              paint.blurClearSubtract = true;
+              Preview.render();
+            })
+          }
+          .borderRadius(6)
+          .backgroundColor('#F0F0F0')
+          Text('绘制要擦除的区域').fontSize(16).fontColor('#1B1B1B').margin({ left: 2, right: 8 })
+          Button('取消').height(36).onClick(() => this.cancelBlurClear())
+          Button('应用')
+            .height(36)
+            .fontColor(Color.White)
+            .backgroundColor('#0067C0')
+            .onClick(() => this.applyBlurClear())
+        }
+        .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+        .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
+        .borderRadius(10)
+        .shadow({ radius: 10, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
+        .position({ x: Math.max(8, this.areaW - 16 - 420), y: 8 })
+        .zIndex(10)
       }
     }
     .width('100%')
