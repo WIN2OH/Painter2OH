@@ -13,6 +13,7 @@ import { Preview } from '../render/Preview';
 import { SelectionFloat } from './SelectionFloat';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 import { ToolRegistry } from '../tools/ToolRegistry';
+import { BlurClearSession } from '../image/BlurClearSession';
 import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 
 class ChangeSelectionCommand extends PaintCommand {
@@ -55,6 +56,11 @@ export function deselect(): void {
 }
 
 export function switchPaintTool(tool: PaintTool): void {
+  if (paint.blurClearMode && tool !== PaintTool.Eraser) {
+    BlurClearSession.cancel();
+    paint.blurClearMode = false;
+    paint.blurClearSubtract = false;
+  }
   if (paint.tool === PaintTool.Select && tool !== PaintTool.Select) {
     deselect();
   }

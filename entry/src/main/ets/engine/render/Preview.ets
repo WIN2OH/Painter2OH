@@ -166,9 +166,11 @@ export class Preview {
       }
       DocumentBitmap.drawLayers(sc, activeIndex + 1, layers.items.length);
       if (BlurClearSession.hasMask()) {
-        BlurClearSession.drawPreview(ctx);
-        sc.imageSmoothingEnabled = false;
+        BlurClearSession.drawMask(ctx);
+        sc.save();
         try {
+          sc.globalAlpha = 0.42;
+          sc.imageSmoothingEnabled = false;
           sc.drawImage(ctx.transferToImageBitmap(), 0, 0, w, h);
         } catch (e) {
           try {
@@ -176,6 +178,8 @@ export class Preview {
             try { sc.drawImage(frame, 0, 0, w, h); } finally { frame.release().catch(() => {}); }
           } catch (e2) {
           }
+        } finally {
+          sc.restore();
         }
       }
     } catch (e) {

@@ -29,6 +29,7 @@ export class BlurClearSession {
   static begin(x: number, y: number): void {
     BlurClearSession.active = new BlurClearStroke(x, y,
       Math.max(4, 8 + paint.eraserSize * 0.48), paint.blurClearSubtract);
+    paint.blurClearHasMask = true;
   }
 
   static move(x: number, y: number): void {
@@ -46,11 +47,16 @@ export class BlurClearSession {
   static cancel(): void {
     BlurClearSession.active = null;
     BlurClearSession.strokes = [];
+    paint.blurClearHasMask = false;
   }
 
-  static drawPreview(ctx: CanvasRenderer): void {
+  /** 加减都使用不透明笔触；预览和应用共用蒙版，透明度只在投屏时设置。 */
+  static drawMask(ctx: CanvasRenderer): void {
     ctx.save();
     try {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#0067C0';
+      ctx.fillStyle = '#0067C0';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       for (const stroke of BlurClearSession.strokes) {
@@ -59,7 +65,6 @@ export class BlurClearSession {
       if (BlurClearSession.active !== null) {
         BlurClearSession.drawStroke(ctx, BlurClearSession.active);
       }
-      ctx.globalCompositeOperation = 'source-over';
     } finally {
       ctx.restore();
     }
@@ -67,8 +72,6 @@ export class BlurClearSession {
 
   private static drawStroke(ctx: CanvasRenderer, stroke: BlurClearStroke): void {
     ctx.globalCompositeOperation = stroke.subtract ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = 'rgba(0, 103, 192, 0.42)';
-    ctx.fillStyle = 'rgba(0, 103, 192, 0.42)';
     ctx.lineWidth = stroke.width;
     ctx.beginPath();
     ctx.moveTo(stroke.points[0], stroke.points[1]);
@@ -102,26 +105,7 @@ export class BlurClearSession {
       const maskCanvas = new OffscreenCanvas(w / d, h / d);
       const maskCtx = maskCanvas.getContext('2d', new RenderingContextSettings(true));
       maskCtx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
-      maskCtx.lineCap = 'round';
-      maskCtx.lineJoin = 'round';
-      for (const stroke of BlurClearSession.strokes) {
-        maskCtx.globalCompositeOperation = stroke.subtract ? 'destination-out' : 'source-over';
-        maskCtx.strokeStyle = '#FFFFFF';
-        maskCtx.fillStyle = '#FFFFFF';
-        maskCtx.lineWidth = stroke.width;
-        maskCtx.beginPath();
-        maskCtx.moveTo(stroke.points[0], stroke.points[1]);
-        for (let i = 2; i + 1 < stroke.points.length; i += 2) {
-          maskCtx.lineTo(stroke.points[i], stroke.points[i + 1]);
-        }
-        if (stroke.points.length <= 2) {
-          maskCtx.arc(stroke.points[0], stroke.points[1], stroke.width / 2, 0, Math.PI * 2);
-          maskCtx.fill();
-        } else {
-          maskCtx.stroke();
-        }
-      }
-      maskCtx.globalCompositeOperation = 'source-over';
+      BlurClearSession.drawMask(maskCtx);
       const mask = maskCtx.getImageData(0, 0, w / d, h / d);
       const result = BlurClearSession.blurRegion(source, mask, w, h);
       history.execute(new BlurClearCommand(result));

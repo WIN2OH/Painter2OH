@@ -83,6 +83,7 @@ export class PaintState {
   /** 橡皮工具的区域模糊替代模式（涂抹蒙版后点应用）。 */
   @Trace blurClearMode: boolean = false;
   @Trace blurClearSubtract: boolean = false;
+  @Trace blurClearHasMask: boolean = false;
   /** 右侧蓝色竖滑条：不透明度 0-100；画笔 / 铅笔 / 橡皮各自独立，形状/文字仍用 opacity */
   @Trace opacity: number = 100;
   @Trace brushOpacity: number = 100;

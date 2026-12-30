@@ -24,6 +24,7 @@ import { TextFrameOverlay } from './TextFrameOverlay';
 import { CANVAS_BG, ACCENT } from './Common';
 import { layers } from '../engine/layers/LayerState';
 import { BlurClearSession } from '../engine/image/BlurClearSession';
+import { PaintButton } from './widgets/PaintButton';
 
 /** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
 const SLIDER_MAX_LEN = 316;
@@ -592,8 +593,6 @@ export struct PaintCanvasArea {
   private applyBlurClear(): void {
     BlurClearSession.apply().then((ok: boolean) => {
       if (ok) {
-        paint.blurClearMode = false;
-        paint.blurClearSubtract = false;
         Preview.clear();
         MainCanvas.refresh();
       } else {
@@ -1229,32 +1228,36 @@ export struct PaintCanvasArea {
               setValue: (v: number): void => {
                 paint.setSizeOfTool(paint.tool, Math.round(v));
               },
-              len: this.sliderLen()
+              len: paint.tool === PaintTool.Eraser ? this.sliderLen() - 34 : this.sliderLen()
             })
             Blank()
-            if (paint.tool === PaintTool.Eraser && !paint.blurClearMode) {
+            if (paint.tool === PaintTool.Eraser) {
               // 原版 magicEraserButton 位于大小卡内部、滑轨下方（28×28，无底色）。
               Button() {
-                Image($r('app.media.paint_eraser_tool')).width(16).height(16)
+                Image($r('app.media.paint_generative_erase')).width(16).height(16)
               }
               .width(28)
               .height(28)
               .margin({ top: 6 })
               .type(ButtonType.Normal)
-              .borderRadius($r('app.float.paint_radius_control'))
               .backgroundColor(paint.blurClearMode ? $r('app.color.fluent_subtle_fill_secondary') : Color.Transparent)
               .border({ width: 1, color: paint.blurClearMode ? ACCENT : Color.Transparent })
+              .clip(true)
+              .borderRadius($r('app.float.paint_radius_control'))
               .stateEffect(true)
               .accessibilityText('生成式清除')
               .onClick(() => {
-                paint.blurClearMode = !paint.blurClearMode;
-                paint.blurClearSubtract = false;
-                BlurClearSession.cancel();
-                Preview.clear();
+                  if (paint.blurClearMode) {
+                    this.cancelBlurClear();
+                  } else {
+                    paint.blurClearMode = true;
+                    paint.blurClearSubtract = false;
+                    BlurClearSession.cancel();
+                    Preview.clear();
+                  }
               })
             }
           }
-          .height(this.sliderCardH())
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
           .backgroundBlurStyle(BlurStyle.Thick)
@@ -1262,7 +1265,8 @@ export struct PaintCanvasArea {
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
         // 不透明度滑条（铅笔/画笔/橡皮——三者各自独立）
-        if (paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush || paint.tool === PaintTool.Eraser) {
+        if ((paint.tool === PaintTool.Pencil || paint.tool === PaintTool.Brush || paint.tool === PaintTool.Eraser)
+          && !(paint.tool === PaintTool.Eraser && paint.blurClearMode)) {
           Column() {
             Image($r('app.media.paint_opacity_icon'))
               .width(16)
@@ -1278,7 +1282,6 @@ export struct PaintCanvasArea {
               len: this.sliderLen()
             })
           }
-          .height(this.sliderCardH())
           .padding({ top: 12, bottom: 14 })
           .backgroundColor($r('app.color.paint_slider_card_bg'))
           .backgroundBlurStyle(BlurStyle.Thick)
@@ -1315,45 +1318,72 @@ export struct PaintCanvasArea {
         // 避免空白部分遮挡绘图区
       .hitTestBehavior(HitTestMode.Transparent)
       }
-      // 外层 Stack 是 Start 对齐：绝对定位到画布区右上角（对齐 dump 的悬浮工具栏）。
+      // 外层 Stack 是 Start 对齐。
       if (paint.blurClearMode && this.areaW > 0) {
-        Row({ space: 12 }) {
-          Row({ space: 0 }) {
-            Button() {
-              Text('+').fontSize(20).fontColor(paint.blurClearSubtract ? '#1B1B1B' : '#0067C0')
+        Flex({direction:FlexDirection.Column}){
+          Flex(){
+            Blank()
+              .hitTestBehavior(HitTestMode.Transparent)
+            Flex({
+              direction:FlexDirection.Row,
+              alignItems:ItemAlign.Center
+            }) {
+              Row({ space: 0 }) {
+                PaintButton({
+                  icon:true,
+                  iconImg:$r('app.media.Paint_Fluent_Icons_Regular_Add_To'),
+                  TabStyle: true,
+                  TabActive: !paint.blurClearSubtract,
+                  TransparentMode:paint.blurClearSubtract,
+                  weight: 1,
+                  onTap: () => {
+                    paint.blurClearSubtract = false;
+                    Preview.render();
+                  }
+                })
+                PaintButton({
+                  icon:true,
+                  iconImg:$r('app.media.Paint_Fluent_Icons_Regular_Remove_From'),
+                  TabStyle: true,
+                  TabActive: paint.blurClearSubtract,
+                  TransparentMode:!paint.blurClearSubtract,
+                  weight: 1,
+                  onTap: () => {
+                    paint.blurClearSubtract = true;
+                    Preview.render();
+                  }
+                })
+              }
+              .width(100)
+              .borderRadius(4)
+              .borderWidth(1)
+              .borderColor($r('app.color.fluent_control_stroke_secondary'))
+              .backgroundColor($r('app.color.fluent_control_alt_fill_secondary'))
+              Text(paint.blurClearSubtract ? '减少要清除的区域' : '绘制要擦除的区域').fontSize(16).fontColor($r('app.color.paint_text_main')).margin({ left: 2, right: 8 })
+              PaintButton({
+                label:'应用',
+                primary: true,
+                btnWidth:70,
+                disabled: !paint.blurClearHasMask,
+                onTap: () => {
+                  this.applyBlurClear();
+                }
+              })
             }
-            .width(40)
-            .height(36)
-            .onClick(() => {
-              paint.blurClearSubtract = false;
-              Preview.render();
-            })
-            Button() {
-              Text('−').fontSize(20).fontColor(paint.blurClearSubtract ? '#0067C0' : '#1B1B1B')
-            }
-            .width(40)
-            .height(36)
-            .onClick(() => {
-              paint.blurClearSubtract = true;
-              Preview.render();
-            })
+            .width('auto')
+            .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+            .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
+            .borderRadius(10)
+            .shadow({ radius: 10, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
+            .zIndex(10)
+            Blank()
+              .hitTestBehavior(HitTestMode.Transparent)
           }
-          .borderRadius(6)
-          .backgroundColor('#F0F0F0')
-          Text('绘制要擦除的区域').fontSize(16).fontColor('#1B1B1B').margin({ left: 2, right: 8 })
-          Button('取消').height(36).onClick(() => this.cancelBlurClear())
-          Button('应用')
-            .height(36)
-            .fontColor(Color.White)
-            .backgroundColor('#0067C0')
-            .onClick(() => this.applyBlurClear())
+          .hitTestBehavior(HitTestMode.Transparent)
+          Blank()
+            .hitTestBehavior(HitTestMode.Transparent)
         }
-        .padding({ left: 8, right: 8, top: 8, bottom: 8 })
-        .backgroundColor($r('app.color.fluent_solid_bg_tertiary'))
-        .borderRadius(10)
-        .shadow({ radius: 10, color: $r('app.color.paint_popup_shadow'), offsetY: 3 })
-        .position({ x: Math.max(8, this.areaW - 16 - 420), y: 8 })
-        .zIndex(10)
+        .hitTestBehavior(HitTestMode.Transparent)
       }
     }
     .width('100%')

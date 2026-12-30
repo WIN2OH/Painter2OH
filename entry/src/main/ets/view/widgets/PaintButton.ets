@@ -1,3 +1,5 @@
+import { TEXT_MAIN } from '../Common';
+
 /**
  * 对话框按钮（可复用），外观对齐 WinUI 3 Button / ContentDialog：
  *   - 标准按钮：填充 `#B3FFFFFF`（ControlFillColorDefault）+ 1px `#29000000` 描边，文字 `#E4000000`；
@@ -8,11 +10,14 @@
  * 数据来源：UI_Dump\按钮*.txt（标准按钮 #B3FFFFFF / 1px 渐变描边 / 14 号 / Padding 11,5,11,6）、
  *           UI_Dump\图像属性.txt（确定 PrimaryButton 244×32 #0067C0、取消 CloseButton 244×32、默认按钮 98×32）。
  */
-import { TEXT_MAIN } from '../Common';
-
 @ComponentV2
 export struct PaintButton {
-  @Param label: string = '';
+  @Param label: string | ResourceStr = '';
+  @Param icon: boolean = false;
+  @Param iconImg: ResourceStr | undefined = undefined;
+  @Param TabStyle: boolean = false;;
+  @Param TabActive: boolean = false;
+  @Param TransparentMode: boolean = false;
   /** true = 强调色主按钮 */
   @Param primary: boolean = false;
   @Param disabled: boolean = false;
@@ -59,11 +64,30 @@ export struct PaintButton {
 
   build() {
     Row() {
-      Text(this.label)
-        .fontSize(this.labelSize)
-        .fontColor(this.pickText())
-        .maxLines(1)
-        .textAlign(TextAlign.Center)
+      Stack(){
+        if (this.icon) {
+          Image(this.iconImg)
+            .objectFit(ImageFit.Contain)
+            .draggable(false)
+            .padding(4)
+        }
+        Text(this.label)
+          .fontSize(this.labelSize)
+          .fontColor(this.pickText())
+          .maxLines(1)
+          .textAlign(TextAlign.Center)
+          .visibility(this.label !== '' ? Visibility.Visible : Visibility.None)
+        if (this.TabStyle){
+          Rect()
+            .width(20)
+            .height(4)
+            .radius(2)
+            .clip(true)
+            .fill(this.TabActive ? $r('app.color.paint_accent') : Color.Transparent)
+        }
+
+      }
+      .align(Alignment.Bottom)
     }
     .width(this.btnWidth)
     .layoutWeight(this.weight)
@@ -72,8 +96,8 @@ export struct PaintButton {
     .alignItems(VerticalAlign.Center)
     .padding({ left: 11, right: 11 })
     .borderRadius($r('app.float.paint_radius_control'))
-    .backgroundColor(this.pickBg())
-    .border({ width: 1, color: this.pickBorder() })
+    .backgroundColor(this.TransparentMode ? Color.Transparent : this.pickBg())
+    .border({ width: 1, color: this.TransparentMode ? Color.Transparent : this.pickBorder() })
     .hoverEffect(HoverEffect.None)
     .enabled(!this.disabled)
     .onHover((h: boolean) => {
