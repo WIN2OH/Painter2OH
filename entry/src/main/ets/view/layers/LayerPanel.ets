@@ -139,6 +139,7 @@ struct LayerRow {
           LayerChecker()
           if (this.layer.thumb !== null) {
             Image(this.layer.thumb)
+              .draggable(false)
               .objectFit(ImageFit.Contain)
               .width('100%')
               .height('100%')
