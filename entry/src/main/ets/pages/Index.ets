@@ -82,9 +82,8 @@ struct Index {
             this.commandBottom = Number(area.position.y) + Number(area.height);
           })
           .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
-          if (!paint.ribbonAutoHide) {
+          if (!paint.ribbonAutoHide && !paint.settingsOpen) {
             PaintRibbon()
-              .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
           }
         }
         // 画布区：右侧停靠栏（图层 / 缩略图）单独占位，画布收缩、滚动条留在栏左侧

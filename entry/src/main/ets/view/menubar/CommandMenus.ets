@@ -207,6 +207,11 @@ struct ZoomRow {
 export struct ViewMenuContent {
   @Param onAction: () => void = () => {};
 
+  private chooseRibbonMode(autoHide: boolean): void {
+    this.onAction();
+    paint.setRibbonAutoHide(autoHide);
+  }
+
   build() {
     Column() {
       ZoomRow({ onAction: () => this.onAction() })
@@ -220,8 +225,8 @@ export struct ViewMenuContent {
           this.onAction();
         }
       })
-      MenuCheckRow({ label: '始终显示工具栏', disabled: true })
-      MenuCheckRow({ label: '自动隐藏工具栏', disabled: true })
+      MenuCheckRow({ label: '始终显示工具栏', checked: !paint.ribbonAutoHide, onTap: () => this.chooseRibbonMode(false) })
+      MenuCheckRow({ label: '自动隐藏工具栏', checked: paint.ribbonAutoHide, onTap: () => this.chooseRibbonMode(true) })
       MenuCheckRow({
         label: '全屏',
         shortcut: 'F11',
