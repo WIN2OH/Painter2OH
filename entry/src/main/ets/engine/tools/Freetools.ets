@@ -101,11 +101,10 @@ export class ShapeTool extends ToolHandler {
     s.shape = PaintShape.Polygon;
     s.color = paint.primaryColor(secondary);
     s.alpha = paint.opacity / 100;
-    s.outlineWidth = paint.shapeOutlineWidth;
+    s.outlineMode = paint.shapeOutlineMode;
     s.width = paint.shapeOutlineWidth;
     s.fillMode = paint.shapeFillMode;
     s.fillColor = paint.secondaryColor(secondary);
-    s.fillSize = paint.shapeFillSize;
     s.x0 = x;
     s.y0 = y;
     s.x1 = x;
@@ -204,11 +203,10 @@ export class ShapeTool extends ToolHandler {
     // 轮廓/文字用主色（左键=活动色 / 右键=另一个颜色），填充用互补的副色
     s.color = paint.primaryColor(ev.secondary);
     s.alpha = paint.opacity / 100;
-    s.outlineWidth = paint.shapeOutlineWidth;
+    s.outlineMode = paint.shapeOutlineMode;
     s.width = paint.shapeOutlineWidth;
     s.fillMode = paint.shapeFillMode;
     s.fillColor = paint.secondaryColor(ev.secondary);
-    s.fillSize = paint.shapeFillSize;
     s.x0 = ev.x;
     s.y0 = ev.y;
     s.x1 = ev.x;

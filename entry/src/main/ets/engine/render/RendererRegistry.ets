@@ -4,7 +4,8 @@
  * render() 惰性注册内置渲染器（避免模块顶层交叉求值）。
  */
 import { StrokeItem } from '../../model/StrokeItem';
-import { BrushKind, PaintShape } from '../../model/PaintModel';
+import { PaintShape } from '../../model/PaintModel';
+import { ShapePaint } from './ShapePaint';
 import { BrushStrokes } from './BrushStrokes';
 import { ShapeGeometry } from './ShapeGeometry';
 import { screenDensity } from './DocumentBitmap';
@@ -63,7 +64,7 @@ export class StrokeRenderers {
       StrokeRenderers.pixelStrokeSquare(ctx, s);
     });
 
-    // 形状（原版语义：轮廓=描边宽 outlineWidth，填充=fillMode 用 fillColor，大小=纹理笔触 fillSize）
+    // 形状的描边和填充共用原始路径，纹理不修改路径。
     StrokeRenderers.register('shape', (ctx, s) => {
       let bx0 = Math.min(s.x0, s.x1);
       let by0 = Math.min(s.y0, s.y1);
@@ -97,29 +98,7 @@ export class StrokeRenderers {
       } else {
         closed = ShapeGeometry.buildPath(ctx, s.shape, s.x0, s.y0, s.x1, s.y1);
       }
-      // 填充（closed 形状才有；纹理填充 = clip 后沿水平扫描线用对应笔刷铺满）
-      if (closed && s.fillMode !== 'none') {
-        if (s.fillMode === 'solid' || s.fillMode === 'oilbrush') {
-          ctx.globalAlpha = s.alpha;
-          ctx.fillStyle = s.fillColor;
-          ctx.fill();
-        } else {
-          ctx.save();
-          ctx.clip();
-          StrokeRenderers.textureFill(ctx, s);
-          ctx.restore();
-        }
-      }
-      // 描边（outlineWidth=0 无轮廓）
-      if (s.outlineWidth > 0) {
-        ctx.globalAlpha = s.alpha;
-        ctx.lineWidth = s.outlineWidth;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = s.color;
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
+      ShapePaint.draw(ctx, s, closed);
       if (rotated) {
         ctx.restore();
       }
@@ -188,34 +167,6 @@ export class StrokeRenderers {
       }
       ctx.globalAlpha = 1;
     });
-  }
-
-  /** 纹理填充：clip 已生效，在包围盒内沿水平扫描线用笔刷渲染器铺满（复用笔刷引擎） */
-  static textureFill(ctx: CanvasRenderer, s: StrokeItem): void {
-    let kind = BrushKind.Crayon;
-    if (s.fillMode === 'marker') {
-      kind = BrushKind.Marker;
-    } else if (s.fillMode === 'brush') {
-      kind = BrushKind.Round;
-    } else if (s.fillMode === 'watercolor') {
-      kind = BrushKind.Watercolor;
-    }
-    const left = Math.min(s.x0, s.x1);
-    const right = Math.max(s.x0, s.x1);
-    const top = Math.min(s.y0, s.y1);
-    const bottom = Math.max(s.y0, s.y1);
-    const step = Math.max(1.5, s.fillSize * 0.7);
-    for (let y = top; y <= bottom + step; y += step) {
-      const line = new StrokeItem();
-      line.kind = 'pencil';
-      line.style = 'brush';
-      line.brushKind = kind;
-      line.color = s.fillColor;
-      line.alpha = s.alpha;
-      line.width = s.fillSize;
-      line.pts.push(left, y, right, y);
-      StrokeRenderers.render(ctx, line);
-    }
   }
 
   /** 单路径描边（平滑笔刷骨架；铅笔已改硬像素路径 pixelStroke） */

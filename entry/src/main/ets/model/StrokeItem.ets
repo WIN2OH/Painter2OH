@@ -23,14 +23,11 @@ export class StrokeItem {
   brushKind: BrushKind = BrushKind.Round;
   isShape: boolean = false;
   isFill: boolean = false;
-  /** 形状填充模式：'none' 无填充 | 'solid' 纯色 | 'crayon' | 'marker' | 'oilbrush' | 'brush' | 'watercolor' 纹理 */
+  /** 形状样式随笔画保存，重放不读取当前工具栏。 */
+  outlineMode: string = 'solid';
   fillMode: string = 'none';
-  /** 形状描边宽（0=无轮廓） */
-  outlineWidth: number = 3;
   /** 形状填充色（颜色2） */
   fillColor: string = '#FFFFFF';
-  /** 纹理填充笔触宽 */
-  fillSize: number = 3;
   shape: PaintShape = PaintShape.Line;
   x0: number = 0;
   y0: number = 0;

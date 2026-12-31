@@ -52,10 +52,9 @@ export class ShapeEditSession {
     item.color = this.outlineSlot === 2 ? paint.color2 : paint.color1;
     item.fillColor = this.fillSlot === 2 ? paint.color2 : paint.color1;
     item.alpha = paint.opacity / 100;
-    item.outlineWidth = paint.shapeOutlineWidth;
+    item.outlineMode = paint.shapeOutlineMode;
     item.width = paint.shapeOutlineWidth;
     item.fillMode = paint.shapeFillMode;
-    item.fillSize = paint.shapeFillSize;
     Preview.render();
   }
 

@@ -140,12 +140,10 @@ export class PaintState {
   @Trace canvasH: number = DEFAULT_CANVAS_H;
   @Trace maximized: boolean = false;
   @Trace title: string = '无标题 - 画图';
-  /** 形状轮廓宽度：0=无轮廓 | 1 | 3 | 5 | 8（原版 Outline 下拉） */
+  /** 描边样式、线宽和填充样式独立，隐藏边框时保留线宽。 */
+  @Trace shapeOutlineMode: string = 'solid';
   @Trace shapeOutlineWidth: number = 3;
-  /** 形状填充模式：'none' 无填充 | 'solid' 纯色 | 'crayon' 蜡笔 | 'marker' 记号笔 | 'oilbrush' 油漆桶 | 'brush' 普通画笔 | 'watercolor' 水彩（原版 Fill 下拉，用颜色2） */
   @Trace shapeFillMode: string = 'none';
-  /** 形状纹理填充笔触宽度：1 | 3 | 5 | 8（原版 Size 下拉，仅纹理填充生效） */
-  @Trace shapeFillSize: number = 3;
   /** 查看菜单开关：状态栏显示 */
   @Trace showStatusBar: boolean = true;
   /** 查看菜单开关：缩略图面板（右下角浮动卡片，显示整幅文档缩览 + 当前视口矩形，点击导航） */
@@ -176,6 +174,8 @@ export class PaintState {
   @Trace editColorsOpen: boolean = false;
   /** 设置页面开关（命令栏齿轮） */
   @Trace settingsOpen: boolean = false;
+  /** 命令栏「最近更新」介绍页开关。 */
+  @Trace recentUpdatesOpen: boolean = false;
   /** 编辑颜色对话框的目标：'colors'=颜色1/颜色2（默认） | 'background'=图层背景色（不改动画笔颜色） */
   @Trace editColorsTarget: string = 'colors';
   /** 自定义颜色（编辑颜色对话框「自定义颜色」区，固定 24 槽；空串=空槽） */
@@ -654,29 +654,7 @@ export const BRUSH_ITEMS: BrushItem[] = [
   new BrushItem(BrushKind.Watercolor, $r('app.media.paint_water_color_icon'), '水彩画笔')
 ];
 
-/** 形状轮廓下拉项（原版 Outline：无轮廓/1px/3px/5px/8px） */
-export const SHAPE_OUTLINE_WIDTHS: number[] = [0, 1, 3, 5, 8];
-/** 形状填充下拉项（原版 Fill：无填充/纯色/蜡笔/记号笔/油漆桶/普通画笔/水彩） */
-export class ShapeFillItem {
-  mode: string;
-  label: string;
-
-  constructor(mode: string, label: string) {
-    this.mode = mode;
-    this.label = label;
-  }
-}
-export const SHAPE_FILL_ITEMS: ShapeFillItem[] = [
-  new ShapeFillItem('none', '无填充'),
-  new ShapeFillItem('solid', '纯色'),
-  new ShapeFillItem('crayon', '蜡笔'),
-  new ShapeFillItem('marker', '记号笔'),
-  new ShapeFillItem('oilbrush', '油漆桶'),
-  new ShapeFillItem('brush', '普通画笔'),
-  new ShapeFillItem('watercolor', '水彩')
-];
-/** 形状大小下拉项（原版 Size：1px/3px/5px/8px，纹理填充笔触宽） */
-export const SHAPE_FILL_SIZES: number[] = [1, 3, 5, 8];
+export const SHAPE_OUTLINE_WIDTHS: number[] = [1, 3, 5, 8];
 
 /** 字号下拉项（原版字号 ComboBox） */
 export const FONT_SIZES: number[] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72, 96, 128, 172, 256];

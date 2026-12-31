@@ -3,12 +3,12 @@
  * 折叠(L2+) = 单个下拉项，浮层内容与展开态整组一致（对齐原版折叠组浮层：形状网格与三个下拉
  * 一起收进浮层，不显示组名，选定形状 / 改完设置后自动收起；三个下拉在浮层内为二级弹层）。
  */
-import { paint, PaintTool, ShapeItem, SHAPE_ROWS, ShapeFillItem, SHAPE_FILL_ITEMS, SHAPE_OUTLINE_WIDTHS, SHAPE_FILL_SIZES } from '../../../model/PaintModel';
+import { paint, PaintTool, ShapeItem, SHAPE_ROWS, SHAPE_OUTLINE_WIDTHS } from '../../../model/PaintModel';
 import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
 import { shapeTool } from '../../../engine/tools/AllTools';
 import { IconButton, CompactDropButton, DropButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
-import { OutlineFlyoutRow, FillFlyoutRow, SizeFlyoutRow } from './ShapesFlyout';
+import { ShapeStyleMenu, SizeFlyoutRow } from './ShapesFlyout';
 
 /** 形状网格宽度（7 列 × 26 + 6 × 1 间距 + 左右各 1px 描边 = 190） */
 const SHAPE_GRID_W: number = 190;
@@ -53,53 +53,40 @@ struct ShapesGroupBody {
 
   @Builder
   private outlineFlyoutContent() {
-    Column({ space: 0 }) {
-      ForEach(SHAPE_OUTLINE_WIDTHS, (w: number) => {
-        OutlineFlyoutRow({
-          lineWidth: w,
-          selected: paint.shapeOutlineWidth === w,
-          onPick: (picked: number): void => {
-            paint.shapeOutlineWidth = picked;
-            shapeTool.edit.applyStyle();
-            this.outlinePopup = false;
-            this.closeAfter();
-          }
-        })
-      }, (w: number) => 'ow' + w.toString())
-    }
-    .width(241)
-    .padding({ top: 2, bottom: 2 })
+    ShapeStyleMenu({
+      isOutline: true,
+      currentMode: paint.shapeOutlineMode,
+      onPick: (mode: string): void => {
+        paint.shapeOutlineMode = mode;
+        shapeTool.edit.applyStyle();
+        this.outlinePopup = false;
+        this.closeAfter();
+      }
+    })
   }
 
   @Builder
   private fillFlyoutContent() {
-    Column({ space: 0 }) {
-      ForEach(SHAPE_FILL_ITEMS, (it: ShapeFillItem) => {
-        FillFlyoutRow({
-          item: it,
-          selected: paint.shapeFillMode === it.mode,
-          onPick: (mode: string): void => {
-            paint.shapeFillMode = mode;
-            shapeTool.edit.applyStyle();
-            this.fillPopup = false;
-            this.closeAfter();
-          }
-        })
-      }, (it: ShapeFillItem) => it.mode)
-    }
-    .width(241)
-    .padding({ top: 2, bottom: 2 })
+    ShapeStyleMenu({
+      currentMode: paint.shapeFillMode,
+      onPick: (mode: string): void => {
+        paint.shapeFillMode = mode;
+        shapeTool.edit.applyStyle();
+        this.fillPopup = false;
+        this.closeAfter();
+      }
+    })
   }
 
   @Builder
   private sizeFlyoutContent() {
     Column({ space: 0 }) {
-      ForEach(SHAPE_FILL_SIZES, (sz: number) => {
+      ForEach(SHAPE_OUTLINE_WIDTHS, (sz: number) => {
         SizeFlyoutRow({
           strokeSize: sz,
-          selected: paint.shapeFillSize === sz,
+          selected: paint.shapeOutlineWidth === sz,
           onPick: (picked: number): void => {
-            paint.shapeFillSize = picked;
+            paint.shapeOutlineWidth = picked;
             shapeTool.edit.applyStyle();
             this.sizePopup = false;
             this.closeAfter();
@@ -160,6 +147,7 @@ struct ShapesGroupBody {
             builder: this.outlineFlyoutContent,
             placement: Placement.Bottom,
             popupColor: $r('app.color.paint_surface_white'),
+            radius: $r('app.float.paint_radius_card'),
             enableArrow: false,
             autoCancel: true,
             onStateChange: (e: PopupStateChangeParam) => {
@@ -180,6 +168,7 @@ struct ShapesGroupBody {
             builder: this.fillFlyoutContent,
             placement: Placement.Bottom,
             popupColor: $r('app.color.paint_surface_white'),
+            radius: $r('app.float.paint_radius_card'),
             enableArrow: false,
             autoCancel: true,
             onStateChange: (e: PopupStateChangeParam) => {

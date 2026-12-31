@@ -18,6 +18,7 @@ import { EditColorsDialog } from '../view/EditColorsDialog';
 import { SaveChangesDialog } from '../view/SaveChangesDialog';
 import { ThumbnailPanel, thumbnailCardWidth } from '../view/ThumbnailPanel';
 import { SettingsPage } from '../view/SettingsPage';
+import { RecentUpdatesPage } from '../view/RecentUpdatesPage';
 import { LayerPanel } from '../view/layers/LayerPanel';
 import { layers } from '../engine/layers/LayerState';
 import { paint, PaintTool } from '../model/PaintModel';
@@ -39,6 +40,7 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (paint.recentUpdatesOpen) { paint.recentUpdatesOpen = false; return true; }
     if (paint.ribbonFloating) { paint.ribbonFloating = false; return true; }
     if (!paint.settingsOpen) { return false; }
     paint.settingsOpen = false;
@@ -205,6 +207,10 @@ struct Index {
             SettingsPage({ onBack: (): void => { paint.settingsOpen = false; } })
           }.width('100%').layoutWeight(1)
         }.width('100%').height('100%').backgroundColor(Color.Transparent)
+      }
+
+      if (paint.recentUpdatesOpen) {
+        RecentUpdatesPage()
       }
 
       // 保存提示对话框（退出/新建/打开前，有未保存修改时；通过后执行待办动作）
