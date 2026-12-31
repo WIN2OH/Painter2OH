@@ -69,6 +69,18 @@ export function switchPaintTool(tool: PaintTool): void {
   paint.setTool(tool);
 }
 
+/** 橡皮与 Copilot 共用入口，重复进入保留尚未应用的蒙版。 */
+export function enterBlurClear(): void {
+  if (paint.tool !== PaintTool.Eraser) {
+    switchPaintTool(PaintTool.Eraser);
+  }
+  if (paint.blurClearMode) { return; }
+  paint.blurClearMode = true;
+  paint.blurClearSubtract = false;
+  BlurClearSession.cancel();
+  Preview.clear();
+}
+
 /** 工具栏与快捷键使用同一入口，未落地的变换先入栈再撤销。 */
 export function stepEditHistory(redo: boolean): void {
   settleSelection();

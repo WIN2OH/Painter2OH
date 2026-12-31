@@ -14,7 +14,7 @@ import { DocumentBitmap } from '../engine/render/DocumentBitmap';
 import { MainCanvas } from '../engine/render/MainCanvas';
 import { SelectionFloat } from '../engine/selection/SelectionFloat';
 import { SelectionMask, SelectionSnapshot } from '../engine/selection/SelectionMask';
-import { deselect } from '../engine/selection/SelectionCommands';
+import { deselect, enterBlurClear } from '../engine/selection/SelectionCommands';
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
 import { replayLayers } from '../engine/layers/LayerReplay';
 import { VSlider } from './widgets/VSlider';
@@ -935,7 +935,7 @@ export struct PaintCanvasArea {
             ToolRegistry.current().onUp(this.logical(e.x, e.y, true));
           }
         })
-        // priorityGesture：画布拖拽优先于外层 Scroll 滚动（垂直拖拽曾被 Scroll 抢走导致画不出）
+        // 画布内拖拽交给绘图工具，外侧控制柄由视口 onTouch 处理。
         .priorityGesture(
           PanGesture({ fingers: 1, direction: PanDirection.All, distance: 1 })
             .onActionStart((e: GestureEvent) => {
@@ -1090,6 +1090,8 @@ export struct PaintCanvasArea {
       // 原生滚动条关闭，由自定义滚动条驱动同一 Scroller（原版为 12vp 经典滚动条）
       .scrollBar(BarState.Off)
       .scrollable(ScrollDirection.FREE)
+      // 保留双轴 Scroller，禁用容器自身滚动，避免抢走外侧控制柄的拖拽。
+      .enableScrollInteraction(false)
       .align(Alignment.Center)
       .edgeEffect(EdgeEffect.None)
       .onDidScroll(() => this.syncOffset())
@@ -1250,10 +1252,7 @@ export struct PaintCanvasArea {
                   if (paint.blurClearMode) {
                     this.cancelBlurClear();
                   } else {
-                    paint.blurClearMode = true;
-                    paint.blurClearSubtract = false;
-                    BlurClearSession.cancel();
-                    Preview.clear();
+                    enterBlurClear();
                   }
               })
             }
