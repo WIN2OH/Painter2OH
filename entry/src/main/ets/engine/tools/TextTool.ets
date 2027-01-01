@@ -5,7 +5,8 @@
  * 编辑中文字由预览层实时渲染（refreshTextPreview，与提交渲染器同一路径，
  * 保证编辑态与提交态字号/位置/对齐逐像素一致——TextArea 仅承载输入与光标）。
  */
-import { paint, PaintState } from '../../model/PaintModel';
+import { TEXT_BOX_MIN_W, TEXT_BOX_MIN_H } from '../../model/TextDefaults';
+import { paint } from '../../model/PaintModel';
 import { StrokeItem } from '../../model/StrokeItem';
 import { ToolEvent, ToolHandler } from './ToolRegistry';
 import { StrokeCommand } from '../commands/StrokeCommands';
@@ -154,8 +155,8 @@ export class TextBoxDrag {
     }
     const dx = Math.round(ev.x - this.start.x);
     const dy = Math.round(ev.y - this.start.y);
-    const minW = Math.min(paint.canvasW, PaintState.TEXT_BOX_MIN_W);
-    const minH = Math.max(PaintState.TEXT_BOX_MIN_H, paint.fontSize * 1.25 + 12);
+    const minW = Math.min(paint.canvasW, TEXT_BOX_MIN_W);
+    const minH = Math.max(TEXT_BOX_MIN_H, paint.fontSize * 1.25 + 12);
     const right = this.x + this.w;
     const bottom = this.y + this.h;
     if (this.col === 0) {
@@ -234,7 +235,7 @@ export function refreshTextPreview(): void {
     return;
   }
   const item = buildEditingItem();
-  paint.textBoxH = Math.max(PaintState.TEXT_BOX_MIN_H, paint.textBoxMinH,
+  paint.textBoxH = Math.max(TEXT_BOX_MIN_H, paint.textBoxMinH,
     item.text.split('\n').length * item.fontSize * 1.25 + 12);
   item.boxH = paint.textBoxH;
   ToolSession.preview = item;

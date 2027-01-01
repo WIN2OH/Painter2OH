@@ -11,7 +11,7 @@
  */
 import { Context } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
-import { DEFAULT_CANVAS_W, DEFAULT_CANVAS_H } from '../../model/PaintModel';
+import { DEFAULT_CANVAS_W, DEFAULT_CANVAS_H } from '../../model/CanvasDefaults';
 
 /** preferences 实例名 */
 const STORE_NAME: string = 'paint_settings';

@@ -93,7 +93,7 @@ export class Preview {
     const z = paint.zoom / 100;
     sc.setTransform(1, 0, 0, 1, 0, 0);
     sc.clearRect(0, 0, paint.canvasW * z, paint.canvasH * z);
-    if (Preview.lasso !== null && paint.selDrafting) {
+    if (Preview.lasso !== null && paint.selection.drafting) {
       if (Preview.replacesMain) {
         Preview.replacesMain = false;
         MainCanvas.refresh();

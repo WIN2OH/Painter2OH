@@ -4,7 +4,7 @@ import { DocumentBitmap } from '../render/DocumentBitmap';
 import { paint } from '../../model/PaintModel';
 import { commitEditingText } from './TextTool';
 import { ToolRegistry } from './ToolRegistry';
-import { PaintTool } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
 import { ShapeTool } from './Freetools';
 
 /** Finish edits that still live in previews before changing the active layer. */

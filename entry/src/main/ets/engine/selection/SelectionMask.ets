@@ -7,11 +7,13 @@
  *   以免重放时受「当前选区已改变」影响（撤销/重做必须按当时的选区语义还原）；
  * - `buildPath` 只构建文档坐标路径，是否 clip / fill 由调用方决定。
  */
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
+import { SelectionGeometry } from '../../model/SelectionState';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 
 /** 选区几何快照（命令保存用；与 PaintState 实时状态解耦） */
-export class SelectionSnapshot {
+export class SelectionSnapshot implements SelectionGeometry {
   x: number = 0;
   y: number = 0;
   w: number = 0;
@@ -36,11 +38,11 @@ export class SelectionSnapshot {
   }
 
   static capture(): SelectionSnapshot {
-    if (!paint.selectionActive) {
+    if (!paint.selection.active) {
       return new SelectionSnapshot(0, 0, 0, 0, [], false);
     }
-    return new SelectionSnapshot(paint.selX, paint.selY, paint.selW, paint.selH,
-      paint.selPath.slice(), paint.selRaster, paint.selRowOffsets.slice(), paint.selRuns.slice());
+    return new SelectionSnapshot(paint.selection.x, paint.selection.y, paint.selection.w, paint.selection.h,
+      paint.selection.path.slice(), paint.selection.raster, paint.selection.rowOffsets.slice(), paint.selection.runs.slice());
   }
 
   /** 将当前普通选区转换成画布内的实际补集（不改变原选区或历史快照）。 */
@@ -209,24 +211,10 @@ export class SelectionSnapshot {
   }
 
   restore(): void {
-    paint.selDrafting = false;
-    paint.selMoving = false;
-    if (this.w <= 0 || this.h <= 0) {
-      paint.clearSelection();
-      return;
+    if (this.w > 0 && this.h > 0) {
+      paint.setTool(PaintTool.Select);
     }
-    paint.setTool(PaintTool.Select);
-    paint.selectionMode = !this.raster && this.path.length >= 6 ? 1 : 0;
-    paint.selX = this.x;
-    paint.selY = this.y;
-    paint.selW = this.w;
-    paint.selH = this.h;
-    paint.selPath = this.raster ? [] : this.path.slice();
-    paint.selRaster = this.raster;
-    paint.selRowOffsets = this.rowOffsets.slice();
-    paint.selRuns = this.runs.slice();
-    paint.selectionActive = true;
-    paint.selMaskVersion++;
+    paint.selection.restoreGeometry(this);
   }
 
   /** 文档整数像素是否落在本快照语义的选区内 */
@@ -238,7 +226,7 @@ export class SelectionSnapshot {
 export class SelectionMask {
   /** 当前是否有活动选区 */
   static active(): boolean {
-    return paint.selectionActive && paint.selW > 0 && paint.selH > 0;
+    return paint.selection.active && paint.selection.w > 0 && paint.selection.h > 0;
   }
 
   /** 实时选区判定（文档整数像素；无选区 = false） */

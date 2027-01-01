@@ -28,7 +28,7 @@ class LayerLayout {
     layers.background = this.background;
     layers.backgroundVisible = this.backgroundVisible;
     DocumentBitmap.bind(layers.activeId);
-    paint.clearSelection();
+    paint.selection.clearSelection();
   }
 }
 

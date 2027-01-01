@@ -3,7 +3,9 @@
  * 折叠(L2+) = 单个下拉项，浮层内容与展开态整组一致（对齐原版折叠组浮层：形状网格与三个下拉
  * 一起收进浮层，不显示组名，选定形状 / 改完设置后自动收起；三个下拉在浮层内为二级弹层）。
  */
-import { paint, PaintTool, ShapeItem, SHAPE_ROWS, SHAPE_OUTLINE_WIDTHS } from '../../../model/PaintModel';
+import { paint } from '../../../model/PaintModel';
+import { PaintTool } from '../../../model/PaintTypes';
+import { ShapeItem, SHAPE_ROWS, SHAPE_OUTLINE_WIDTHS } from '../../../model/ShapeCatalog';
 import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
 import { shapeTool } from '../../../engine/tools/AllTools';
 import { IconButton, CompactDropButton, DropButton, GroupCaption } from '../../Common';

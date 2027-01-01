@@ -3,69 +3,15 @@
  */
 import { CanvasSizeStore, StoreContext } from '../engine/persist/CanvasSizeStore';
 import { RibbonStore } from '../engine/persist/RibbonStore';
-
-export enum PaintTool {
-  Select = 0,
-  Crop,
-  Rotate,
-  Resize,
-  Pencil,
-  Fill,
-  Text,
-  Eraser,
-  Picker,
-  Magnifier,
-  Brush,
-  Shape
-}
-
-export enum BrushKind {
-  Round = 0,
-  NaturalPencil,
-  Oil,
-  Crayon,
-  Marker,
-  CalligraphyBrush,
-  CalligraphyPen,
-  Airbrush,
-  Watercolor
-}
-
-export enum PaintShape {
-  Line = 0,
-  Curve,
-  Oval,
-  Rect,
-  RRect,
-  Polygon,
-  Triangle,
-  RTriangle,
-  Diamond,
-  Pentagon,
-  Hexagon,
-  ArrowR,
-  ArrowL,
-  ArrowU,
-  ArrowD,
-  Star4,
-  Star5,
-  Star6,
-  CalloutRRect,
-  CalloutOval,
-  Cloud,
-  Heart,
-  Lightning
-}
-
-/** 新文档默认画布尺寸（像素） */
-export const DEFAULT_CANVAS_W: number = 1152;
-export const DEFAULT_CANVAS_H: number = 648;
-/** 文字框默认宽（逻辑 px）。 */
-export const TEXT_BOX_W: number = 240;
+import { PaintTool, BrushKind, PaintShape } from './PaintTypes';
+import { DEFAULT_CANVAS_W, DEFAULT_CANVAS_H } from './CanvasDefaults';
+import { TEXT_BOX_W, TEXT_BOX_MIN_H } from './TextDefaults';
+import { PALETTE_ROW3 } from './ColorPalette';
+import { SelectionState, SelectionCanvasBounds } from './SelectionState';
 
 /** 全局应用状态（V2 可观察单例） */
 @ObservedV2
-export class PaintState {
+export class PaintState implements SelectionCanvasBounds {
   @Trace tool: PaintTool = PaintTool.Brush;
   @Trace shape: PaintShape = PaintShape.Line;
   @Trace brushKind: BrushKind = BrushKind.Round;
@@ -185,7 +131,7 @@ export class PaintState {
   /** 自定义颜色（编辑颜色对话框「自定义颜色」区，固定 24 槽；空串=空槽） */
   @Trace customColors: string[] = [];
   /** 调色板最下方一行（10 槽）：编辑颜色对话框添加的颜色会出现在这里，满后从最左边覆盖 */
-  @Trace customPalette: string[] = ['', '', '', '', '', '', '', '', '', ''];
+  @Trace customPalette: string[] = PALETTE_ROW3.slice();
   /** 调色板自定义行下一次覆盖位置（满后从 0 开始循环） */
   @Trace paletteWriteIdx: number = 0;
   /** 主题版本号：系统深浅色切换时 +1，驱动 Canvas(棋盘格/缩略预览等字符串色)重绘 */
@@ -237,15 +183,11 @@ export class PaintState {
   /** 背景填充（色块用颜色2） */
   @Trace textBgFill: boolean = false;
 
-  /** 文字框最小宽高（逻辑 px，拖动手柄的下限） */
-  static readonly TEXT_BOX_MIN_W: number = 48;
-  static readonly TEXT_BOX_MIN_H: number = 24;
-
   /** 新建时保留落点，靠近右下角则为最小编辑区域留出空间。 */
   resetTextBox(): void {
     this.textBoxMinH = 0;
     this.textRotation = 0;
-    this.textBoxH = Math.max(PaintState.TEXT_BOX_MIN_H, this.fontSize * 1.25 + 12);
+    this.textBoxH = Math.max(TEXT_BOX_MIN_H, this.fontSize * 1.25 + 12);
     // 与选区一致：文字框允许越出画布，不在创建时钳到画布内。
     this.textBoxW = TEXT_BOX_W;
   }
@@ -283,172 +225,8 @@ export class PaintState {
     this.mouseOnCanvas = false;
   }
 
-  /** 矩形选区（画布像素坐标）；selectionActive=false 表示无选区。宽度/高度为 0 时也视为无选区 */
-  @Trace selectionActive: boolean = false;
-  /** 正在拖拽创建新选区：此时只画虚线框，不显示句柄/旋转按钮（松开后才显示） */
-  @Trace selDrafting: boolean = false;
-  /** 正在拖动/缩放/旋转选区内容：同样暂时隐藏句柄（@Trace 才能驱动覆盖层刷新） */
-  @Trace selMoving: boolean = false;
-  @Trace selX: number = 0;
-  @Trace selY: number = 0;
-  @Trace selW: number = 0;
-  @Trace selH: number = 0;
-  /**
-   * 选择方式：0 = 矩形，1 = 自由格式（套索）。
-   * 自由格式时 `selPath` 保存多边形顶点（扁平 x,y，文档坐标）；矩形时为空数组。
-   */
-  @Trace selectionMode: number = 0;
-  @Trace selPath: number[] = [];
-  /** 反向选择生成的实际补集：每行若干 [left,right) 区间（本地坐标）。 */
-  @Trace selRaster: boolean = false;
-  @Trace selRowOffsets: number[] = [];
-  @Trace selRuns: number[] = [];
-  /** 选区几何版本号（几何未变的语义变化如反选也自增，供覆盖层重绘） */
-  @Trace selMaskVersion: number = 0;
-  /** 透明选择（菜单勾选项）：选区内容保留透明背景；当前仅记录状态，透明语义随浮动选区后续实现 */
-  @Trace transparentSelection: boolean = false;
-
-  /** 设置选区（自动 clamp 到画布范围；非法尺寸直接清除选区） */
-  setSelectionRect(x: number, y: number, w: number, h: number): void {
-    const x0 = Math.max(0, Math.min(this.canvasW, Math.floor(Math.min(x, x + w))));
-    const y0 = Math.max(0, Math.min(this.canvasH, Math.floor(Math.min(y, y + h))));
-    const x1 = Math.max(0, Math.min(this.canvasW, Math.ceil(Math.max(x, x + w))));
-    const y1 = Math.max(0, Math.min(this.canvasH, Math.ceil(Math.max(y, y + h))));
-    const ww = x1 - x0;
-    const hh = y1 - y0;
-    if (ww < 2 || hh < 2) {
-      // 拖拽刚开始（尺寸不足）：先置为无选区，但保留 selDrafting（仍在框选中）
-      this.selectionActive = false;
-      this.selW = 0;
-      this.selH = 0;
-      return;
-    }
-    this.selX = x0;
-    this.selY = y0;
-    this.selW = ww;
-    this.selH = hh;
-    this.selPath = [];
-    this.selRaster = false;
-    this.selRowOffsets = [];
-    this.selRuns = [];
-    this.selectionActive = true;
-  }
-
-  /**
-   * 设置自由格式选区：points = 扁平顶点坐标（文档坐标）。
-   * 顶点数不足 3 或包围盒过小时清除选区；包围盒写入 selX/Y/W/H（裁剪到画布内）。
-   */
-  setFreeSelection(points: number[]): void {
-    const n = points.length;
-    if (n < 6) {
-      this.selectionActive = false;
-      this.selW = 0;
-      this.selH = 0;
-      return;
-    }
-    let minX = points[0];
-    let maxX = points[0];
-    let minY = points[1];
-    let maxY = points[1];
-    for (let i = 2; i + 1 < n; i += 2) {
-      if (points[i] < minX) {
-        minX = points[i];
-      }
-      if (points[i] > maxX) {
-        maxX = points[i];
-      }
-      if (points[i + 1] < minY) {
-        minY = points[i + 1];
-      }
-      if (points[i + 1] > maxY) {
-        maxY = points[i + 1];
-      }
-    }
-    const x0 = Math.max(0, Math.min(this.canvasW, Math.floor(minX)));
-    const y0 = Math.max(0, Math.min(this.canvasH, Math.floor(minY)));
-    const x1 = Math.max(0, Math.min(this.canvasW, Math.ceil(maxX)));
-    const y1 = Math.max(0, Math.min(this.canvasH, Math.ceil(maxY)));
-    if (x1 - x0 < 2 || y1 - y0 < 2) {
-      this.selectionActive = false;
-      this.selW = 0;
-      this.selH = 0;
-      return;
-    }
-    // 顶点裁剪到画布（越界部分不参与掩码判定）
-    const clamped: number[] = [];
-    for (let i = 0; i + 1 < n; i += 2) {
-      clamped.push(Math.max(0, Math.min(this.canvasW, points[i])));
-      clamped.push(Math.max(0, Math.min(this.canvasH, points[i + 1])));
-    }
-    this.selX = x0;
-    this.selY = y0;
-    this.selW = x1 - x0;
-    this.selH = y1 - y0;
-    this.selPath = clamped;
-    this.selRaster = false;
-    this.selRowOffsets = [];
-    this.selRuns = [];
-    this.selectionActive = true;
-  }
-
-  /** 移动保留完整几何，允许浮块越界；初次框选仍由 setSelectionRect 限制在画布内。 */
-  moveSelectionTo(x: number, y: number): void {
-    if (!this.selectionActive) {
-      return;
-    }
-    const nx = Math.floor(x);
-    const ny = Math.floor(y);
-    const dx = nx - this.selX;
-    const dy = ny - this.selY;
-    this.selX = nx;
-    this.selY = ny;
-    if (!this.selRaster && this.selPath.length >= 6) {
-      const moved: number[] = [];
-      for (let i = 0; i + 1 < this.selPath.length; i += 2) {
-        moved.push(this.selPath[i] + dx);
-        moved.push(this.selPath[i + 1] + dy);
-      }
-      this.selPath = moved;
-    }
-  }
-
-  /** 手柄缩放补集选区：保持逐行区间形状，只替换几何。 */
-  setRasterSelection(x: number, y: number, w: number, h: number,
-    rowOffsets: number[], runs: number[]): void {
-    this.selX = Math.floor(x);
-    this.selY = Math.floor(y);
-    this.selW = Math.max(1, Math.floor(w));
-    this.selH = Math.max(1, Math.floor(h));
-    this.selPath = [];
-    this.selRaster = true;
-    this.selRowOffsets = rowOffsets;
-    this.selRuns = runs;
-    this.selectionActive = true;
-    this.selMaskVersion++;
-  }
-
-  clearSelection(): void {
-    const wasActive = this.selectionActive;
-    this.selectionActive = false;
-    this.selDrafting = false;
-    this.selW = 0;
-    this.selH = 0;
-    this.selPath = [];
-    this.selRaster = false;
-    this.selRowOffsets = [];
-    this.selRuns = [];
-    if (wasActive) {
-      this.selMaskVersion++;
-    }
-  }
-
-  /** 状态栏中栏：选区尺寸文本（无选区时为空，列宽仍占位） */
-  selectionText(): string {
-    if (!this.selectionActive) {
-      return '';
-    }
-    return `${this.selW} × ${this.selH}像素`;
-  }
+  /** 选区状态（独立可观察模型；画布尺寸经窄接口实时读取本实例的 canvasW/canvasH） */
+  readonly selection: SelectionState = new SelectionState(this);
 
   /** 切换工具：离开选择工具时自动取消选区（原版行为：换工具即放弃选区） */
   setTool(t: PaintTool): void {
@@ -460,7 +238,7 @@ export class PaintState {
       this.textDrafting = false;
     }
     if (t !== PaintTool.Select) {
-      this.clearSelection();
+      this.selection.clearSelection();
     }
   }
 
@@ -471,14 +249,14 @@ export class PaintState {
     this.textEditing = false;
     this.textDrafting = false;
     this.shapeEditing = false;
-    this.clearSelection();
+    this.selection.clearSelection();
   }
 
   /** 实际变更尺寸时同步选区和偏好设置，位图重放不调用。 */
   applyImageSize(w: number, h: number): void {
     this.canvasW = w;
     this.canvasH = h;
-    this.clearSelection();
+    this.selection.clearSelection();
     CanvasSizeStore.save(undefined, w, h);
   }
 
@@ -560,107 +338,3 @@ export class PaintState {
 }
 
 export const paint: PaintState = new PaintState();
-
-/** 经典画图三行调色板（第 1/2 行 10 色 + 第 3 行 10 空槽） */
-export const PALETTE_ROW1: string[] =
-  ['#000000', '#7F7F7F', '#880015', '#ED1C24', '#FF7F27', '#FFF200', '#22B14C', '#00A2E8', '#3F48CC', '#A349A9'];
-export const PALETTE_ROW2: string[] =
-  ['#FFFFFF', '#C3C3C3', '#B97A57', '#FFAEC9', '#FFC90E', '#EFE4B0', '#B5E61D', '#99D9EA', '#7092BE', '#C8BFE7'];
-/** 第 3 行：空槽（点击后成为当前编辑色的自定义色位） */
-export const PALETTE_ROW3: string[] =
-  ['', '', '', '', '', '', '', '', '', ''];
-
-/** 「编辑颜色」对话框的「基本颜色」48 色（4 行 × 12 列，取自原版 EditColors 对话框 dump） */
-export const BASIC_COLORS: string[][] = [
-  ['#F08784', '#EB3324', '#774342', '#8E403A', '#3A0603', '#9FFCFD',
-    '#73FBFD', '#3282F6', '#0023F5', '#00129A', '#16417C', '#000C7B'],
-  ['#FFFE91', '#FFFD55', '#F09B59', '#F08650', '#784315', '#817F26',
-    '#7E84F7', '#732BF5', '#3580BB', '#00023D', '#58135E', '#3A083E'],
-  ['#A1FB8E', '#A1FA4F', '#75F94D', '#75FA61', '#75FA8D', '#818049',
-    '#EF88BE', '#EE8AF8', '#EA3FF7', '#EA3680', '#7F82BB', '#75163F'],
-  ['#377D22', '#377E47', '#367E7F', '#507F80', '#183E0C', '#173F3F',
-    '#741B7C', '#39107B', '#000000', '#808080', '#C0C0C0', '#FFFFFF']
-];
-
-/** 自定义颜色槽位总数（6 列 × 4 行） */
-export const CUSTOM_COLOR_SLOTS: number = 24;
-
-/** 自定义颜色网格列数 */
-export const CUSTOM_COLOR_COLS: number = 6;
-
-/** 形状网格（7 列，与 Win11 画图一致） */
-export class ShapeItem {
-  shape: PaintShape;
-  icon: Resource;
-
-  constructor(shape: PaintShape, icon: Resource) {
-    this.shape = shape;
-    this.icon = icon;
-  }
-}
-
-export const SHAPE_ROWS: ShapeItem[][] = [
-  [
-    new ShapeItem(PaintShape.Line, $r('app.media.paint_line_tool')),
-    new ShapeItem(PaintShape.Curve, $r('app.media.paint_curve_tool')),
-    new ShapeItem(PaintShape.Oval, $r('app.media.paint_oval_tool')),
-    new ShapeItem(PaintShape.Rect, $r('app.media.paint_rectangle_tool')),
-    new ShapeItem(PaintShape.RRect, $r('app.media.paint_rounded_rect_tool')),
-    new ShapeItem(PaintShape.Polygon, $r('app.media.paint_polygon_tool')),
-    new ShapeItem(PaintShape.Triangle, $r('app.media.paint_triangle_tool'))
-  ],
-  [
-    new ShapeItem(PaintShape.RTriangle, $r('app.media.paint_right_triangle_tool')),
-    new ShapeItem(PaintShape.Diamond, $r('app.media.paint_diamond_tool')),
-    new ShapeItem(PaintShape.Pentagon, $r('app.media.paint_pentagon_tool')),
-    new ShapeItem(PaintShape.Hexagon, $r('app.media.paint_hexagon_tool')),
-    new ShapeItem(PaintShape.ArrowR, $r('app.media.paint_right_arrow_tool')),
-    new ShapeItem(PaintShape.ArrowL, $r('app.media.paint_left_arrow_tool')),
-    new ShapeItem(PaintShape.ArrowU, $r('app.media.paint_up_arrow_tool'))
-  ],
-  [
-    new ShapeItem(PaintShape.ArrowD, $r('app.media.paint_down_arrow_tool')),
-    new ShapeItem(PaintShape.Star4, $r('app.media.paint_four_point_star_tool')),
-    new ShapeItem(PaintShape.Star5, $r('app.media.paint_five_point_star_tool')),
-    new ShapeItem(PaintShape.Star6, $r('app.media.paint_six_point_star_tool')),
-    new ShapeItem(PaintShape.CalloutRRect, $r('app.media.paint_rounded_rect_callout_tool')),
-    new ShapeItem(PaintShape.CalloutOval, $r('app.media.paint_oval_callout_tool')),
-    new ShapeItem(PaintShape.Cloud, $r('app.media.paint_cloud_callout_tool'))
-  ],
-  [
-    new ShapeItem(PaintShape.Heart, $r('app.media.paint_heart_tool')),
-    new ShapeItem(PaintShape.Lightning, $r('app.media.paint_lightning_tool'))
-  ]
-];
-
-/** 画笔样式下拉项（顺序对齐原版 flyout：画笔/毛笔/书写笔/喷枪/油画笔/蜡笔/记号笔/普通铅笔/水彩画笔） */
-export class BrushItem {
-  kind: BrushKind;
-  icon: Resource;
-  label: string;
-
-  constructor(kind: BrushKind, icon: Resource, label: string) {
-    this.kind = kind;
-    this.icon = icon;
-    this.label = label;
-  }
-}
-
-export const BRUSH_ITEMS: BrushItem[] = [
-  new BrushItem(BrushKind.Round, $r('app.media.paint_brush_icon'), '画笔'),
-  new BrushItem(BrushKind.CalligraphyBrush, $r('app.media.paint_calligraphy_brush_icon'), '毛笔'),
-  new BrushItem(BrushKind.CalligraphyPen, $r('app.media.paint_calligraphy_pen_icon'), '书写笔'),
-  new BrushItem(BrushKind.Airbrush, $r('app.media.paint_air_brush_icon'), '喷枪'),
-  new BrushItem(BrushKind.Oil, $r('app.media.paint_oil_brush_icon'), '油画笔'),
-  new BrushItem(BrushKind.Crayon, $r('app.media.paint_crayon_icon'), '蜡笔'),
-  new BrushItem(BrushKind.Marker, $r('app.media.paint_marker_icon'), '记号笔'),
-  new BrushItem(BrushKind.NaturalPencil, $r('app.media.paint_natural_pencil_icon'), '普通铅笔'),
-  new BrushItem(BrushKind.Watercolor, $r('app.media.paint_water_color_icon'), '水彩画笔')
-];
-
-export const SHAPE_OUTLINE_WIDTHS: number[] = [1, 3, 5, 8];
-
-/** 字号下拉项（原版字号 ComboBox） */
-export const FONT_SIZES: number[] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72, 96, 128, 172, 256];
-/** 字体下拉项（鸿蒙可用字体族；Canvas font 不识别的名自动回退默认） */
-export const FONT_FAMILIES: string[] = ['HarmonyOS Sans SC', 'HarmonyOS Sans', 'serif', 'monospace', 'sans-serif'];

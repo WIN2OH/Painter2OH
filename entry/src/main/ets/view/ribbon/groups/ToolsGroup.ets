@@ -3,7 +3,8 @@
  * 折叠(L3+) = 单个下拉项，浮层内容与展开态整组一致（对齐原版折叠组浮层：整组图标收进浮层，
  * 不显示组名，选定工具后自动收起）。
  */
-import { paint, PaintTool } from '../../../model/PaintModel';
+import { paint } from '../../../model/PaintModel';
+import { PaintTool } from '../../../model/PaintTypes';
 import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
 import { IconButton, GroupCaption } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';

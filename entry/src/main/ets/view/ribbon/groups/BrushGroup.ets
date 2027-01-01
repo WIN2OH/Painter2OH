@@ -3,7 +3,9 @@
  * 与选择组同款拆分逻辑（用户要求：主按钮不弹菜单）；折叠(L3+)时单项下拉（点=开菜单，选中笔刷即切工具）。
  * 弹窗用系统 bindPopup（Placement.Bottom 紧贴箭头，定位由系统管理，无坐标系换算）。
  */
-import { paint, PaintTool, BrushItem, BRUSH_ITEMS } from '../../../model/PaintModel';
+import { paint } from '../../../model/PaintModel';
+import { PaintTool } from '../../../model/PaintTypes';
+import { BrushItem, BRUSH_ITEMS } from '../../../model/BrushCatalog';
 import { switchPaintTool } from '../../../engine/selection/SelectionCommands';
 import { IconButton, GroupCaption, SplitButtonFrame, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';

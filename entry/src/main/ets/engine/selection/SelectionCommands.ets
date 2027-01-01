@@ -7,7 +7,8 @@
  * 架构守则：新操作 = 新命令类 implement apply/revert，不改 CommandHistory。
  */
 import { history, PaintCommand, RenderContext } from '../PaintCommand';
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
 import { DocumentBitmap } from '../render/DocumentBitmap';
 import { Preview } from '../render/Preview';
 import { SelectionFloat } from './SelectionFloat';
@@ -51,7 +52,7 @@ export function settleSelection(): void {
 export function deselect(): void {
   settleSelection();
   const before = SelectionSnapshot.capture();
-  paint.clearSelection();
+  paint.selection.clearSelection();
   recordSelectionChange(before);
 }
 
@@ -163,14 +164,14 @@ export function selectAllPixels(): void {
   settleSelection();
   const before = SelectionSnapshot.capture();
   paint.setTool(PaintTool.Select);
-  paint.selectionMode = 0;
-  paint.setSelectionRect(0, 0, paint.canvasW, paint.canvasH);
+  paint.selection.mode = 0;
+  paint.selection.setSelectionRect(0, 0, paint.canvasW, paint.canvasH);
   recordSelectionChange(before);
 }
 
 /** 反向选择：把当前选区实际换成画布内的补集（动作本身可撤销，不保留开关状态）。 */
 export function invertSelection(): void {
-  if (!paint.selectionActive) {
+  if (!paint.selection.active) {
     return;
   }
   settleSelection();
@@ -183,7 +184,7 @@ export function invertSelection(): void {
 /** 删除选区内容（历史命令；选区框保留，可继续删除/撤销） */
 export function deleteSelectionContent(): void {
   settleSelection();
-  if (!paint.selectionActive || paint.selW <= 0 || paint.selH <= 0) {
+  if (!paint.selection.active || paint.selection.w <= 0 || paint.selection.h <= 0) {
     return;
   }
   history.execute(new DeleteSelectionCommand(SelectionSnapshot.capture()));

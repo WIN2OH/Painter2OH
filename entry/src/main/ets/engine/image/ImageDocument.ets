@@ -59,7 +59,7 @@ function pickOpenZoom(): void {
 function applyDocument(context: common.Context, img: DecodedImage): void {
   SelectionFloat.cancel();
   paint.textEditing = false;
-  paint.clearSelection();
+  paint.selection.clearSelection();
   resetSaveTarget();
   paint.canvasW = img.width;
   paint.canvasH = img.height;

@@ -3,7 +3,8 @@
  * 字体系列 190×32 / 字号 72×32 / 加粗·斜体·下划线·删除线 32×32 / 左中右对齐 32×32 / 背景填充 120×32
  * 卸载（切走文字工具 / 进全屏）时提交编辑中的文字（原版行为）。
  */
-import { paint, FONT_FAMILIES, FONT_SIZES } from '../model/PaintModel';
+import { paint } from '../model/PaintModel';
+import { FONT_FAMILIES, FONT_SIZES } from '../model/FontCatalog';
 import { ACCENT, TEXT_MAIN, VDivider } from './Common';
 import { PaintCheckbox } from './widgets/Checkbox';
 import { PaintComboBox } from './widgets/ComboBox';

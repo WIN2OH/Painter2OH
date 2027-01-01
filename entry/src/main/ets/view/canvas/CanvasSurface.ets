@@ -1,4 +1,5 @@
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
 import { refreshTextPreview } from '../../engine/tools/TextTool';
 import { DocumentBitmap } from '../../engine/render/DocumentBitmap';
 import { SelectionFloat } from '../../engine/selection/SelectionFloat';
@@ -108,7 +109,7 @@ export struct CanvasSurface {
     }
     // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区或全屏查看模式时隐藏）
     // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
-    if (!paint.selectionActive && !paint.textEditing && !paint.textDrafting
+    if (!paint.selection.active && !paint.textEditing && !paint.textDrafting
       && !paint.shapeEditing && !paint.fullscreen) {
       // 左上 / 上中 / 右上（柄内边缘贴画布边）
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
@@ -171,17 +172,17 @@ export struct CanvasSurface {
       // 选区覆盖层（虚线选框 + 句柄 + 旋转手柄；声明式绘制，事件穿透；
       // 内容变换中（缩放/旋转浮动）只保留选框，不显示句柄——框即目标矩形）
       SelectionOverlay({
-        active: paint.selectionActive,
-        drafting: paint.selDrafting || paint.selMoving || SelectionFloat.transforming,
-        selX: paint.selX,
-        selY: paint.selY,
-        selW: paint.selW,
-        selH: paint.selH,
-        selPath: paint.selPath,
-        selRaster: paint.selRaster,
-        rowOffsets: paint.selRowOffsets,
-        runs: paint.selRuns,
-        maskVersion: paint.selMaskVersion,
+        active: paint.selection.active,
+        drafting: paint.selection.drafting || paint.selection.moving || SelectionFloat.transforming,
+        selX: paint.selection.x,
+        selY: paint.selection.y,
+        selW: paint.selection.w,
+        selH: paint.selection.h,
+        selPath: paint.selection.path,
+        selRaster: paint.selection.raster,
+        rowOffsets: paint.selection.rowOffsets,
+        runs: paint.selection.runs,
+        maskVersion: paint.selection.maskVersion,
         canvasW: paint.canvasW,
         canvasH: paint.canvasH,
         zoomRatio: this.scaleFactor()

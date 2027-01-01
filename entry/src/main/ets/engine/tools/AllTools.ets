@@ -2,7 +2,7 @@
  * 内置工具注册（幂等）：PaintCanvasArea.aboutToAppear 调用
  * 新工具 = 新文件 + 此处一行 register（OCP 扩展点）
  */
-import { PaintTool } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
 import { ToolRegistry } from './ToolRegistry';
 import { FreehandTool, ShapeTool } from './Freetools';
 import { FillTool, PickerTool } from './ClickTools';

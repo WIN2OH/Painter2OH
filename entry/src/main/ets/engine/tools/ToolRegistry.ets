@@ -2,7 +2,8 @@
  * 工具处理器接口 + 注册表（OCP 扩展点：新工具 = 新文件 + AllTools 一行注册）
  * 事件坐标已是逻辑坐标（画布坐标系，除以缩放后）。
  */
-import { PaintTool, paint } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
+import { paint } from '../../model/PaintModel';
 import { ToolSession } from '../PaintCommand';
 
 export class ToolEvent {

@@ -6,7 +6,7 @@
  *   'shape'   形状拖拽（x0,y0 -> x1,y1 包围盒）
  *   'text'    文字（锚点 x0/y0，文本 text，字号 fontSize）
  */
-import { PaintShape, BrushKind } from './PaintModel';
+import { PaintShape, BrushKind } from './PaintTypes';
 
 export class StrokeItem {
   kind: string = 'pencil';

@@ -2,7 +2,7 @@
  * 笔刷笔触预览：迷你 Canvas 上用 BrushStrokes 引擎画一条样例曲线
  * 用于画笔 flyout 每行右侧预览（对齐原版 96×40 WriteableBitmap 位图）
  */
-import { BrushKind } from '../../model/PaintModel';
+import { BrushKind } from '../../model/PaintTypes';
 import { StrokeItem } from '../../model/StrokeItem';
 import { StrokeRenderers } from '../../engine/render/RendererRegistry';
 

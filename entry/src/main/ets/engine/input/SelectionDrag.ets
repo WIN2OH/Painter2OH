@@ -21,10 +21,10 @@ export class SelectionDrag {
   private selectionRotateHandlePoint(): number[] {
     const z = paint.zoom / 100;
     // 与覆盖层同一规则：贴近画布上缘时圆钮移到框内 4..26vp（中心 15vp）。
-    const cy = paint.selY * z - 28 < 0
-      ? paint.selY + 15 / z
-      : paint.selY - 17 / z;
-    return [paint.selX + paint.selW / 2, cy];
+    const cy = paint.selection.y * z - 28 < 0
+      ? paint.selection.y + 15 / z
+      : paint.selection.y - 17 / z;
+    return [paint.selection.x + paint.selection.w / 2, cy];
   }
 
   /** 按下点相对 (cx, cy) 的角度（弧度，atan2） */
@@ -33,20 +33,20 @@ export class SelectionDrag {
   }
 
   begin(ev: ToolEvent, down: ToolEvent): boolean {
-    if (!paint.selectionActive || paint.selDrafting) { return false; }
+    if (!paint.selection.active || paint.selection.drafting) { return false; }
     // Pan 识别时指针可能已经移出手柄。命中与变换基准都取按下点，首帧位移单独应用。
     const z = paint.zoom / 100;
     const rp = this.selectionRotateHandlePoint();
     this.rotating = Math.hypot(down.x - rp[0], down.y - rp[1]) <= 14 / z;
     if (this.rotating) {
-      this.rotStartAngle = this.pointAngle(down.x, down.y, paint.selX + paint.selW / 2, paint.selY + paint.selH / 2);
+      this.rotStartAngle = this.pointAngle(down.x, down.y, paint.selection.x + paint.selection.w / 2, paint.selection.y + paint.selection.h / 2);
     } else {
-      const index = HandleGeometry.hit(down, paint.selX, paint.selY, paint.selW, paint.selH, 10 / z);
+      const index = HandleGeometry.hit(down, paint.selection.x, paint.selection.y, paint.selection.w, paint.selection.h, 10 / z);
       if (index < 0) { return false; }
-      this.bounds.begin(index, down, paint.selW, paint.selH);
-      this.resizeBaseX = paint.selX;
-      this.resizeBaseY = paint.selY;
-      this.resizeBaseSel = paint.selRaster ? SelectionSnapshot.capture() : null;
+      this.bounds.begin(index, down, paint.selection.w, paint.selection.h);
+      this.resizeBaseX = paint.selection.x;
+      this.resizeBaseY = paint.selection.y;
+      this.resizeBaseSel = paint.selection.raster ? SelectionSnapshot.capture() : null;
     }
     this.selResizeFloating = SelectionFloat.begin();
     SelectionFloat.transforming = this.selResizeFloating;
@@ -76,14 +76,14 @@ export class SelectionDrag {
     if (this.resizeBaseSel !== null && this.resizeBaseSel.raster) {
       const scaled = this.resizeBaseSel.scaledTo(x0, y0, x1 - x0, y1 - y0);
       if (scaled.w > 0 && scaled.h > 0) {
-        paint.setRasterSelection(scaled.x, scaled.y, scaled.w, scaled.h, scaled.rowOffsets, scaled.runs);
+        paint.selection.setRasterSelection(scaled.x, scaled.y, scaled.w, scaled.h, scaled.rowOffsets, scaled.runs);
       }
     } else {
-      paint.setSelectionRect(x0, y0, x1 - x0, y1 - y0);
+      paint.selection.setSelectionRect(x0, y0, x1 - x0, y1 - y0);
     }
     if (this.selResizeFloating) {
       // 内容跟随选框缩放（目标矩形 = 新选框）
-      SelectionFloat.scaleTo(paint.selW, paint.selH);
+      SelectionFloat.scaleTo(paint.selection.w, paint.selection.h);
       Preview.render();
     }
   }
@@ -93,8 +93,8 @@ export class SelectionDrag {
     if (!this.selResizeFloating) {
       return;
     }
-    const cx = paint.selX + paint.selW / 2;
-    const cy = paint.selY + paint.selH / 2;
+    const cx = paint.selection.x + paint.selection.w / 2;
+    const cy = paint.selection.y + paint.selection.h / 2;
     const now = this.pointAngle(ev.x, ev.y, cx, cy);
     let delta = now - this.rotStartAngle;
     // 归一到 (-π, π]

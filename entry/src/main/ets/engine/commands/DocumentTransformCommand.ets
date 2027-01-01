@@ -37,7 +37,7 @@ export class DocumentTransformCommand extends PaintCommand {
   apply(): void {
     paint.canvasW = this.newW;
     paint.canvasH = this.newH;
-    paint.clearSelection();
+    paint.selection.clearSelection();
     CanvasSizeStore.save(undefined, this.newW, this.newH);
     // 尺寸变化 → 重建空文档位图，再 1:1 写回像素
     DocumentBitmap.ensure();

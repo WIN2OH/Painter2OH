@@ -4,7 +4,7 @@
  * render() 惰性注册内置渲染器（避免模块顶层交叉求值）。
  */
 import { StrokeItem } from '../../model/StrokeItem';
-import { PaintShape } from '../../model/PaintModel';
+import { PaintShape } from '../../model/PaintTypes';
 import { ShapePaint } from './ShapePaint';
 import { BrushStrokes } from './BrushStrokes';
 import { ShapeGeometry } from './ShapeGeometry';

@@ -8,7 +8,8 @@
  * 尺寸换算逻辑在 CanvasResizeCommand.applyProperties（视图只做输入与转发），DPI 固定取 paint.dpi（默认 120）。
  */
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
-import { paint, DEFAULT_CANVAS_H, DEFAULT_CANVAS_W } from '../model/PaintModel';
+import { paint } from '../model/PaintModel';
+import { DEFAULT_CANVAS_H, DEFAULT_CANVAS_W } from '../model/CanvasDefaults';
 import { TEXT_MAIN } from './Common';
 import { RadioOption } from './widgets/RadioDot';
 import { DialogFrame } from './widgets/DialogFrame';

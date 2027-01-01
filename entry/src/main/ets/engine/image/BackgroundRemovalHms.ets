@@ -30,7 +30,7 @@ export async function removeImageBackground(ui: UIContext): Promise<boolean> {
     return false;
   }
 
-  const selection: SelectionSnapshot | null = paint.selectionActive ? SelectionSnapshot.capture() : null;
+  const selection: SelectionSnapshot | null = paint.selection.active ? SelectionSnapshot.capture() : null;
   const docW = Math.max(1, Math.round(paint.canvasW));
   const docH = Math.max(1, Math.round(paint.canvasH));
   const x = selection === null ? 0 : Math.max(0, Math.round(selection.x));

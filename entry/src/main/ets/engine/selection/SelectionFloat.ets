@@ -136,7 +136,7 @@ export class SelectionFloat {
 
   /** 抬起当前选区像素；失败返回 false（此时退化为只移动选框框） */
   static begin(): boolean {
-    if (!paint.selectionActive || paint.selW <= 0 || paint.selH <= 0) {
+    if (!paint.selection.active || paint.selection.w <= 0 || paint.selection.h <= 0) {
       return false;
     }
     // 已经浮动（上一次拖动还没放下）：沿用最初捕获的像素与原位，避免重复捕获/重复挖洞
@@ -147,10 +147,10 @@ export class SelectionFloat {
     if (rc.ctx === null) {
       return false;
     }
-    const sx = paint.selX;
-    const sy = paint.selY;
-    const sw = paint.selW;
-    const sh = paint.selH;
+    const sx = paint.selection.x;
+    const sy = paint.selection.y;
+    const sw = paint.selection.w;
+    const sh = paint.selection.h;
     try {
       // 渲染目标是文档位图（OffscreenCanvas，物理像素 = 文档像素×density，vp 尺寸 = w/d）。
       // getPixelMap 用**vp 原生坐标**（忽略 setTransform）：文档坐标 (sx,sy,sw,sh)
@@ -166,8 +166,8 @@ export class SelectionFloat {
       // - 图层背景设为透明（背景层隐藏）：没有可回填的背景色，同样留透明，
       //   否则在有透明区域的图片上搬动会把白洞糊进去。
       const backgroundTransparent = !layers.backgroundVisible;
-      SelectionFloat.fillColor = (paint.transparentSelection || backgroundTransparent) ? '' : paint.color2;
-      if (paint.transparentSelection) {
+      SelectionFloat.fillColor = (paint.selection.transparent || backgroundTransparent) ? '' : paint.color2;
+      if (paint.selection.transparent) {
         SelectionFloat.keyOutBackground(pm, paint.color2);
       }
       if (source.path.length >= 6 || source.raster) {
@@ -258,9 +258,9 @@ export class SelectionFloat {
     }
     SelectionFloat.dstW = Math.max(1, Math.round(w));
     SelectionFloat.dstH = Math.max(1, Math.round(h));
-    // 缩放期间浮块左上角跟随选区框左上角（PaintCanvasArea 同步 paint.selX/Y）
-    SelectionFloat.dx = paint.selX - SelectionFloat.srcX;
-    SelectionFloat.dy = paint.selY - SelectionFloat.srcY;
+    // 缩放期间浮块左上角跟随选区框左上角（PaintCanvasArea 同步 paint.selection.x/y）
+    SelectionFloat.dx = paint.selection.x - SelectionFloat.srcX;
+    SelectionFloat.dy = paint.selection.y - SelectionFloat.srcY;
   }
 
   /** 旋转到目标角度（弧度，围绕目标矩形中心） */
@@ -276,8 +276,8 @@ export class SelectionFloat {
     const pixels = SelectionFloat.image;
     if (!SelectionFloat.active || source === null || pixels === null) { return; }
     drawMove(ctx, source, SelectionFloat.sourceMask, pixels,
-      paint.selectionActive ? paint.selX : source.x + SelectionFloat.dx,
-      paint.selectionActive ? paint.selY : source.y + SelectionFloat.dy,
+      paint.selection.active ? paint.selection.x : source.x + SelectionFloat.dx,
+      paint.selection.active ? paint.selection.y : source.y + SelectionFloat.dy,
       SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot, SelectionFloat.fillColor);
   }
 
@@ -296,8 +296,8 @@ export class SelectionFloat {
       return false;
     }
     // 渲染保留未裁切的坐标和尺寸（包括负坐标），只有落地后的选框取画布交集。
-    const dx = paint.selectionActive ? paint.selX - SelectionFloat.srcX : SelectionFloat.dx;
-    const dy = paint.selectionActive ? paint.selY - SelectionFloat.srcY : SelectionFloat.dy;
+    const dx = paint.selection.active ? paint.selection.x - SelectionFloat.srcX : SelectionFloat.dx;
+    const dy = paint.selection.active ? paint.selection.y - SelectionFloat.srcY : SelectionFloat.dy;
     const moved = dx !== 0 || dy !== 0
       || SelectionFloat.dstW !== SelectionFloat.srcW || SelectionFloat.dstH !== SelectionFloat.srcH
       || SelectionFloat.rot !== 0;

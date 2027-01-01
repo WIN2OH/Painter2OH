@@ -9,10 +9,10 @@ export default function selectionDragTest(): void {
     beforeEach(() => {
       zoom = paint.zoom;
       paint.zoom = 100;
-      paint.setSelectionRect(100, 100, 200, 150);
+      paint.selection.setSelectionRect(100, 100, 200, 150);
     });
     afterEach(() => {
-      paint.clearSelection();
+      paint.selection.clearSelection();
       paint.zoom = zoom;
     });
 
@@ -20,11 +20,11 @@ export default function selectionDragTest(): void {
     it('fastResizeIncludesFirstFrame', 0, () => {
       const drag = new SelectionDrag();
       expect(drag.begin(new ToolEvent(345, 270), new ToolEvent(300, 250))).assertTrue();
-      expect(paint.selW).assertEqual(245);
-      expect(paint.selH).assertEqual(170);
+      expect(paint.selection.w).assertEqual(245);
+      expect(paint.selection.h).assertEqual(170);
       drag.update(new ToolEvent(360, 280));
-      expect(paint.selW).assertEqual(260);
-      expect(paint.selH).assertEqual(180);
+      expect(paint.selection.w).assertEqual(260);
+      expect(paint.selection.h).assertEqual(180);
       drag.finish(false);
     });
     it('fastRotationStartsOnOriginalGrip', 0, () => {

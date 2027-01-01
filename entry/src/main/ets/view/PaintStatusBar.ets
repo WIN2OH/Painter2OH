@@ -96,7 +96,7 @@ export struct PaintStatusBar {
         .width(12)
         .height(12)
         .draggable(false)
-      Text(paint.selectionText())
+      Text(paint.selection.selectionText())
         .fontSize(11)
         .fontColor($r('app.color.paint_text_status'))
         .width(STATUS_TEXT_W)

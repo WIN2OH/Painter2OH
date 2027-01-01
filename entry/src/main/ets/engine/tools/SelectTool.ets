@@ -4,7 +4,7 @@
  * - 选框内按下拖动 = 移动选区内容（像素）：首次移动才捕获像素（浮动选区），松开提交为可撤销命令；
  *   掩码判定按 SelectionMask（自由格式 / 反向选择只搬运真正选中的像素）；
  * - 框外按下 = 取消旧选区并重新框选；框外单击/Esc 取消选区。
- * 选区状态在 paint.selectionActive/selX/selY/selW/selH/selPath/selRaster，覆盖层见 view/SelectionOverlay.ets。
+ * 选区状态在 paint.selection（active/x/y/w/h/path/raster），覆盖层见 view/SelectionOverlay.ets。
  */
 import { ToolEvent, ToolHandler } from './ToolRegistry';
 import { paint } from '../../model/PaintModel';
@@ -20,9 +20,9 @@ function insideSelection(x: number, y: number): boolean {
 
 /** 反选补集的包围盒内按下也按拖动选区处理（孔洞区域不应把操作变成新建选区）。 */
 function insideRasterBounds(x: number, y: number): boolean {
-  return paint.selectionActive && paint.selRaster && paint.selW > 0 && paint.selH > 0
-    && x >= paint.selX && x < paint.selX + paint.selW
-    && y >= paint.selY && y < paint.selY + paint.selH;
+  return paint.selection.active && paint.selection.raster && paint.selection.w > 0 && paint.selection.h > 0
+    && x >= paint.selection.x && x < paint.selection.x + paint.selection.w
+    && y >= paint.selection.y && y < paint.selection.y + paint.selection.h;
 }
 
 export class SelectTool extends ToolHandler {
@@ -52,19 +52,19 @@ export class SelectTool extends ToolHandler {
       this.floating = false;
       this.frameOnly = false;
       this.before = SelectionSnapshot.capture();
-      this.moveOffX = ev.x - paint.selX;
-      this.moveOffY = ev.y - paint.selY;
+      this.moveOffX = ev.x - paint.selection.x;
+      this.moveOffY = ev.y - paint.selection.y;
       return;
     }
     this.moving = false;
     // 框外按下：先把浮动的选区内容落地，再取消旧选区、开始新框选/描边
     settleSelection();
     this.before = SelectionSnapshot.capture();
-    paint.clearSelection();
-    paint.selDrafting = true;
+    paint.selection.clearSelection();
+    paint.selection.drafting = true;
     this.x0 = ev.x;
     this.y0 = ev.y;
-    if (paint.selectionMode === 1) {
+    if (paint.selection.mode === 1) {
       this.freeDrawing = true;
       this.dragging = false;
       this.pathPts = [ev.x, ev.y];
@@ -86,11 +86,11 @@ export class SelectTool extends ToolHandler {
         }
       }
       // 浮块允许越界；像素捕获失败时没有可拖回的浮块，仅移动画布内选框。
-      paint.selMoving = true;
-      paint.moveSelectionTo(this.floating ? nx : Math.max(0, Math.min(paint.canvasW - paint.selW, nx)),
-        this.floating ? ny : Math.max(0, Math.min(paint.canvasH - paint.selH, ny)));
+      paint.selection.moving = true;
+      paint.selection.moveSelectionTo(this.floating ? nx : Math.max(0, Math.min(paint.canvasW - paint.selection.w, nx)),
+        this.floating ? ny : Math.max(0, Math.min(paint.canvasH - paint.selection.h, ny)));
       if (this.floating) {
-        SelectionFloat.moveTo(paint.selX, paint.selY);
+        SelectionFloat.moveTo(paint.selection.x, paint.selection.y);
       }
       Preview.render();
       return;
@@ -115,7 +115,7 @@ export class SelectTool extends ToolHandler {
       return;
     }
     // 拖拽中实时预览选区（小于 2×2 像素时 setSelectionRect 会自动清空）
-    paint.setSelectionRect(this.x0, this.y0, ev.x - this.x0, ev.y - this.y0);
+    paint.selection.setSelectionRect(this.x0, this.y0, ev.x - this.x0, ev.y - this.y0);
   }
 
   onUp(ev: ToolEvent): void {
@@ -123,7 +123,7 @@ export class SelectTool extends ToolHandler {
       // 松手**不提交**：选区内容继续浮动（原版行为）——只有放下时才落地，
       // 这样反复拖动只保留最初抬起处的空白，不会每拖一次留一个白洞。
       if (this.floating) {
-        SelectionFloat.moveTo(paint.selX, paint.selY);
+        SelectionFloat.moveTo(paint.selection.x, paint.selection.y);
       } else if (this.frameOnly) {
         recordSelectionChange(this.before);
       }
@@ -131,7 +131,7 @@ export class SelectTool extends ToolHandler {
       this.floating = false;
       this.frameOnly = false;
       // 拖动结束：恢复手柄显示
-      paint.selMoving = false;
+      paint.selection.moving = false;
       SelectionFloat.transforming = false;
       // 浮动内容继续显示（松手不提交、也不清预览），放下时才落地
       Preview.render();
@@ -147,8 +147,8 @@ export class SelectTool extends ToolHandler {
           this.pathPts.push(ev.x, ev.y);
         }
       }
-      paint.setFreeSelection(this.pathPts);
-      paint.selDrafting = false;
+      paint.selection.setFreeSelection(this.pathPts);
+      paint.selection.drafting = false;
       this.pathPts = [];
       recordSelectionChange(this.before);
       return;
@@ -156,7 +156,7 @@ export class SelectTool extends ToolHandler {
     if (this.dragging) {
       this.dragging = false;
       // 框选结束：显示句柄/旋转按钮
-      paint.selDrafting = false;
+      paint.selection.drafting = false;
       recordSelectionChange(this.before);
     }
   }

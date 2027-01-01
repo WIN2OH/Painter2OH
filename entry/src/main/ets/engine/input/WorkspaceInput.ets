@@ -1,4 +1,5 @@
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
 import { ToolRegistry, ToolEvent } from '../tools/ToolRegistry';
 import { shapeTool } from '../tools/AllTools';
 import { SelectionFloat } from '../selection/SelectionFloat';
@@ -59,7 +60,7 @@ export class WorkspaceInput {
         shapeTool.edit.commit();
         return;
       }
-      if (SelectionFloat.active && paint.tool === PaintTool.Select && !paint.selMoving) {
+      if (SelectionFloat.active && paint.tool === PaintTool.Select && !paint.selection.moving) {
         this.last = this.viewportPoint(t.x, t.y);
         if (this.outsideCanvas(this.last) && SelectionMask.contains(this.last.x, this.last.y)) {
           this.outsideSelectionDrag = true;
@@ -82,7 +83,7 @@ export class WorkspaceInput {
   }
 
   click(e: ClickEvent): void {
-    if (!paint.selectionActive && !SelectionFloat.active) {
+    if (!paint.selection.active && !SelectionFloat.active) {
       return;
     }
     const ev = this.viewportPoint(e.x, e.y);

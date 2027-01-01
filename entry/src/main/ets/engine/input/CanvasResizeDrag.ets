@@ -15,7 +15,7 @@ export class CanvasResizeDrag {
   }
 
   beginAt(ev: ToolEvent, gap: number): boolean {
-    if (paint.selectionActive || paint.textEditing) { return false; }
+    if (paint.selection.active || paint.textEditing) { return false; }
     const index = HandleGeometry.hit(ev, 0, 0, paint.canvasW, paint.canvasH, 1000 / paint.zoom, gap);
     if (index < 0) { return false; }
     this.bounds.begin(index, ev, paint.canvasW, paint.canvasH);

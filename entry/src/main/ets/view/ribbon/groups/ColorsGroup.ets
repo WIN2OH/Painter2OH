@@ -1,7 +1,8 @@
 /**
  * 颜色组：折叠(L4+)时单项下拉（点击弹出调色板浮层）；展开为颜色1/2 + 三行调色板 + 编辑颜色
  */
-import { paint, PALETTE_ROW1, PALETTE_ROW2 } from '../../../model/PaintModel';
+import { paint } from '../../../model/PaintModel';
+import { PALETTE_ROW1, PALETTE_ROW2 } from '../../../model/ColorPalette';
 import { GroupCaption, IconButton } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { refreshTextPreview } from '../../../engine/tools/TextTool';

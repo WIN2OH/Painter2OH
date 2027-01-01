@@ -3,7 +3,7 @@
  * 随机效果用笔画种子派生伪随机序列，保证撤销重放结果确定。
  */
 import { StrokeItem } from '../../model/StrokeItem';
-import { BrushKind } from '../../model/PaintModel';
+import { BrushKind } from '../../model/PaintTypes';
 import { StrokeRenderer } from './RendererRegistry';
 
 /** 确定性伪随机（mulberry32）：重放同一笔画得到同一结果 */

@@ -99,10 +99,10 @@ export class ImageTransforms {
     }
     const oldW = Math.max(1, Math.round(paint.canvasW));
     const oldH = Math.max(1, Math.round(paint.canvasH));
-    const x = Math.max(0, Math.min(oldW - 1, Math.round(paint.selX)));
-    const y = Math.max(0, Math.min(oldH - 1, Math.round(paint.selY)));
-    const w = Math.max(1, Math.min(oldW - x, Math.round(paint.selW)));
-    const h = Math.max(1, Math.min(oldH - y, Math.round(paint.selH)));
+    const x = Math.max(0, Math.min(oldW - 1, Math.round(paint.selection.x)));
+    const y = Math.max(0, Math.min(oldH - 1, Math.round(paint.selection.y)));
+    const w = Math.max(1, Math.min(oldW - x, Math.round(paint.selection.w)));
+    const h = Math.max(1, Math.min(oldH - y, Math.round(paint.selection.h)));
     if (w === oldW && h === oldH && x === 0 && y === 0) {
       return false;
     }

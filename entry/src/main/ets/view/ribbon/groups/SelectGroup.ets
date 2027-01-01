@@ -3,7 +3,8 @@
  * 菜单对齐 UI_Dump\选择.txt/.png：矩形 / 自由格式 / ─ / 全选 Ctrl+A / 反向选择 / 透明选择 / 删除。
  * 自由格式（套索）与反向选择均已实现；透明选择接入状态（勾选可见）。
  */
-import { paint, PaintTool } from '../../../model/PaintModel';
+import { paint } from '../../../model/PaintModel';
+import { PaintTool } from '../../../model/PaintTypes';
 import { IconButton, GroupCaption, SplitButtonFrame, ACCENT, HOVER_BG, SURFACE, TEXT_MAIN, TEXT_SUB, DIVIDER } from '../../Common';
 import { CollapsedItem } from '../CollapsedItem';
 import { deselect, selectAllPixels, deleteSelectionContent, invertSelection, switchPaintTool } from '../../../engine/selection/SelectionCommands';
@@ -104,7 +105,7 @@ export struct SelectGroup {
 
   /** 矩形选择：切到选择工具 + 矩形方式 */
   private pickRect(): void {
-    paint.selectionMode = 0;
+    paint.selection.mode = 0;
     switchPaintTool(PaintTool.Select);
     this.selectPopup = false;
   }
@@ -112,7 +113,7 @@ export struct SelectGroup {
   /** 自由格式（套索）选择：切到选择工具 + 自由格式方式 */
   private pickFree(): void {
     deselect();
-    paint.selectionMode = 1;
+    paint.selection.mode = 1;
     switchPaintTool(PaintTool.Select);
     this.selectPopup = false;
   }
@@ -123,7 +124,7 @@ export struct SelectGroup {
   }
 
   private toggleTransparent(): void {
-    paint.transparentSelection = !paint.transparentSelection;
+    paint.selection.transparent = !paint.selection.transparent;
     this.selectPopup = false;
   }
 
@@ -139,7 +140,7 @@ export struct SelectGroup {
         icon: $r('app.media.paint_rectangular_selection_large'),
         label: '矩形',
         rowH: 30,
-        selected: paint.tool === PaintTool.Select && paint.selectionMode === 0,
+        selected: paint.tool === PaintTool.Select && paint.selection.mode === 0,
         onTap: () => {
           this.pickRect();
         }
@@ -148,7 +149,7 @@ export struct SelectGroup {
         icon: $r('app.media.paint_free_form_selection_large'),
         label: '自由格式',
         rowH: 30,
-        selected: paint.tool === PaintTool.Select && paint.selectionMode === 1,
+        selected: paint.tool === PaintTool.Select && paint.selection.mode === 1,
         onTap: () => {
           this.pickFree();
         }
@@ -170,7 +171,7 @@ export struct SelectGroup {
       SelectMenuRow({
         icon: $r('app.media.paint_invert_selection'),
         label: '反向选择',
-        disabled: !paint.selectionActive,
+        disabled: !paint.selection.active,
         onTap: () => {
           invertSelection();
           this.selectPopup = false;
@@ -180,7 +181,7 @@ export struct SelectGroup {
         label: '透明选择',
         rowH: 28,
         checkIcon: true,
-        checked: paint.transparentSelection,
+        checked: paint.selection.transparent,
         onTap: () => {
           this.toggleTransparent();
         }
@@ -189,7 +190,7 @@ export struct SelectGroup {
         icon: $r('app.media.paint_delete_selection'),
         label: '删除',
         shortcut: '删除',
-        disabled: !paint.selectionActive,
+        disabled: !paint.selection.active,
         onTap: () => {
           this.deleteSel();
         }
@@ -210,7 +211,7 @@ export struct SelectGroup {
       selected: paint.tool === PaintTool.Select,
       bare: true,
       onTap: () => {
-        paint.selectionMode = 0;
+        paint.selection.mode = 0;
         switchPaintTool(PaintTool.Select);
       }
     })

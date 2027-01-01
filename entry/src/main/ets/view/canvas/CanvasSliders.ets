@@ -1,4 +1,5 @@
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
 import { Preview } from '../../engine/render/Preview';
 import { MainCanvas } from '../../engine/render/MainCanvas';
 import { enterBlurClear } from '../../engine/selection/SelectionCommands';

@@ -6,7 +6,8 @@
  *   - 底栏 确定 / 取消（确定=把颜色写到当前活动颜色 颜色1/颜色2）。
  * 颜色换算（HEX/RGB/HSV）下沉到 engine/color/ColorUtils。
  */
-import { paint, BASIC_COLORS, CUSTOM_COLOR_SLOTS, CUSTOM_COLOR_COLS } from '../model/PaintModel';
+import { paint } from '../model/PaintModel';
+import { BASIC_COLORS, CUSTOM_COLOR_SLOTS, CUSTOM_COLOR_COLS } from '../model/ColorPalette';
 import { layers } from '../engine/layers/LayerState';
 import { LayerActions } from '../engine/layers/LayerActions';
 import {

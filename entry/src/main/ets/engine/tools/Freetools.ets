@@ -7,7 +7,8 @@ import { ToolSession, history } from '../PaintCommand';
 import { StrokeItem } from '../../model/StrokeItem';
 import { StrokeCommand } from '../commands/StrokeCommands';
 import { Preview } from '../render/Preview';
-import { PaintShape, PaintTool, paint } from '../../model/PaintModel';
+import { PaintShape, PaintTool } from '../../model/PaintTypes';
+import { paint } from '../../model/PaintModel';
 import { ShapeEditSession } from './ShapeEditSession';
 
 export class FreehandTool extends ToolHandler {

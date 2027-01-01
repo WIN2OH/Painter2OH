@@ -2,7 +2,7 @@
  * 形状几何库：PaintShape -> Canvas 路径（纯函数，无组件依赖）
  * 从 view/PaintCanvasArea.ets 抽出，供渲染与预览共用。
  */
-import { PaintShape } from '../../model/PaintModel';
+import { PaintShape } from '../../model/PaintTypes';
 
 export class ShapeGeometry {
   /** 在 (x0,y0)-(x1,y1) 包围盒内构建形状路径（不描边；直线/曲线例外，直接 stroke） */

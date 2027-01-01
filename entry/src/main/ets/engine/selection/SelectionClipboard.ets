@@ -29,9 +29,9 @@ export class SelectionClipboard {
 
   /** 复制（选区为空则整幅）：返回是否成功 */
   static copy(): boolean {
-    const hadSelection = paint.selectionActive;
+    const hadSelection = paint.selection.active;
     settleSelection();
-    if (hadSelection && !paint.selectionActive) {
+    if (hadSelection && !paint.selection.active) {
       // 整块移出画布后没有可复制的交集，不应退回到复制整幅。
       return false;
     }
@@ -46,15 +46,15 @@ export class SelectionClipboard {
     let y = 0;
     let w = docW;
     let h = docH;
-    if (paint.selectionActive && paint.selW > 0 && paint.selH > 0) {
-      x = Math.max(0, Math.round(paint.selX));
-      y = Math.max(0, Math.round(paint.selY));
-      w = Math.max(1, Math.min(docW - x, Math.round(paint.selW)));
-      h = Math.max(1, Math.min(docH - y, Math.round(paint.selH)));
+    if (paint.selection.active && paint.selection.w > 0 && paint.selection.h > 0) {
+      x = Math.max(0, Math.round(paint.selection.x));
+      y = Math.max(0, Math.round(paint.selection.y));
+      w = Math.max(1, Math.min(docW - x, Math.round(paint.selection.w)));
+      h = Math.max(1, Math.min(docH - y, Math.round(paint.selection.h)));
     }
     try {
       const pm = ctx.getPixelMap(x / d, y / d, w / d, h / d);
-      if (paint.selRaster) {
+      if (paint.selection.raster) {
         SelectionClipboard.maskToSelection(pm, SelectionSnapshot.capture());
       }
       SelectionClipboard.pm = pm;
@@ -73,7 +73,7 @@ export class SelectionClipboard {
     if (!ok) {
       return false;
     }
-    if (paint.selectionActive && paint.selW > 0 && paint.selH > 0) {
+    if (paint.selection.active && paint.selection.w > 0 && paint.selection.h > 0) {
       history.execute(new DeleteSelectionCommand(SelectionSnapshot.capture()));
     }
     return true;

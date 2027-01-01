@@ -1,4 +1,5 @@
-import { paint, PaintTool } from '../../model/PaintModel';
+import { paint } from '../../model/PaintModel';
+import { PaintTool } from '../../model/PaintTypes';
 import { canEditLayer } from '../tools/LayerEditing';
 import { ToolRegistry, ToolEvent } from '../tools/ToolRegistry';
 import { shapeTool } from '../tools/AllTools';

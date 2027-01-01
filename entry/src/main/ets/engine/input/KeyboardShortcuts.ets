@@ -152,6 +152,6 @@ export class KeyboardShortcuts {
     if (paint.textDrafting) { paint.textDrafting = false; return; }
     if (paint.textEditing) { commitEditingText(); return; }
     if (SelectionFloat.active) { SelectionFloat.cancelTransform(); Preview.render(); return; }
-    if (paint.selectionActive) { deselect(); return; }
+    if (paint.selection.active) { deselect(); return; }
   }
 }
