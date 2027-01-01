@@ -33,7 +33,7 @@ struct SettingsThemeCard {
   build() {
     Column() {
       Row({ space: 12 }) {
-        SymbolGlyph($r('sys.symbol.paintbrush')).fontSize(20).fontColor([TEXT_MAIN])
+        SymbolGlyph($r('app.media.Paint_Fluent_Icons_Regular_Filters')).fontSize(20).fontColor([TEXT_MAIN])
         Text('应用主题').fontSize($r('app.float.paint_font_body')).fontColor(TEXT_MAIN)
         Blank()
         SymbolGlyph(this.expanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
