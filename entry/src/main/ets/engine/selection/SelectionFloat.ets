@@ -5,7 +5,8 @@ import { LayerPixelCommand } from '../layers/LayerPixelCommand';
 import { paint } from '../../model/PaintModel';
 import { layers } from '../layers/LayerState';
 import { DocumentBitmap } from '../render/DocumentBitmap';
-import { SelectionMask, SelectionSnapshot } from './SelectionMask';
+import { SelectionSnapshot } from './SelectionMask';
+import { buildSourcePatch } from './SelectionLift';
 
 /** '#RRGGBB' / '#AARRGGBB' → [r,g,b]；无法解析返回 null */
 function parseHexColor(color: string): number[] | null {
@@ -40,14 +41,9 @@ function drawMove(ctx: CanvasRenderer, source: SelectionSnapshot, mask: image.Pi
         ctx.fillRect(source.x, source.y, source.w, source.h);
       }
     } else {
-      // 非矩形：只处理真正选中的像素（掩码不透明处）；不透明选择模式下先铺背景色再挖选区位
-      ctx.globalCompositeOperation = 'destination-out';
+      // 不能用 destination-over 填整个外接框，否则轮廓外的透明像素也会被染色。
+      ctx.globalCompositeOperation = fillColor === '' ? 'destination-out' : 'source-over';
       ctx.drawImage(mask, source.x, source.y, source.w, source.h);
-      if (fillColor !== '') {
-        ctx.globalCompositeOperation = 'destination-over';
-        ctx.fillStyle = fillColor;
-        ctx.fillRect(source.x, source.y, source.w, source.h);
-      }
     }
     ctx.globalCompositeOperation = 'source-over';
     if (angle !== 0) {
@@ -135,7 +131,7 @@ export class SelectionFloat {
   static selSnap: SelectionSnapshot | null = null;
   /** 原位回填色：普通模式取颜色 2，透明选择留空串（原位透明） */
   static fillColor: string = '#FFFFFF';
-  /** 原位擦除掩码：选中处不透明，其余透明。矩形无需掩码。 */
+  /** 原位补片：选中处为副色或擦除掩码，其余透明。矩形无需补片。 */
   private static sourceMask: image.PixelMap | null = null;
 
   /** 抬起当前选区像素；失败返回 false（此时退化为只移动选框框） */
@@ -175,7 +171,7 @@ export class SelectionFloat {
         SelectionFloat.keyOutBackground(pm, paint.color2);
       }
       if (source.path.length >= 6 || source.raster) {
-        const mask = SelectionFloat.maskToSelection(pm, source);
+        const mask = SelectionFloat.maskToSelection(pm, source, SelectionFloat.fillColor);
         if (mask === null) {
           // 捕获失败时沿用只移动选框的退路，不能把整个矩形当作选中区域。
           pm.release().catch(() => {});
@@ -352,11 +348,7 @@ export class SelectionFloat {
     }
   }
 
-  /**
-   * 抬起时只遍历一次：浮块清掉未选中的像素，原位遮罩只填白选中的像素。
-   * 按提交时相同的像素中心规则取样，不能用浮块的 alpha 推测选区形状。
-   */
-  private static maskToSelection(pm: image.PixelMap, sel: SelectionSnapshot): image.PixelMap | null {
+  private static maskToSelection(pm: image.PixelMap, sel: SelectionSnapshot, fillColor: string): image.PixelMap | null {
     try {
       const size = pm.getImageInfoSync().size;
       const pw = size.width;
@@ -368,26 +360,11 @@ export class SelectionFloat {
       }
       const buf = new ArrayBuffer(total);
       pm.readPixelsToBufferSync(buf);
-      const bytes = new Uint8Array(buf);
-      const mask = new Uint32Array(pw * ph);
-      for (let y = 0; y < ph; y++) {
-        const docY = sel.y + Math.floor(y * sel.h / ph);
-        const row = y * rowBytes;
-        for (let x = 0; x < pw; x++) {
-          const docX = sel.x + Math.floor(x * sel.w / pw);
-          if (SelectionMask.hit(sel, docX, docY)) {
-            mask[y * pw + x] = 0xFFFFFFFF;
-          } else {
-            const i = row + x * 4;
-            bytes[i] = 0;
-            bytes[i + 1] = 0;
-            bytes[i + 2] = 0;
-            bytes[i + 3] = 0;
-          }
-        }
-      }
+      const mask = buildSourcePatch(new Uint8Array(buf), rowBytes, pw, ph, sel, fillColor);
       pm.writeBufferToPixelsSync(buf);
-      return image.createPixelMapFromPixelsSync(mask.buffer, { size: size });
+      return image.createPixelMapFromPixelsSync(mask.buffer, {
+        size: size, srcPixelFormat: image.PixelMapFormat.RGBA_8888
+      });
     } catch (_e) {
       return null;
     }
