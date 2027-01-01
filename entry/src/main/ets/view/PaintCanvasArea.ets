@@ -25,6 +25,7 @@ import { CANVAS_BG, ACCENT } from './Common';
 import { layers } from '../engine/layers/LayerState';
 import { BlurClearSession } from '../engine/image/BlurClearSession';
 import { PaintButton } from './widgets/PaintButton';
+import { RulerCorner, HRuler, VRuler, RULER_SIZE } from './widgets/Ruler';
 
 /** 浮动滑条：最大长度（vp，原版卡片 366 高 = 316 + 固定占用 50） */
 const SLIDER_MAX_LEN = 316;
@@ -218,6 +219,33 @@ export struct PaintCanvasArea {
     return paint.canvasH * paint.zoom / 100 + DECOR_PAD * 2;
   }
 
+  /** 标尺占用（vp）：查看菜单开启标尺且非全屏时，滚动视口顶部/左侧各让出 20vp */
+  private rulerInset(): number {
+    return paint.showRuler && !paint.fullscreen ? RULER_SIZE : 0;
+  }
+
+  /** 画布文档原点在滚动视口内的 X（vp）：横向标尺刻度相位与画布左缘对齐 */
+  private canvasOriginX(): number {
+    const spare = paint.viewportW - this.contentW();
+    return DECOR_PAD + (spare >= 0 ? spare / 2 : -this.offX);
+  }
+
+  /** 画布文档原点在滚动视口内的 Y（vp）：纵向标尺刻度相位与画布上缘对齐 */
+  private canvasOriginY(): number {
+    const spare = paint.viewportH - this.contentH();
+    return DECOR_PAD + (spare >= 0 ? spare / 2 : -this.offY);
+  }
+
+  /** 横向标尺条长（vp）：区域宽 − 角块 20 */
+  private hRulerLen(): number {
+    return Math.max(0, this.areaW - RULER_SIZE);
+  }
+
+  /** 纵向标尺条长（vp）：区域高 − 顶条 20 − 横向滚动条 */
+  private vRulerLen(): number {
+    return Math.max(0, this.areaH - this.rulerInset() - (this.hasHBar() ? SCROLL_BAR_SIZE : 0));
+  }
+
   /**
    * 浮动滑条长度：画布区足够高时保持原版 316；不足时随容器缩短
    * （扣除卡片固定占用、上下留白，并避开横向滚动条），避免卡片上下被裁剪。
@@ -239,30 +267,32 @@ export struct PaintCanvasArea {
       + (paint.tool === PaintTool.Eraser ? SLIDER_MAGIC_BTN_BLOCK : 0);
   }
 
-  /** 纵向滚动条：内容高度超过可用高度（扣除横向滚动条占用）时常驻显示 */
+  /** 纵向滚动条：内容高度超过可用高度（扣除横向滚动条与标尺占用）时常驻显示 */
   private hasVBar(): boolean {
     if (this.areaW <= 0 || this.areaH <= 0) {
       return false;
     }
-    const needH = this.contentW() > this.areaW;
-    return this.contentH() > this.areaH - (needH ? SCROLL_BAR_SIZE : 0);
+    const inset = this.rulerInset();
+    const needH = this.contentW() > this.areaW - inset;
+    return this.contentH() > this.areaH - inset - (needH ? SCROLL_BAR_SIZE : 0);
   }
 
-  /** 横向滚动条：内容宽度超过可用宽度（扣除纵向滚动条占用）时常驻显示 */
+  /** 横向滚动条：内容宽度超过可用宽度（扣除纵向滚动条与标尺占用）时常驻显示 */
   private hasHBar(): boolean {
     if (this.areaW <= 0 || this.areaH <= 0) {
       return false;
     }
-    const needV = this.contentH() > this.areaH;
-    return this.contentW() > this.areaW - (needV ? SCROLL_BAR_SIZE : 0);
+    const inset = this.rulerInset();
+    const needV = this.contentH() > this.areaH - inset;
+    return this.contentW() > this.areaW - inset - (needV ? SCROLL_BAR_SIZE : 0);
   }
 
   private vBarViewport(): number {
-    return Math.max(0, this.areaH - (this.hasHBar() ? SCROLL_BAR_SIZE : 0));
+    return Math.max(0, this.areaH - this.rulerInset() - (this.hasHBar() ? SCROLL_BAR_SIZE : 0));
   }
 
   private hBarViewport(): number {
-    return Math.max(0, this.areaW - (this.hasVBar() ? SCROLL_BAR_SIZE : 0));
+    return Math.max(0, this.areaW - this.rulerInset() - (this.hasVBar() ? SCROLL_BAR_SIZE : 0));
   }
 
   /** 从 Scroller 同步绝对偏移（滚轮/滑块/程序滚动统一入口） */
@@ -687,7 +717,29 @@ export struct PaintCanvasArea {
     Stack({ alignContent: Alignment.Start }) {
       // 画布 + 自定义滚动条：滚动条占 12vp，不遮挡画布内容
       Column() {
+        // 横向标尺条（查看菜单「标尺」；全屏查看模式隐藏）
+        if (paint.showRuler && !paint.fullscreen) {
+          Row() {
+            RulerCorner()
+            HRuler({
+              weight: 1,
+              originX: this.canvasOriginX(),
+              zoomFactor: paint.zoom / 100,
+              stripLen: this.hRulerLen()
+            })
+          }
+          .width('100%')
+          .height(RULER_SIZE)
+        }
         Row() {
+          // 纵向标尺条（与横向标尺同时启停；事件穿透）
+          if (paint.showRuler && !paint.fullscreen) {
+            VRuler({
+              originY: this.canvasOriginY(),
+              zoomFactor: paint.zoom / 100,
+              stripLen: this.vRulerLen()
+            })
+          }
           // 画布滚动区
           Scroll(this.scroller) {
         // 选区装饰余量（原版行为）：Scroll 内容层四周常驻 36vp——画布顶缘贴视口顶时

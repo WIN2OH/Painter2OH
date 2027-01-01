@@ -10,6 +10,7 @@ import { importImageToCanvas, requestNewDocument, requestOpenDocument } from '..
 import { saveImage } from '../../engine/export/ImageSaver';
 import { shareImage } from '../../engine/export/ImageSharer';
 import { AppWindow } from '../../engine/window/AppWindow';
+import { MainCanvas } from '../../engine/render/MainCanvas';
 import { MenuRow, MenuCheckRow, MenuSep } from './MenuRows';
 import { hostContextOf } from '../Common';
 
@@ -215,8 +216,25 @@ export struct ViewMenuContent {
   build() {
     Column() {
       ZoomRow({ onAction: () => this.onAction() })
-      MenuCheckRow({ label: '标尺', shortcut: 'Ctrl+R', disabled: true })
-      MenuCheckRow({ label: '网格线', shortcut: 'Ctrl+G', disabled: true })
+      MenuCheckRow({
+        label: '标尺',
+        shortcut: 'Ctrl+R',
+        checked: paint.showRuler,
+        onTap: () => {
+          paint.showRuler = !paint.showRuler;
+          this.onAction();
+        }
+      })
+      MenuCheckRow({
+        label: '网格线',
+        shortcut: 'Ctrl+G',
+        checked: paint.showGrid,
+        onTap: () => {
+          paint.showGrid = !paint.showGrid;
+          MainCanvas.refresh();
+          this.onAction();
+        }
+      })
       MenuCheckRow({
         label: '状态栏',
         checked: paint.showStatusBar,

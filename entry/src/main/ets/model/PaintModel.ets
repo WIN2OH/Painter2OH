@@ -146,6 +146,10 @@ export class PaintState {
   @Trace shapeFillMode: string = 'none';
   /** 查看菜单开关：状态栏显示 */
   @Trace showStatusBar: boolean = true;
+  /** 查看菜单开关：标尺（画布区顶部/左侧 20vp 刻度条，几何见 engine/render/RulerRenderer） */
+  @Trace showRuler: boolean = false;
+  /** 查看菜单开关：网格线（画布上每 10 文档像素的浅灰网格；仅屏幕装饰，不进文档位图与导出） */
+  @Trace showGrid: boolean = false;
   /** 查看菜单开关：缩略图面板（右下角浮动卡片，显示整幅文档缩览 + 当前视口矩形，点击导航） */
   @Trace thumbnailOpen: boolean = false;
   /** 查看菜单开关：真全屏（窗口沉浸 maximize 铺满整屏 + 隐藏标题栏/命令栏/功能区/状态栏，只留画布；切换走 engine/window/AppWindow） */

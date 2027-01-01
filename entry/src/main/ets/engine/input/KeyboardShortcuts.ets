@@ -19,6 +19,7 @@ import { requestNewDocument, requestOpenDocument } from '../image/ImageDocument'
 import { saveImage } from '../export/ImageSaver';
 import { KeyMap } from './KeyMap';
 import { AppWindow } from '../window/AppWindow';
+import { MainCanvas } from '../render/MainCanvas';
 import { LayerActions } from '../layers/LayerActions';
 import { layers } from '../layers/LayerState';
 
@@ -47,7 +48,7 @@ export class KeyboardShortcuts {
     KeyboardShortcuts.handlePlain(e);
   }
 
-  /** Ctrl 组合（与命令栏菜单一致）：Z 撤销 / Shift+Z·Y 重做 / N 新建 / O 打开 / S 保存(Shift=另存为) / E 图像属性 / A 全选 */
+  /** Ctrl 组合（与命令栏菜单一致）：Z 撤销 / Shift+Z·Y 重做 / N 新建 / O 打开 / S 保存(Shift=另存为) / E 图像属性 / A 全选 / R 标尺 / G 网格线 */
   private static handleCtrl(e: KeyEvent, shiftDown: boolean, context: common.UIAbilityContext, ui: UIContext): void {
     switch (e.keyCode) {
       case KeyCode.KEYCODE_Z:
@@ -107,6 +108,15 @@ export class KeyboardShortcuts {
       case KeyCode.KEYCODE_A:
         // Ctrl+A：全选（与原版一致）
         selectAllPixels();
+        break;
+      case KeyCode.KEYCODE_R:
+        // Ctrl+R：标尺开关（查看菜单）
+        paint.showRuler = !paint.showRuler;
+        break;
+      case KeyCode.KEYCODE_G:
+        // Ctrl+G：网格线开关（查看菜单；网格画在投屏层，切换后重投）
+        paint.showGrid = !paint.showGrid;
+        MainCanvas.refresh();
         break;
       default:
         break;

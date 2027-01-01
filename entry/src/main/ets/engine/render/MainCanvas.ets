@@ -23,7 +23,7 @@ export class MainCanvas {
     }
   }
 
-  /** 重投屏幕：图层合成快照 → 最近邻 drawImage 拉伸到 W×zoom、H×zoom */
+  /** 重投屏幕：图层合成快照 → 最近邻 drawImage 拉伸到 W×zoom、H×zoom → 网格线装饰 */
   static refresh(): void {
     const ctx = MainCanvas.screenCtx;
     if (ctx === null) {
@@ -39,6 +39,7 @@ export class MainCanvas {
     if (pm !== null) {
       ctx.drawImage(pm, 0, 0, w * z, h * z);
       MainCanvas.retainForCanvas(pm);
+      MainCanvas.drawGrid(ctx, w, h, z);
       return;
     }
     // 合成快照不可用时直接按层绘制；drawLayers 可能抛出（例如位图分配失败）。
@@ -52,6 +53,35 @@ export class MainCanvas {
     } catch (e) {
       // Keep the failed frame clear rather than showing stale pixels.
     }
+    MainCanvas.drawGrid(ctx, w, h, z);
+  }
+
+  /** 网格线（查看菜单开关）：每 10 文档像素一条浅灰线；仅屏幕装饰，不进文档位图与导出 */
+  private static drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, z: number): void {
+    if (!paint.showGrid || 10 * z < 3) {
+      return;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 10; x < w; x += 10) {
+      const sx = Math.round(x * z) + 0.5;
+      if (sx >= w * z - 0.5) {
+        break;
+      }
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx, h * z);
+    }
+    for (let y = 10; y < h; y += 10) {
+      const sy = Math.round(y * z) + 0.5;
+      if (sy >= h * z - 0.5) {
+        break;
+      }
+      ctx.moveTo(0, sy);
+      ctx.lineTo(w * z, sy);
+    }
+    ctx.stroke();
   }
 
   /** 预览全场景接管显示时调用，避免透明孔洞透出旧合成帧。 */
