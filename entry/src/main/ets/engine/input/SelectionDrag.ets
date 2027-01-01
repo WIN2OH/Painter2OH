@@ -32,23 +32,27 @@ export class SelectionDrag {
     return Math.atan2(y - cy, x - cx);
   }
 
-  begin(ev: ToolEvent): boolean {
+  begin(ev: ToolEvent, down: ToolEvent): boolean {
     if (!paint.selectionActive || paint.selDrafting) { return false; }
+    // Pan 识别时指针可能已经移出手柄。命中与变换基准都取按下点，首帧位移单独应用。
     const z = paint.zoom / 100;
     const rp = this.selectionRotateHandlePoint();
-    this.rotating = Math.hypot(ev.x - rp[0], ev.y - rp[1]) <= 14 / z;
+    this.rotating = Math.hypot(down.x - rp[0], down.y - rp[1]) <= 14 / z;
     if (this.rotating) {
-      this.rotStartAngle = this.pointAngle(ev.x, ev.y, paint.selX + paint.selW / 2, paint.selY + paint.selH / 2);
+      this.rotStartAngle = this.pointAngle(down.x, down.y, paint.selX + paint.selW / 2, paint.selY + paint.selH / 2);
     } else {
-      const index = HandleGeometry.hit(ev, paint.selX, paint.selY, paint.selW, paint.selH, 10 / z);
+      const index = HandleGeometry.hit(down, paint.selX, paint.selY, paint.selW, paint.selH, 10 / z);
       if (index < 0) { return false; }
-      this.bounds.begin(index, ev, paint.selW, paint.selH);
+      this.bounds.begin(index, down, paint.selW, paint.selH);
       this.resizeBaseX = paint.selX;
       this.resizeBaseY = paint.selY;
       this.resizeBaseSel = paint.selRaster ? SelectionSnapshot.capture() : null;
     }
     this.selResizeFloating = SelectionFloat.begin();
     SelectionFloat.transforming = this.selResizeFloating;
+    if (ev.x !== down.x || ev.y !== down.y) {
+      this.update(ev);
+    }
     return true;
   }
 
