@@ -5,7 +5,7 @@
  * - 单位单选：英寸 / 厘米 / 像素（默认像素）；
  * - 图像大小：宽度/高度输入 + 「默认」按钮（恢复 1152×648）；
  * - 底栏「确定」（主色）/「取消」等宽按钮。
- * 尺寸换算逻辑在 CanvasResizeCommand.applyProperties（视图只做输入与转发），DPI 固定取 paint.dpi（默认 120）。
+ * 尺寸换算逻辑在 CanvasResizeCommand.applyProperties（视图只做输入与转发），DPI 固定取 paint.document.dpi（默认 120）。
  */
 import { CanvasResizeCommand } from '../engine/commands/CanvasResizeCommand';
 import { paint } from '../model/PaintModel';
@@ -28,7 +28,7 @@ export struct ImagePropsDialog {
   }
 
   private activeDpi(): number {
-    return paint.dpi > 0 ? paint.dpi : 120;
+    return paint.document.dpi > 0 ? paint.document.dpi : 120;
   }
 
   private toDisplay(px: number): number {
@@ -51,8 +51,8 @@ export struct ImagePropsDialog {
 
   /** 按当前文档像素重新填输入框（切单位 / 打开时） */
   private fillFromDocument(): void {
-    this.widthStr = this.fmt(this.toDisplay(paint.canvasW));
-    this.heightStr = this.fmt(this.toDisplay(paint.canvasH));
+    this.widthStr = this.fmt(this.toDisplay(paint.document.canvasW));
+    this.heightStr = this.fmt(this.toDisplay(paint.document.canvasH));
   }
 
   private switchUnit(u: string): void {

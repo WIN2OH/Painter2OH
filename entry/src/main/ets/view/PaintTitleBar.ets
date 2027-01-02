@@ -13,7 +13,7 @@ export struct PaintTitleBar {
         .height(16)
         .draggable(false)
         .margin({ left: 14 })
-      Text(paint.title)
+      Text(paint.document.title)
         .fontSize(12)
         .fontColor($r('app.color.paint_text_title'))
         .margin({ left: 9 })

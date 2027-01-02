@@ -6,14 +6,13 @@ import { paint } from '../model/PaintModel';
 import { IconButton } from './Common';
 import { HSlider } from './widgets/HSlider';
 import { PaintComboBox } from './widgets/ComboBox';
+import { ZOOM_MIN, ZOOM_MAX, ZOOM_STEP } from '../model/ViewportState';
 
 /** 缩放预设值（对齐原版下拉，从大到小）：1000% … 100%、75%、50%、25%、12.5% */
 const ZOOM_PRESET_ITEMS: string[] = [
   '1000%', '900%', '800%', '700%', '600%', '500%', '400%',
   '300%', '200%', '100%', '75%', '50%', '25%', '12.5%'
 ];
-const ZOOM_MIN: number = 10;
-const ZOOM_MAX: number = 1000;
 /** 状态栏文字列宽（原版 Grid 该列 MinWidth=100，文本为空时也占位） */
 const STATUS_TEXT_W: number = 100;
 
@@ -24,11 +23,11 @@ export struct PaintStatusBar {
 
   /** 缩放文本：12.5 保留一位小数，其余取整 */
   private zoomText(): string {
-    return `${Math.round(paint.zoom * 10) / 10}`;
+    return `${Math.round(paint.viewport.zoom * 10) / 10}`;
   }
 
   private applyZoom(v: number): void {
-    paint.setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(v * 10) / 10)));
+    paint.viewport.setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(v * 10) / 10)));
   }
 
   /** 上次已应用的缩放文本：回车与失焦都会提交，靠它去重，避免同一值应用两次（两次整体重绘） */
@@ -37,7 +36,7 @@ export struct PaintStatusBar {
   /**
    * 编辑结束时才应用缩放（回车 / 失焦）。
    * 输入过程中不调用 setZoom——缩放会重投整幅画布位图，逐字符应用既卡顿又会打断输入。
-   * 非法输入（空、非数字、越界）直接忽略，输入框在失焦后自动回到 paint.zoom 的真实值。
+   * 非法输入（空、非数字、越界）直接忽略，输入框在失焦后自动回到 paint.viewport.zoom 的真实值。
    */
   private commitZoomText(s: string): void {
     const trimmed = s.trim();
@@ -54,10 +53,10 @@ export struct PaintStatusBar {
 
   /** 鼠标位置文本：不在画布上时为空（原版：空白但列宽保留） */
   private pointerText(): string {
-    if (!paint.mouseOnCanvas) {
+    if (!paint.viewport.mouseOnCanvas) {
       return '';
     }
-    return `${paint.mouseX}, ${paint.mouseY}像素`;
+    return `${paint.viewport.mouseX}, ${paint.viewport.mouseY}像素`;
   }
 
   /** 状态栏分组分隔线：4.8 宽（两侧留白）+ 居中 0.8×20.8 竖线 */
@@ -110,7 +109,7 @@ export struct PaintStatusBar {
         .width(12)
         .height(12)
         .draggable(false)
-      Text(`${paint.canvasW} × ${paint.canvasH}像素`)
+      Text(`${paint.document.canvasW} × ${paint.document.canvasH}像素`)
         .fontSize(11)
         .fontColor($r('app.color.paint_text_status'))
         .width(STATUS_TEXT_W)
@@ -124,12 +123,12 @@ export struct PaintStatusBar {
         IconButton({
           icon: $r('app.media.paint_fit_view'),
           iconOverlay: $r('app.media.paint_fit_view_on'),
-          showOverlay: paint.fitView,
+          showOverlay: paint.viewport.fitView,
           iconSize: 15,
           btnW: 30,
           btnH: 28,
           onTap: () => {
-            paint.zoomFit();
+            paint.viewport.zoomFit();
           }
         })
       }
@@ -177,22 +176,22 @@ export struct PaintStatusBar {
         iconSize: 15,
         btnW: 30,
         btnH: 28,
-        disabled: paint.zoom <= 10,
+        disabled: paint.viewport.zoom <= 10,
         onTap: () => {
-          paint.setZoom(Math.max(10, paint.zoom - 10));
+          paint.viewport.setZoom(Math.max(10, paint.viewport.zoom - 10));
         }
       })
 
       // 缩放滑条（自定义组件，与左侧浮动滑条同一视觉）
       HSlider({
-        getValue: (): number => paint.zoom,
+        getValue: (): number => paint.viewport.zoom,
         setValue: (v: number): void => {
-          paint.setZoom(Math.round(v));
+          paint.viewport.setZoom(Math.round(v));
         },
         len: 130,
-        minValue: 10,
-        maxValue: 1000,
-        step: 5
+        minValue: ZOOM_MIN,
+        maxValue: ZOOM_MAX,
+        step: ZOOM_STEP
       })
         .margin({ left: 4, right: 4 })
 
@@ -201,9 +200,9 @@ export struct PaintStatusBar {
         iconSize: 15,
         btnW: 30,
         btnH: 28,
-        disabled: paint.zoom >= ZOOM_MAX,
+        disabled: paint.viewport.zoom >= ZOOM_MAX,
         onTap: () => {
-          paint.setZoom(Math.min(ZOOM_MAX, paint.zoom + 10));
+          paint.viewport.setZoom(Math.min(ZOOM_MAX, paint.viewport.zoom + 10));
         }
       })
     }

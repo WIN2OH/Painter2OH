@@ -193,8 +193,8 @@ export struct ResizeDialog {
       this.widthStr = '100';
       this.heightStr = '100';
     } else {
-      this.widthStr = `${Math.max(1, Math.round(paint.canvasW))}`;
-      this.heightStr = `${Math.max(1, Math.round(paint.canvasH))}`;
+      this.widthStr = `${Math.max(1, Math.round(paint.document.canvasW))}`;
+      this.heightStr = `${Math.max(1, Math.round(paint.document.canvasH))}`;
     }
   }
 
@@ -204,8 +204,8 @@ export struct ResizeDialog {
     }
     const w = Number(this.widthStr);
     const h = Number(this.heightStr);
-    const canvasW = Math.max(1, paint.canvasW);
-    const canvasH = Math.max(1, paint.canvasH);
+    const canvasW = Math.max(1, paint.document.canvasW);
+    const canvasH = Math.max(1, paint.document.canvasH);
     if (unit === 'px') {
       // 百分比 → 像素
       this.widthStr = `${Math.max(1, Math.round(isNaN(w) ? canvasW : canvasW * w / 100))}`;
@@ -228,7 +228,7 @@ export struct ResizeDialog {
     if (isNaN(w) || w <= 0) {
       return;
     }
-    const ratio = paint.canvasH / Math.max(1, paint.canvasW);
+    const ratio = paint.document.canvasH / Math.max(1, paint.document.canvasW);
     if (this.unit === 'percent') {
       this.heightStr = v;
     } else {
@@ -246,7 +246,7 @@ export struct ResizeDialog {
     if (isNaN(h) || h <= 0) {
       return;
     }
-    const ratio = paint.canvasW / Math.max(1, paint.canvasH);
+    const ratio = paint.document.canvasW / Math.max(1, paint.document.canvasH);
     if (this.unit === 'percent') {
       this.widthStr = v;
     } else {
@@ -262,8 +262,8 @@ export struct ResizeDialog {
   }
 
   private apply(): void {
-    const canvasW = Math.max(1, paint.canvasW);
-    const canvasH = Math.max(1, paint.canvasH);
+    const canvasW = Math.max(1, paint.document.canvasW);
+    const canvasH = Math.max(1, paint.document.canvasH);
     const w = Number(this.widthStr);
     const h = Number(this.heightStr);
     if (isNaN(w) || isNaN(h) || w <= 0 || h <= 0) {

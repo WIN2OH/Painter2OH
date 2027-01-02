@@ -73,7 +73,7 @@ struct Index {
   build() {
     Stack() {
       Column() {
-        if (!paint.fullscreen) {
+        if (!paint.viewport.fullscreen) {
           if (deviceInfo.deviceType === '2in1') {
             PaintTitleBar()
           }
@@ -103,17 +103,17 @@ struct Index {
               }
             })
             .layoutWeight(1)
-          if (!paint.fullscreen && this.wideDevice() && paint.thumbnailOpen) {
+          if (!paint.viewport.fullscreen && this.wideDevice() && paint.viewport.thumbnailOpen) {
             ThumbnailPanel({ docked: true })
           }
-          if (!paint.fullscreen && layers.open) {
+          if (!paint.viewport.fullscreen && layers.open) {
             LayerPanel()
           }
         }
         .width('100%')
         .layoutWeight(1)
         .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
-        if (!paint.fullscreen && paint.showStatusBar) {
+        if (!paint.viewport.fullscreen && paint.viewport.showStatusBar) {
           PaintStatusBar()
             .visibility(paint.settingsOpen ? Visibility.None : Visibility.Visible)
         }
@@ -123,7 +123,7 @@ struct Index {
 
       // 文本格式条浮层（文字工具激活时，Ribbon 底缘下方；原版为 Popup 浮层不占布局）
       // 仅用 position(y)，x 由根 Stack 居中（不用 translate；否则 bindPopup 锚点会偏移）
-      if (!paint.fullscreen && paint.tool === PaintTool.Text) {
+      if (!paint.viewport.fullscreen && paint.tool === PaintTool.Text) {
         Row() {
           Blank()
             .hitTestBehavior(HitTestMode.Transparent)
@@ -145,7 +145,7 @@ struct Index {
 
       // 全屏查看模式（原版逻辑）：纯展示——透明拦截层盖住画布（画笔/工具/滚动条不再响应），
       // 点击界面任意处自动退出全屏；对话框渲染在其后仍可正常交互
-      if (paint.fullscreen) {
+      if (paint.viewport.fullscreen) {
         Column()
           .width('100%')
           .height('100%')
@@ -157,7 +157,7 @@ struct Index {
       }
 
       // 自动隐藏时不占画布空间。外部首次按下只关闭浮层，避免落笔。
-      if (paint.ribbonFloating && !paint.fullscreen && !paint.settingsOpen) {
+      if (paint.ribbonFloating && !paint.viewport.fullscreen && !paint.settingsOpen) {
         Column().width('100%').height('100%').hitTestBehavior(HitTestMode.Block)
           .onTouch((event: TouchEvent) => {
             if (event.type === TouchType.Down) { paint.ribbonFloating = false; }
@@ -189,10 +189,10 @@ struct Index {
       }
 
       // 缩略图面板（手机：画布区右上浮动卡片，不占布局；宽屏走画布区停靠，见上方 Row）
-      if (!paint.fullscreen && !paint.ribbonFloating && paint.thumbnailOpen && !this.wideDevice()) {
+      if (!paint.viewport.fullscreen && !paint.ribbonFloating && paint.viewport.thumbnailOpen && !this.wideDevice()) {
         ThumbnailPanel()
           .position({
-            x: Math.max(12, paint.viewportW - thumbnailCardWidth() - 12),
+            x: Math.max(12, paint.viewport.width - thumbnailCardWidth() - 12),
             y: this.workspaceTop() + 8
           })
       }

@@ -1,0 +1,105 @@
+import { describe, expect, it } from '@ohos/hypium';
+import { PaintState } from '../main/ets/model/PaintModel';
+import { DocumentState } from '../main/ets/model/DocumentState';
+import { ViewportState, ZOOM_MAX, ZOOM_MIN } from '../main/ets/model/ViewportState';
+import { DEFAULT_CANVAS_W, DEFAULT_CANVAS_H } from '../main/ets/model/CanvasDefaults';
+import { PaintTool } from '../main/ets/model/PaintTypes';
+
+export default function documentViewportTest(): void {
+  describe('DocumentViewport', () => {
+    it('documentDefaultsAndMetadataResetKeepSize', 0, () => {
+      const doc = new DocumentState();
+      expect(doc.canvasW).assertEqual(DEFAULT_CANVAS_W);
+      expect(doc.canvasH).assertEqual(DEFAULT_CANVAS_H);
+      expect(doc.dpi).assertEqual(120);
+      expect(doc.title).assertEqual('无标题 - 画图');
+      expect(doc.modified).assertFalse();
+      doc.setSize(400, 300);
+      doc.dpi = 300;
+      doc.title = '照片 - 画图';
+      doc.modified = true;
+      doc.resetMetadata();
+      expect(doc.canvasW).assertEqual(400);
+      expect(doc.canvasH).assertEqual(300);
+      expect(doc.dpi).assertEqual(120);
+      expect(doc.title).assertEqual('无标题 - 画图');
+      expect(doc.modified).assertFalse();
+    });
+    it('zoomFitViewAndStepStayWithinRange', 0, () => {
+      const view = new ViewportState(new DocumentState());
+      view.setZoom(150, true);
+      expect(view.fitView).assertTrue();
+      view.setZoom(80);
+      expect(view.zoom).assertEqual(80);
+      expect(view.fitView).assertFalse();
+      view.setZoom(100);
+      view.zoomBy(25);
+      expect(view.zoom).assertEqual(125);
+      view.zoomBy(ZOOM_MAX + 100);
+      expect(view.zoom).assertEqual(ZOOM_MAX);
+      view.zoomBy(-100000);
+      expect(view.zoom).assertEqual(ZOOM_MIN);
+      view.setZoom(12);
+      view.zoomBy(25);
+      expect(view.zoom).assertEqual(35);
+    });
+    it('fitZoomUsesLiveDocumentSizeAndViewport', 0, () => {
+      const doc = new DocumentState();
+      const view = new ViewportState(doc);
+      view.width = 800;
+      view.height = 600;
+      expect(view.fitZoom()).assertEqual(65);
+      expect(view.fitZoom(100)).assertEqual(65);
+      view.setZoom(150);
+      view.zoomFit();
+      expect(view.zoom).assertEqual(65);
+      expect(view.fitView).assertTrue();
+      doc.setSize(200, 100);
+      expect(view.fitZoom()).assertEqual(400);
+      expect(view.fitZoom(100)).assertEqual(100);
+      view.width = 0;
+      view.setZoom(90, true);
+      view.zoomFit();
+      expect(view.zoom).assertEqual(90);
+      expect(view.fitView).assertTrue();
+      expect(view.fitZoom()).assertEqual(100);
+    });
+    it('pointerUsesLiveBoundsAndClearKeepsLastPosition', 0, () => {
+      const doc = new DocumentState();
+      const view = new ViewportState(doc);
+      doc.setSize(20, 10);
+      view.setPointerPos(100.8, -3.2);
+      expect(view.mouseOnCanvas).assertTrue();
+      expect(view.mouseX).assertEqual(19);
+      expect(view.mouseY).assertEqual(0);
+      view.clearPointerPos();
+      expect(view.mouseOnCanvas).assertFalse();
+      expect(view.mouseX).assertEqual(19);
+    });
+    it('stateInstancesAreIsolatedAndResetOnlyClearsTransientFlags', 0, () => {
+      const a = new PaintState();
+      const b = new PaintState();
+      a.document.setSize(400, 300);
+      a.document.title = '草稿 - 画图';
+      a.document.modified = true;
+      a.viewport.setZoom(140, true);
+      a.viewport.showRuler = true;
+      a.selection.setSelectionRect(0, 0, 20, 20);
+      expect(b.document.canvasW).assertEqual(DEFAULT_CANVAS_W);
+      expect(b.viewport.zoom).assertEqual(100);
+      expect(b.viewport.showRuler).assertFalse();
+      expect(b.selection.active).assertFalse();
+      a.setTool(PaintTool.Select);
+      a.resetDocument();
+      expect(a.document.canvasW).assertEqual(400);
+      expect(a.document.canvasH).assertEqual(300);
+      expect(a.document.title).assertEqual('无标题 - 画图');
+      expect(a.document.dpi).assertEqual(120);
+      expect(a.document.modified).assertFalse();
+      expect(a.viewport.zoom).assertEqual(100);
+      expect(a.viewport.fitView).assertFalse();
+      expect(a.viewport.showRuler).assertTrue();
+      expect(a.selection.active).assertFalse();
+    });
+  });
+}

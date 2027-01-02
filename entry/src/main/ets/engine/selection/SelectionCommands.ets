@@ -124,8 +124,8 @@ export class DeleteSelectionCommand extends LayerPixelCommand {
       return;
     }
     const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
-    const docW = Math.max(1, Math.round(paint.canvasW));
-    const docH = Math.max(1, Math.round(paint.canvasH));
+    const docW = Math.max(1, Math.round(paint.document.canvasW));
+    const docH = Math.max(1, Math.round(paint.document.canvasH));
     let img: ImageData;
     try {
       img = rc.ctx.getImageData(0, 0, docW / d, docH / d);
@@ -175,7 +175,7 @@ export function selectAllPixels(): void {
   const before = SelectionSnapshot.capture();
   paint.setTool(PaintTool.Select);
   paint.selection.mode = 0;
-  paint.selection.setSelectionRect(0, 0, paint.canvasW, paint.canvasH);
+  paint.selection.setSelectionRect(0, 0, paint.document.canvasW, paint.document.canvasH);
   recordSelectionChange(before);
 }
 

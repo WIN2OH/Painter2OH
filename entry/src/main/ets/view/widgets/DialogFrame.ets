@@ -39,7 +39,7 @@ export struct DialogFrame {
     if (this.contentScale < 1) {
       return this.cardWidth;
     }
-    const vw = paint.viewportW > 0 ? paint.viewportW : this.cardWidth;
+    const vw = paint.viewport.width > 0 ? paint.viewport.width : this.cardWidth;
     return Math.min(this.cardWidth, Math.max(320, vw - 24));
   }
 

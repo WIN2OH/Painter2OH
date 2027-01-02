@@ -87,8 +87,8 @@ export class SelectTool extends ToolHandler {
       }
       // 浮块允许越界；像素捕获失败时没有可拖回的浮块，仅移动画布内选框。
       paint.selection.moving = true;
-      paint.selection.moveSelectionTo(this.floating ? nx : Math.max(0, Math.min(paint.canvasW - paint.selection.w, nx)),
-        this.floating ? ny : Math.max(0, Math.min(paint.canvasH - paint.selection.h, ny)));
+      paint.selection.moveSelectionTo(this.floating ? nx : Math.max(0, Math.min(paint.document.canvasW - paint.selection.w, nx)),
+        this.floating ? ny : Math.max(0, Math.min(paint.document.canvasH - paint.selection.h, ny)));
       if (this.floating) {
         SelectionFloat.moveTo(paint.selection.x, paint.selection.y);
       }
@@ -103,9 +103,9 @@ export class SelectTool extends ToolHandler {
       const lx = this.pathPts[n - 2];
       const ly = this.pathPts[n - 1];
       // 与最终选区使用相同的边界；放大时按屏幕间距采样，避免轮廓落后于指针。
-      const x = Math.max(0, Math.min(paint.canvasW, ev.x));
-      const y = Math.max(0, Math.min(paint.canvasH, ev.y));
-      if (Math.abs(x - lx) + Math.abs(y - ly) >= Math.min(1, 100 / paint.zoom)) {
+      const x = Math.max(0, Math.min(paint.document.canvasW, ev.x));
+      const y = Math.max(0, Math.min(paint.document.canvasH, ev.y));
+      if (Math.abs(x - lx) + Math.abs(y - ly) >= Math.min(1, 100 / paint.viewport.zoom)) {
         this.pathPts.push(x, y);
         Preview.previewLasso(this.pathPts);
       }

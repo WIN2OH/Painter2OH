@@ -4,6 +4,7 @@ import selectionDragTest from './SelectionDrag.test';
 import selectionLiftTest from './SelectionLift.test';
 import paintCatalogTest from './PaintCatalog.test';
 import selectionStateTest from './SelectionState.test';
+import documentViewportTest from './DocumentViewport.test';
 
 export default function testsuite() {
   localUnitTest();
@@ -12,4 +13,5 @@ export default function testsuite() {
   selectionLiftTest();
   paintCatalogTest();
   selectionStateTest();
+  documentViewportTest();
 }

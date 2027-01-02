@@ -10,8 +10,8 @@ import { DocumentTransformCommand } from './DocumentTransformCommand';
 export class CanvasResizeCommand {
   /** dx/dy 是旧图原点在新画布中的文档像素坐标。 */
   static resize(newW: number, newH: number, dx: number = 0, dy: number = 0): void {
-    const oldW = paint.canvasW;
-    const oldH = paint.canvasH;
+    const oldW = paint.document.canvasW;
+    const oldH = paint.document.canvasH;
     if (newW === oldW && newH === oldH) { return; }
     settleSelection();
     const ids: number[] = [];
@@ -50,7 +50,7 @@ export class CanvasResizeCommand {
     const scale = unit === 'in' ? d : (unit === 'cm' ? d / 2.54 : 1);
     const width = Math.max(1, Math.min(10000, Math.round(w * scale)));
     const height = Math.max(1, Math.min(10000, Math.round(h * scale)));
-    paint.dpi = d;
+    paint.document.dpi = d;
     CanvasResizeCommand.resize(width, height);
   }
 }

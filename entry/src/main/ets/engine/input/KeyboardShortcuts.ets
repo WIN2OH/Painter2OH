@@ -111,11 +111,11 @@ export class KeyboardShortcuts {
         break;
       case KeyCode.KEYCODE_R:
         // Ctrl+R：标尺开关（查看菜单）
-        paint.showRuler = !paint.showRuler;
+        paint.viewport.showRuler = !paint.viewport.showRuler;
         break;
       case KeyCode.KEYCODE_G:
         // Ctrl+G：网格线开关（查看菜单；网格画在投屏层，切换后重投）
-        paint.showGrid = !paint.showGrid;
+        paint.viewport.showGrid = !paint.viewport.showGrid;
         MainCanvas.refresh();
         break;
       default:
@@ -148,7 +148,7 @@ export class KeyboardShortcuts {
     if (paint.resizeOpen) { paint.resizeOpen = false; return; }
     if (paint.rotateCustomOpen) { paint.rotateCustomOpen = false; return; }
     if (paint.ribbonFloating) { paint.ribbonFloating = false; return; }
-    if (paint.fullscreen) { AppWindow.setFullscreen(false); return; }
+    if (paint.viewport.fullscreen) { AppWindow.setFullscreen(false); return; }
     if (paint.textDrafting) { paint.textDrafting = false; return; }
     if (paint.textEditing) { commitEditingText(); return; }
     if (SelectionFloat.active) { SelectionFloat.cancelTransform(); Preview.render(); return; }

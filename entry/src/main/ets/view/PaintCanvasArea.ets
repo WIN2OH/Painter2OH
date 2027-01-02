@@ -25,8 +25,8 @@ export struct PaintCanvasArea {
   @Local private offX: number = 0;
   @Local private offY: number = 0;
   /** 上一次画布内容尺寸（vp）：缩放或图像尺寸变化后把画布重新居中 */
-  private lastContentW: number = paint.canvasW * paint.zoom / 100;
-  private lastContentH: number = paint.canvasH * paint.zoom / 100;
+  private lastContentW: number = paint.document.canvasW * paint.viewport.zoom / 100;
+  private lastContentH: number = paint.document.canvasH * paint.viewport.zoom / 100;
   private display: CanvasDisplay = new CanvasDisplay();
   private gestures: CanvasGestures = new CanvasGestures();
   private workspace: WorkspaceInput = new WorkspaceInput(this.gestures.resize, this.scroller, DECOR_PAD);
@@ -54,16 +54,16 @@ export struct PaintCanvasArea {
   /** 画布内容尺寸（vp，随缩放变化） */
   private contentW(): number {
     // 画布 + Scroll 内容层四周 24vp 装饰余量（DECOR_PAD，与 build 中 .padding(24) 一致）
-    return paint.canvasW * paint.zoom / 100 + DECOR_PAD * 2;
+    return paint.document.canvasW * paint.viewport.zoom / 100 + DECOR_PAD * 2;
   }
 
   private contentH(): number {
-    return paint.canvasH * paint.zoom / 100 + DECOR_PAD * 2;
+    return paint.document.canvasH * paint.viewport.zoom / 100 + DECOR_PAD * 2;
   }
 
   /** 标尺占用（vp）：查看菜单开启标尺且非全屏时，滚动视口顶部/左侧各让出 20vp */
   private rulerInset(): number {
-    return paint.showRuler && !paint.fullscreen ? RULER_SIZE : 0;
+    return paint.viewport.showRuler && !paint.viewport.fullscreen ? RULER_SIZE : 0;
   }
 
   /** 横向标尺条长（vp）：区域宽 − 角块 20 */
@@ -171,11 +171,11 @@ export struct PaintCanvasArea {
     .onClick((e: ClickEvent) => this.workspace.click(e))
     .onAreaChange((_oldValue: Area, newValue: Area) => {
       // 视口尺寸上报（查看菜单"适应窗口"缩放用）
-      paint.viewportW = Number(newValue.width);
-      paint.viewportH = Number(newValue.height);
+      paint.viewport.width = Number(newValue.width);
+      paint.viewport.height = Number(newValue.height);
       // 适应窗口激活时，视口变化（窗口缩放/状态栏切换等）保持画布完整可见
-      if (paint.fitView) {
-        paint.zoomFit();
+      if (paint.viewport.fitView) {
+        paint.viewport.zoomFit();
       }
       this.syncOffset();
     })
@@ -186,13 +186,13 @@ export struct PaintCanvasArea {
       // 画布 + 自定义滚动条：滚动条占 12vp，不遮挡画布内容
       Column() {
         // 横向标尺条（查看菜单「标尺」；全屏查看模式隐藏）
-        if (paint.showRuler && !paint.fullscreen) {
+        if (paint.viewport.showRuler && !paint.viewport.fullscreen) {
           Row() {
             RulerCorner()
             HRuler({
               weight: 1,
-              originX: canvasOrigin(paint.viewportW, this.contentW(), this.offX, DECOR_PAD),
-              zoomFactor: paint.zoom / 100,
+              originX: canvasOrigin(paint.viewport.width, this.contentW(), this.offX, DECOR_PAD),
+              zoomFactor: paint.viewport.zoom / 100,
               stripLen: this.hRulerLen()
             })
           }
@@ -201,16 +201,16 @@ export struct PaintCanvasArea {
         }
         Row() {
           // 纵向标尺条（与横向标尺同时启停；事件穿透）
-          if (paint.showRuler && !paint.fullscreen) {
+          if (paint.viewport.showRuler && !paint.viewport.fullscreen) {
             VRuler({
-              originY: canvasOrigin(paint.viewportH, this.contentH(), this.offY, DECOR_PAD),
-              zoomFactor: paint.zoom / 100,
+              originY: canvasOrigin(paint.viewport.height, this.contentH(), this.offY, DECOR_PAD),
+              zoomFactor: paint.viewport.zoom / 100,
               stripLen: this.vBarViewport()
             })
           }
           this.workspaceScroll()
           // 纵向滚动条：内容超出时紧贴滚动区右侧常驻显示（全屏查看模式隐藏）
-          if (this.hasVBar() && !paint.fullscreen) {
+          if (this.hasVBar() && !paint.viewport.fullscreen) {
             VScrollBar({
               viewport: this.vBarViewport(),
               content: this.contentH(),
@@ -225,7 +225,7 @@ export struct PaintCanvasArea {
         .layoutWeight(1)
 
         // 横向滚动条：内容超出时紧贴滚动区底部常驻显示（右下角补一块轨道色；全屏查看模式隐藏）
-        if (this.hasHBar() && !paint.fullscreen) {
+        if (this.hasHBar() && !paint.viewport.fullscreen) {
           Row() {
             HScrollBar({
               viewport: this.hBarViewport(),
@@ -254,7 +254,7 @@ export struct PaintCanvasArea {
         this.syncOffset();
       })
 
-      if (!paint.fullscreen && hasCanvasSliders(paint.tool)) {
+      if (!paint.viewport.fullscreen && hasCanvasSliders(paint.tool)) {
         CanvasSliders({ tool: paint.tool, areaH: this.areaH, horizontalBar: this.hasHBar() })
       }
       if (paint.blurClearMode && this.areaW > 0) {

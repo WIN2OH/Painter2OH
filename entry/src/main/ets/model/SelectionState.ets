@@ -1,11 +1,8 @@
 /**
  * 选区状态（矩形 / 自由格式 / 反选补集）：从 PaintState 拆出的独立可观察模型。
- * 画布尺寸只通过窄接口 SelectionCanvasBounds 实时读取，不依赖全局 paint。
+ * 画布尺寸只通过窄接口 CanvasBounds 实时读取，不依赖全局 paint。
  */
-export interface SelectionCanvasBounds {
-  readonly canvasW: number;
-  readonly canvasH: number;
-}
+import { CanvasBounds } from './CanvasBounds';
 
 /** 只描述历史几何，不引入命令或渲染依赖。 */
 export interface SelectionGeometry {
@@ -21,7 +18,7 @@ export interface SelectionGeometry {
 
 @ObservedV2
 export class SelectionState {
-  private readonly bounds: SelectionCanvasBounds;
+  private readonly bounds: CanvasBounds;
 
   /** 矩形选区（画布像素坐标）；active=false 表示无选区。宽度/高度为 0 时也视为无选区 */
   @Trace active: boolean = false;
@@ -50,7 +47,7 @@ export class SelectionState {
   /** 透明选择偏好独立于几何，撤销、清空选区时保留。 */
   @Trace transparent: boolean = false;
 
-  constructor(bounds: SelectionCanvasBounds) {
+  constructor(bounds: CanvasBounds) {
     this.bounds = bounds;
   }
 

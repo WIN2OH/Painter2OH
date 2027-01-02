@@ -30,7 +30,7 @@ export class PickerTool extends ToolHandler {
     if (rc.ctx === null) {
       return;
     }
-    const c = PixelOps.pickCompositeColor(paint.canvasW, paint.canvasH, ev.x, ev.y);
+    const c = PixelOps.pickCompositeColor(paint.document.canvasW, paint.document.canvasH, ev.x, ev.y);
     if (c === '') {
       return;
     }

@@ -20,7 +20,7 @@ export class SelectionDrag {
 
   /** 旋转手柄位置（画布逻辑坐标：选框上缘正中外 14 逻辑像素，覆盖层 28vp 圆钮折算） */
   private selectionRotateHandlePoint(): number[] {
-    const z = paint.zoom / 100;
+    const z = paint.viewport.zoom / 100;
     // 与覆盖层同一规则：贴近画布上缘时圆钮移到框内 4..26vp（中心 15vp）。
     const cy = paint.selection.y * z - 28 < 0
       ? paint.selection.y + 15 / z
@@ -36,7 +36,7 @@ export class SelectionDrag {
   begin(ev: ToolEvent, down: ToolEvent): boolean {
     if (!paint.selection.active || paint.selection.drafting) { return false; }
     // Pan 识别时指针可能已经移出手柄。命中与变换基准都取按下点，首帧位移单独应用。
-    const z = paint.zoom / 100;
+    const z = paint.viewport.zoom / 100;
     const rp = this.selectionRotateHandlePoint();
     this.rotating = Math.hypot(down.x - rp[0], down.y - rp[1]) <= 14 / z;
     if (this.rotating) {
@@ -71,10 +71,10 @@ export class SelectionDrag {
     let x1 = Math.max(x, x + w);
     let y0 = Math.min(y, y + h);
     let y1 = Math.max(y, y + h);
-    x0 = Math.max(0, Math.min(paint.canvasW - 2, x0));
-    y0 = Math.max(0, Math.min(paint.canvasH - 2, y0));
-    x1 = Math.max(x0 + 2, Math.min(paint.canvasW, x1));
-    y1 = Math.max(y0 + 2, Math.min(paint.canvasH, y1));
+    x0 = Math.max(0, Math.min(paint.document.canvasW - 2, x0));
+    y0 = Math.max(0, Math.min(paint.document.canvasH - 2, y0));
+    x1 = Math.max(x0 + 2, Math.min(paint.document.canvasW, x1));
+    y1 = Math.max(y0 + 2, Math.min(paint.document.canvasH, y1));
     if (this.resizeBaseSel !== null && this.resizeBaseSel.raster) {
       const scaled = this.resizeBaseSel.scaledTo(x0, y0, x1 - x0, y1 - y0);
       if (scaled.w > 0 && scaled.h > 0) {

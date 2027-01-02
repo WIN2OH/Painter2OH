@@ -27,7 +27,7 @@ export struct SelectionOverlay {
   /** 画布文档尺寸（反向选择时描画布边框用） */
   @Param canvasW: number = 0;
   @Param canvasH: number = 0;
-  /** 画布缩放（paint.zoom / 100）：画布像素 → 屏幕 vp */
+  /** 画布缩放（paint.viewport.zoom / 100）：画布像素 → 屏幕 vp */
   @Param zoomRatio: number = 1;
 
   private px(v: number): number {

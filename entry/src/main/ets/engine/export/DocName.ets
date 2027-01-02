@@ -5,7 +5,7 @@ import { paint } from '../../model/PaintModel';
 
 /** 文档默认基名：标题去掉 " - 画图" 与扩展名；空则"无标题" */
 export function documentBaseName(): string {
-  let t = paint.title;
+  let t = paint.document.title;
   const suffix = ' - 画图';
   if (t.endsWith(suffix)) {
     t = t.substring(0, t.length - suffix.length);

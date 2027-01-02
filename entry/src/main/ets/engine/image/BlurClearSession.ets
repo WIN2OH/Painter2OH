@@ -88,8 +88,8 @@ export class BlurClearSession {
 
   static async apply(): Promise<boolean> {
     BlurClearSession.end();
-    const w = Math.round(paint.canvasW);
-    const h = Math.round(paint.canvasH);
+    const w = Math.round(paint.document.canvasW);
+    const h = Math.round(paint.document.canvasH);
     const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
     const sourceCtx = DocumentBitmap.contextFor(layers.activeId);
     if (sourceCtx === null || w <= 0 || h <= 0 || BlurClearSession.strokes.length === 0) { return false; }

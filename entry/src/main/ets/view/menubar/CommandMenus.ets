@@ -31,7 +31,7 @@ export struct FileMenuContent {
   private doExit(): void {
     this.onAction();
     // 有未保存修改：先弹保存提示，保存/放弃后再退出
-    if (paint.modified || paint.selection.pastePending) {
+    if (paint.document.modified || paint.selection.pastePending) {
       paint.savePromptAction = 'exit';
       paint.savePromptOpen = true;
       return;
@@ -216,10 +216,10 @@ export struct ZoomSubContent {
 
   build() {
     Column() {
-      MenuRow({ label: '放大', onTap: () => this.pick(() => paint.zoomBy(25)) })
-      MenuRow({ label: '缩小', onTap: () => this.pick(() => paint.zoomBy(-25)) })
-      MenuRow({ label: '100%', onTap: () => this.pick(() => { paint.setZoom(100); }) })
-      MenuRow({ label: '适应窗口', onTap: () => this.pick(() => paint.zoomFit()) })
+      MenuRow({ label: '放大', onTap: () => this.pick(() => paint.viewport.zoomBy(25)) })
+      MenuRow({ label: '缩小', onTap: () => this.pick(() => paint.viewport.zoomBy(-25)) })
+      MenuRow({ label: '100%', onTap: () => this.pick(() => { paint.viewport.setZoom(100); }) })
+      MenuRow({ label: '适应窗口', onTap: () => this.pick(() => paint.viewport.zoomFit()) })
     }
     .width(180)
     .padding(4)
@@ -277,27 +277,27 @@ export struct ViewMenuContent {
       MenuCheckRow({
         label: '标尺',
         shortcut: 'Ctrl+R',
-        checked: paint.showRuler,
+        checked: paint.viewport.showRuler,
         onTap: () => {
-          paint.showRuler = !paint.showRuler;
+          paint.viewport.showRuler = !paint.viewport.showRuler;
           this.onAction();
         }
       })
       MenuCheckRow({
         label: '网格线',
         shortcut: 'Ctrl+G',
-        checked: paint.showGrid,
+        checked: paint.viewport.showGrid,
         onTap: () => {
-          paint.showGrid = !paint.showGrid;
+          paint.viewport.showGrid = !paint.viewport.showGrid;
           MainCanvas.refresh();
           this.onAction();
         }
       })
       MenuCheckRow({
         label: '状态栏',
-        checked: paint.showStatusBar,
+        checked: paint.viewport.showStatusBar,
         onTap: () => {
-          paint.showStatusBar = !paint.showStatusBar;
+          paint.viewport.showStatusBar = !paint.viewport.showStatusBar;
           this.onAction();
         }
       })
@@ -315,7 +315,7 @@ export struct ViewMenuContent {
         icon: $r('app.media.paint_thumbnail'),
         label: '缩略图',
         onTap: () => {
-          paint.thumbnailOpen = !paint.thumbnailOpen;
+          paint.viewport.thumbnailOpen = !paint.viewport.thumbnailOpen;
           this.onAction();
         }
       })

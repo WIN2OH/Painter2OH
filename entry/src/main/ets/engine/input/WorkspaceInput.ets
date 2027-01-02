@@ -27,20 +27,20 @@ export class WorkspaceInput {
 
   private viewportPoint(x: number, y: number): ToolEvent {
     const offset = this.scroller.currentOffset();
-    const z = paint.zoom / 100;
-    const left = canvasOrigin(paint.viewportW, paint.canvasW * z + 2 * this.pad, offset.xOffset, this.pad);
-    const top = canvasOrigin(paint.viewportH, paint.canvasH * z + 2 * this.pad, offset.yOffset, this.pad);
+    const z = paint.viewport.zoom / 100;
+    const left = canvasOrigin(paint.viewport.width, paint.document.canvasW * z + 2 * this.pad, offset.xOffset, this.pad);
+    const top = canvasOrigin(paint.viewport.height, paint.document.canvasH * z + 2 * this.pad, offset.yOffset, this.pad);
     return new ToolEvent((x - left) / z, (y - top) / z);
   }
 
   private outsideCanvas(ev: ToolEvent): boolean {
-    return ev.x < 0 || ev.y < 0 || ev.x >= paint.canvasW || ev.y >= paint.canvasH;
+    return ev.x < 0 || ev.y < 0 || ev.x >= paint.document.canvasW || ev.y >= paint.document.canvasH;
   }
 
   private centeredPoint(x: number, y: number): ToolEvent {
-    const z = paint.zoom / 100;
-    return new ToolEvent((x - paint.viewportW / 2) / z + paint.canvasW / 2,
-      (y - paint.viewportH / 2) / z + paint.canvasH / 2);
+    const z = paint.viewport.zoom / 100;
+    return new ToolEvent((x - paint.viewport.width / 2) / z + paint.document.canvasW / 2,
+      (y - paint.viewport.height / 2) / z + paint.document.canvasH / 2);
   }
 
   touch(e: TouchEvent): void {
@@ -68,8 +68,8 @@ export class WorkspaceInput {
           return;
         }
       }
-      const z = paint.zoom / 100;
-      if (paint.canvasW * z <= paint.viewportW && paint.canvasH * z <= paint.viewportH) {
+      const z = paint.viewport.zoom / 100;
+      if (paint.document.canvasW * z <= paint.viewport.width && paint.document.canvasH * z <= paint.viewport.height) {
         this.resize.beginAt(this.centeredPoint(t.x, t.y), 3.5 / z);
       }
     } else if (e.type === TouchType.Move) {

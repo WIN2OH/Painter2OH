@@ -29,9 +29,9 @@ export class MainCanvas {
     if (ctx === null) {
       return;
     }
-    const w = DocumentBitmap.docW > 0 ? DocumentBitmap.docW : Math.max(1, Math.round(paint.canvasW));
-    const h = DocumentBitmap.docH > 0 ? DocumentBitmap.docH : Math.max(1, Math.round(paint.canvasH));
-    const z = paint.zoom / 100;
+    const w = DocumentBitmap.docW > 0 ? DocumentBitmap.docW : Math.max(1, Math.round(paint.document.canvasW));
+    const h = DocumentBitmap.docH > 0 ? DocumentBitmap.docH : Math.max(1, Math.round(paint.document.canvasH));
+    const z = paint.viewport.zoom / 100;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, w * z, h * z);
@@ -58,7 +58,7 @@ export class MainCanvas {
 
   /** 网格线（查看菜单开关）：每 10 文档像素一条浅灰线；仅屏幕装饰，不进文档位图与导出 */
   private static drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, z: number): void {
-    if (!paint.showGrid || 10 * z < 3) {
+    if (!paint.viewport.showGrid || 10 * z < 3) {
       return;
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -89,8 +89,8 @@ export class MainCanvas {
     const ctx = MainCanvas.screenCtx;
     if (ctx === null) { return; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, Math.max(1, paint.canvasW * paint.zoom / 100),
-      Math.max(1, paint.canvasH * paint.zoom / 100));
+    ctx.clearRect(0, 0, Math.max(1, paint.document.canvasW * paint.viewport.zoom / 100),
+      Math.max(1, paint.document.canvasH * paint.viewport.zoom / 100));
   }
 
 }

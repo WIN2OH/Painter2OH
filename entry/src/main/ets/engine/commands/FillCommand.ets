@@ -26,7 +26,7 @@ export class FillCommand extends LayerPixelCommand {
     const rc = RenderContext.instance;
     if (rc.ctx !== null) {
       // 画布尺寸直读模型（RenderContext.canvasW 从不维护、恒为初值 1024×768 的历史遗留坑）
-      PixelOps.floodFill(rc.ctx, paint.canvasW, paint.canvasH, this.seedX, this.seedY, this.color, this.tolerance);
+      PixelOps.floodFill(rc.ctx, paint.document.canvasW, paint.document.canvasH, this.seedX, this.seedY, this.color, this.tolerance);
     }
   }
 

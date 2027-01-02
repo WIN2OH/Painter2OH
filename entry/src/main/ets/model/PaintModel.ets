@@ -1,17 +1,18 @@
 /**
  * Windows 画图 (MS Paint) 风格鸿蒙应用 —— 全局状态与数据模型
  */
-import { CanvasSizeStore, StoreContext } from '../engine/persist/CanvasSizeStore';
+import { StoreContext } from '../engine/persist/CanvasSizeStore';
 import { RibbonStore } from '../engine/persist/RibbonStore';
 import { PaintTool, BrushKind, PaintShape } from './PaintTypes';
-import { DEFAULT_CANVAS_W, DEFAULT_CANVAS_H } from './CanvasDefaults';
 import { TEXT_BOX_W, TEXT_BOX_MIN_H } from './TextDefaults';
 import { PALETTE_ROW3 } from './ColorPalette';
-import { SelectionState, SelectionCanvasBounds } from './SelectionState';
+import { SelectionState } from './SelectionState';
+import { DocumentState } from './DocumentState';
+import { ViewportState } from './ViewportState';
 
 /** 全局应用状态（V2 可观察单例） */
 @ObservedV2
-export class PaintState implements SelectionCanvasBounds {
+export class PaintState {
   @Trace tool: PaintTool = PaintTool.Brush;
   @Trace shape: PaintShape = PaintShape.Line;
   @Trace brushKind: BrushKind = BrushKind.Round;
@@ -79,30 +80,11 @@ export class PaintState implements SelectionCanvasBounds {
   }
   /** 油漆桶填充宽容度 0-100（越大忽略越多颜色差异；像素差异容忍 = tolerance*10.2/1020 全量程） */
   @Trace fillTolerance: number = 10;
-  @Trace zoom: number = 100;
-  /** 「适应窗口大小」激活态：点击状态栏该按钮后为 true，任何手动缩放修改都会复位 */
-  @Trace fitView: boolean = false;
-  @Trace canvasW: number = DEFAULT_CANVAS_W;
-  @Trace canvasH: number = DEFAULT_CANVAS_H;
   @Trace maximized: boolean = false;
-  @Trace title: string = '无标题 - 画图';
   /** 描边样式、线宽和填充样式独立，隐藏边框时保留线宽。 */
   @Trace shapeOutlineMode: string = 'solid';
   @Trace shapeOutlineWidth: number = 3;
   @Trace shapeFillMode: string = 'none';
-  /** 查看菜单开关：状态栏显示 */
-  @Trace showStatusBar: boolean = true;
-  /** 查看菜单开关：标尺（画布区顶部/左侧 20vp 刻度条，几何见 engine/render/RulerRenderer） */
-  @Trace showRuler: boolean = false;
-  /** 查看菜单开关：网格线（画布上每 10 文档像素的浅灰网格；仅屏幕装饰，不进文档位图与导出） */
-  @Trace showGrid: boolean = false;
-  /** 查看菜单开关：缩略图面板（右下角浮动卡片，显示整幅文档缩览 + 当前视口矩形，点击导航） */
-  @Trace thumbnailOpen: boolean = false;
-  /** 查看菜单开关：真全屏（窗口沉浸 maximize 铺满整屏 + 隐藏标题栏/命令栏/功能区/状态栏，只留画布；切换走 engine/window/AppWindow） */
-  @Trace fullscreen: boolean = false;
-  /** 画布区视口尺寸（vp，PaintCanvasArea onAreaChange 上报；"适应窗口"缩放用） */
-  @Trace viewportW: number = 0;
-  @Trace viewportH: number = 0;
   /** 窗口内容区宽（vp，Index 根 onAreaChange 上报；停靠缩略图的宽度分配用，不受画布收缩影响） */
   @Trace windowW: number = 0;
 
@@ -110,8 +92,7 @@ export class PaintState implements SelectionCanvasBounds {
   @Trace busy: boolean = false;
   @Trace busyText: string = '正在打开图片…';
 
-  /** 图像属性：分辨率（DPI，非像素单位换算用）与对话框开关 */
-  @Trace dpi: number = 120;
+  /** 图像属性对话框开关（DPI 等文档属性在 document 中） */
   @Trace imagePropsOpen: boolean = false;
   /** 应用内图像剪贴板是否有内容（编辑菜单「粘贴」可用态） */
   @Trace clipboardHas: boolean = false;
@@ -137,8 +118,6 @@ export class PaintState implements SelectionCanvasBounds {
   /** 主题版本号：系统深浅色切换时 +1，驱动 Canvas(棋盘格/缩略预览等字符串色)重绘 */
   @Trace themeVersion: number = 0;
 
-  /** 文档是否有未保存修改（退出/新建/打开前提示保存） */
-  @Trace modified: boolean = false;
   /** 保存提示对话框开关（退出/新建/打开前，有未保存修改时弹出） */
   @Trace savePromptOpen: boolean = false;
   /** 保存提示对话框通过（保存成功或不保存）后执行的待办动作：'exit' 退出 | 'new' 新建 | 'open' 打开（每次打开对话框前必须显式设置，取消后复位为 'exit'） */
@@ -203,30 +182,14 @@ export class PaintState implements SelectionCanvasBounds {
     }
   }
 
-  /** 鼠标是否停留在画布上（状态栏「鼠标位置」显示/清空用） */
-  @Trace mouseOnCanvas: boolean = false;
-  /** 鼠标在画布上的位置（画布逻辑像素，已按缩放折算） */
-  @Trace mouseX: number = 0;
-  @Trace mouseY: number = 0;
+  /** 文档领域状态（尺寸/DPI/标题/未保存标记） */
+  readonly document: DocumentState = new DocumentState();
 
-  /** 更新鼠标在画布上的位置（像素坐标，clamp 到画布范围） */
-  setPointerPos(x: number, y: number): void {
-    const px = Math.max(0, Math.min(this.canvasW - 1, Math.floor(x)));
-    const py = Math.max(0, Math.min(this.canvasH - 1, Math.floor(y)));
-    if (this.mouseX !== px || this.mouseY !== py) {
-      this.mouseX = px;
-      this.mouseY = py;
-    }
-    this.mouseOnCanvas = true;
-  }
+  /** 视口领域状态（缩放/视图开关/视口尺寸/鼠标位置） */
+  readonly viewport: ViewportState = new ViewportState(this.document);
 
-  /** 鼠标离开画布：状态栏位置文本清空 */
-  clearPointerPos(): void {
-    this.mouseOnCanvas = false;
-  }
-
-  /** 选区状态（独立可观察模型；画布尺寸经窄接口实时读取本实例的 canvasW/canvasH） */
-  readonly selection: SelectionState = new SelectionState(this);
+  /** 选区状态（独立可观察模型；画布尺寸经窄接口实时读取文档尺寸） */
+  readonly selection: SelectionState = new SelectionState(this.document);
 
   /** 切换工具：离开选择工具时自动取消选区（原版行为：换工具即放弃选区） */
   setTool(t: PaintTool): void {
@@ -244,8 +207,8 @@ export class PaintState implements SelectionCanvasBounds {
 
   /** 新建文档沿用当前像素尺寸，重置缩放和 DPI，内容由 history.clear 清空。 */
   resetDocument(): void {
-    this.setZoom(100);
-    this.dpi = 120;
+    this.viewport.setZoom(100);
+    this.document.resetMetadata();
     this.textEditing = false;
     this.textDrafting = false;
     this.shapeEditing = false;
@@ -254,10 +217,8 @@ export class PaintState implements SelectionCanvasBounds {
 
   /** 实际变更尺寸时同步选区和偏好设置，位图重放不调用。 */
   applyImageSize(w: number, h: number): void {
-    this.canvasW = w;
-    this.canvasH = h;
+    this.document.resize(w, h);
     this.selection.clearSelection();
-    CanvasSizeStore.save(undefined, w, h);
   }
 
   /** 添加颜色到调色板最下方一行：先填第一个空槽；满后从 palettaWriteIdx 起循环覆盖 */
@@ -314,26 +275,6 @@ export class PaintState implements SelectionCanvasBounds {
     } else {
       this.color2 = hex;
     }
-  }
-
-  /** 设置视图缩放；fit=true 仅由「适应窗口大小」使用，其余任何缩放修改都会退出该激活态 */
-  setZoom(v: number, fit: boolean = false): void {
-    this.zoom = v;
-    this.fitView = fit;
-  }
-
-  /** 缩放步进（菜单"放大/缩小"、快捷键），结果吸附到 5 的倍数 */
-  zoomBy(delta: number): void {
-    this.setZoom(Math.max(10, Math.min(1000, Math.round((this.zoom + delta) / 5) * 5)));
-  }
-
-  /** 适应窗口：画布完整可见的最大缩放（吸附 5 的倍数，限 10..1000），并点亮状态栏按钮 */
-  zoomFit(): void {
-    if (this.viewportW <= 0 || this.viewportH <= 0) {
-      return;
-    }
-    const k = Math.min(this.viewportW / this.canvasW, this.viewportH / this.canvasH) * 100;
-    this.setZoom(Math.max(10, Math.min(1000, Math.floor(k / 5) * 5)), true);
   }
 }
 

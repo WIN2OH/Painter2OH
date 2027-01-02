@@ -31,8 +31,8 @@ export class ImageTransforms {
       return null;
     }
     const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
-    const w = Math.max(1, Math.round(paint.canvasW));
-    const h = Math.max(1, Math.round(paint.canvasH));
+    const w = Math.max(1, Math.round(paint.document.canvasW));
+    const h = Math.max(1, Math.round(paint.document.canvasH));
     try {
       return ctx.getImageData(0, 0, w / d, h / d);
     } catch (e) {
@@ -97,8 +97,8 @@ export class ImageTransforms {
     if (!SelectionMask.active()) {
       return false;
     }
-    const oldW = Math.max(1, Math.round(paint.canvasW));
-    const oldH = Math.max(1, Math.round(paint.canvasH));
+    const oldW = Math.max(1, Math.round(paint.document.canvasW));
+    const oldH = Math.max(1, Math.round(paint.document.canvasH));
     const x = Math.max(0, Math.min(oldW - 1, Math.round(paint.selection.x)));
     const y = Math.max(0, Math.min(oldH - 1, Math.round(paint.selection.y)));
     const w = Math.max(1, Math.min(oldW - x, Math.round(paint.selection.w)));
@@ -154,8 +154,8 @@ export class ImageTransforms {
       const result = SelectionPixelTransform.rotate(src, sel, degrees);
       return ImageTransforms.commitSelection(sel, result, 'rotate-selection');
     }
-    const oldW = Math.max(1, Math.round(paint.canvasW));
-    const oldH = Math.max(1, Math.round(paint.canvasH));
+    const oldW = Math.max(1, Math.round(paint.document.canvasW));
+    const oldH = Math.max(1, Math.round(paint.document.canvasH));
     const sources = ImageTransforms.docImages();
     if (sources === null || sources.length === 0 || sources[0].width < 1) {
       return false;
@@ -246,8 +246,8 @@ export class ImageTransforms {
     if (a === 90 || a === 180 || a === -90) {
       return ImageTransforms.rotate(a === -90 ? 270 : a);
     }
-    const oldW = Math.max(1, Math.round(paint.canvasW));
-    const oldH = Math.max(1, Math.round(paint.canvasH));
+    const oldW = Math.max(1, Math.round(paint.document.canvasW));
+    const oldH = Math.max(1, Math.round(paint.document.canvasH));
     const sources = ImageTransforms.docImages();
     if (sources === null || sources.length === 0 || sources[0].width < 1 || sources[0].height < 1) {
       return false;
@@ -278,8 +278,8 @@ export class ImageTransforms {
       const result = SelectionPixelTransform.flip(src, sel, horizontal);
       return ImageTransforms.commitSelection(sel, result, horizontal ? 'flip-selection-h' : 'flip-selection-v');
     }
-    const oldW = Math.max(1, Math.round(paint.canvasW));
-    const oldH = Math.max(1, Math.round(paint.canvasH));
+    const oldW = Math.max(1, Math.round(paint.document.canvasW));
+    const oldH = Math.max(1, Math.round(paint.document.canvasH));
     const sources = ImageTransforms.docImages();
     if (sources === null || sources.length === 0 || sources[0].width < 1) {
       return false;
@@ -318,8 +318,8 @@ export class ImageTransforms {
    * 文档位图上的 drawImage(PixelMap) 实测空白，故不用），纯平移算法在 PixelShear。
    */
   static resizeSkew(width: number, height: number, skewX: number, skewY: number): boolean {
-    const oldW = Math.max(1, Math.round(paint.canvasW));
-    const oldH = Math.max(1, Math.round(paint.canvasH));
+    const oldW = Math.max(1, Math.round(paint.document.canvasW));
+    const oldH = Math.max(1, Math.round(paint.document.canvasH));
     const a = Math.max(-89, Math.min(89, isNaN(skewX) ? 0 : skewX));
     const b = Math.max(-89, Math.min(89, isNaN(skewY) ? 0 : skewY));
     // 非法宽高回退为当前尺寸（对话框已校验，此处防御非有限值导致 NaN 尺寸）

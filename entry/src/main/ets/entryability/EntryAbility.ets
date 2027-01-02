@@ -37,8 +37,7 @@ export default class EntryAbility extends UIAbility {
     themeMode.initialize(this.context, isDarkConfig(this.context));
     const saved = CanvasSizeStore.load(this.context);
     if (saved !== null) {
-      paint.canvasW = saved[0];
-      paint.canvasH = saved[1];
+      paint.document.setSize(saved[0], saved[1]);
     }
   }
 

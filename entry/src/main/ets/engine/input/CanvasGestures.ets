@@ -91,7 +91,7 @@ export class CanvasGestures {
   private suppressClick: boolean = false;
 
   private scaleFactor(): number {
-    return paint.zoom / 100;
+    return paint.viewport.zoom / 100;
   }
 
   /** 逻辑坐标换算（物理事件 -> 画布逻辑坐标）；secondary = 鼠标右键 */
@@ -166,14 +166,14 @@ export class CanvasGestures {
         ToolRegistry.current().onUp(this.last);
       }
       // 鼠标离开画布：状态栏位置显示清空
-      paint.clearPointerPos();
+      paint.viewport.clearPointerPos();
     }
   }
 
   mouse(e: MouseEvent): void {
     // 状态栏「鼠标位置」：画布逻辑像素坐标（随缩放折算）
     const pos = this.logical(e.x, e.y);
-    paint.setPointerPos(pos.x, pos.y);
+    paint.viewport.setPointerPos(pos.x, pos.y);
     if (e.action === MouseAction.Press) {
       const right = e.button === MouseButton.Right;
       this.mouseRight = right;

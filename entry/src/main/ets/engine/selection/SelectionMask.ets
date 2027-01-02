@@ -47,8 +47,8 @@ export class SelectionSnapshot implements SelectionGeometry {
 
   /** 将当前普通选区转换成画布内的实际补集（不改变原选区或历史快照）。 */
   complement(): SelectionSnapshot {
-    const width = Math.max(1, Math.round(paint.canvasW));
-    const height = Math.max(1, Math.round(paint.canvasH));
+    const width = Math.max(1, Math.round(paint.document.canvasW));
+    const height = Math.max(1, Math.round(paint.document.canvasH));
     if (this.w <= 0 || this.h <= 0) {
       return SelectionSnapshot.empty();
     }
@@ -122,8 +122,8 @@ export class SelectionSnapshot implements SelectionGeometry {
     if (this.raster) {
       const left = Math.max(0, this.x);
       const top = Math.max(0, this.y);
-      const right = Math.min(paint.canvasW, this.x + this.w);
-      const bottom = Math.min(paint.canvasH, this.y + this.h);
+      const right = Math.min(paint.document.canvasW, this.x + this.w);
+      const bottom = Math.min(paint.document.canvasH, this.y + this.h);
       if (right <= left || bottom <= top) {
         return SelectionSnapshot.empty();
       }
@@ -152,8 +152,8 @@ export class SelectionSnapshot implements SelectionGeometry {
     }
     const left = Math.max(0, this.x);
     const top = Math.max(0, this.y);
-    const right = Math.min(paint.canvasW, this.x + this.w);
-    const bottom = Math.min(paint.canvasH, this.y + this.h);
+    const right = Math.min(paint.document.canvasW, this.x + this.w);
+    const bottom = Math.min(paint.document.canvasH, this.y + this.h);
     if (right <= left || bottom <= top) {
       return new SelectionSnapshot(0, 0, 0, 0, [], false);
     }

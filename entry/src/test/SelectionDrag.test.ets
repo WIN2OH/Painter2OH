@@ -7,13 +7,13 @@ export default function selectionDragTest(): void {
   describe('SelectionDrag', () => {
     let zoom: number = 100;
     beforeEach(() => {
-      zoom = paint.zoom;
-      paint.zoom = 100;
+      zoom = paint.viewport.zoom;
+      paint.viewport.zoom = 100;
       paint.selection.setSelectionRect(100, 100, 200, 150);
     });
     afterEach(() => {
       paint.selection.clearSelection();
-      paint.zoom = zoom;
+      paint.viewport.zoom = zoom;
     });
 
     // 本地测试没有位图上下文，验证框几何与手势归属，像素由模拟器验证。

@@ -58,8 +58,8 @@ export class DocumentBitmap {
 
   /** 先分配，全部成功才替换；图层增删不重建其余位图。 */
   static ensure(items: PaintLayer[] = layers.items): boolean {
-    const w = Math.max(1, Math.round(paint.canvasW));
-    const h = Math.max(1, Math.round(paint.canvasH));
+    const w = Math.max(1, Math.round(paint.document.canvasW));
+    const h = Math.max(1, Math.round(paint.document.canvasH));
     const resized = DocumentBitmap.docW !== w || DocumentBitmap.docH !== h;
     const d = resized ? screenDensity() : DocumentBitmap.density;
     const next = new Map<number, LayerSurface>();

@@ -10,10 +10,10 @@ import { window } from '@kit.ArkUI';
 import { paint } from '../../model/PaintModel';
 
 export class AppWindow {
-  /** 真全屏开关：置位 paint.fullscreen（隐藏应用 UI）同时窗口 maximize/recover */
+  /** 真全屏开关：置位 paint.viewport.fullscreen（隐藏应用 UI）同时窗口 maximize/recover */
   static setFullscreen(on: boolean): void {
     paint.ribbonFloating = false;
-    paint.fullscreen = on;
+    paint.viewport.fullscreen = on;
     const win = AppStorage.get<window.Window>('paintMainWindow');
     if (!win) {
       return;
@@ -42,6 +42,6 @@ export class AppWindow {
   }
 
   static toggleFullscreen(): void {
-    AppWindow.setFullscreen(!paint.fullscreen);
+    AppWindow.setFullscreen(!paint.viewport.fullscreen);
   }
 }

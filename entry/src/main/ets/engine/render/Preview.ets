@@ -56,7 +56,7 @@ export class Preview {
       Preview.render();
       return;
     }
-    Preview.lassoPhase = drawSelectionOutline(sc, points, paint.zoom / 100, false,
+    Preview.lassoPhase = drawSelectionOutline(sc, points, paint.viewport.zoom / 100, false,
       points.length - 4, Preview.lassoPhase);
   }
 
@@ -69,8 +69,8 @@ export class Preview {
 
   /** 确保预览位图与当前文档同尺寸（文档像素分辨率，与主位图一致） */
   private static ensure(): void {
-    const w = Math.max(1, Math.round(paint.canvasW));
-    const h = Math.max(1, Math.round(paint.canvasH));
+    const w = Math.max(1, Math.round(paint.document.canvasW));
+    const h = Math.max(1, Math.round(paint.document.canvasH));
     if (Preview.ctx !== null && Preview.docW === w && Preview.docH === h) {
       return;
     }
@@ -90,9 +90,9 @@ export class Preview {
     if (sc === null) {
       return;
     }
-    const z = paint.zoom / 100;
+    const z = paint.viewport.zoom / 100;
     sc.setTransform(1, 0, 0, 1, 0, 0);
-    sc.clearRect(0, 0, paint.canvasW * z, paint.canvasH * z);
+    sc.clearRect(0, 0, paint.document.canvasW * z, paint.document.canvasH * z);
     if (Preview.lasso !== null && paint.selection.drafting) {
       if (Preview.replacesMain) {
         Preview.replacesMain = false;

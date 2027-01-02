@@ -67,14 +67,14 @@ export class ShapeEditSession {
     const b = this.bounds(item);
     const cx = b[0] + b[2] / 2;
     const cy = b[1] + b[3] / 2;
-    const radius = 10 * 100 / paint.zoom;
+    const radius = 10 * 100 / paint.viewport.zoom;
     const pts: number[][] = [
       [b[0], b[1]], [cx, b[1]], [b[0] + b[2], b[1]],
       [b[0], cy], [b[0] + b[2], cy],
       [b[0], b[1] + b[3]], [cx, b[1] + b[3]], [b[0] + b[2], b[1] + b[3]]
     ];
-    const rp = this.rotatePoint(cx, b[1] - 17 * 100 / paint.zoom, cx, cy, item.rotation);
-    if (Math.hypot(x - rp[0], y - rp[1]) <= Math.max(radius, 14 * 100 / paint.zoom)) {
+    const rp = this.rotatePoint(cx, b[1] - 17 * 100 / paint.viewport.zoom, cx, cy, item.rotation);
+    if (Math.hypot(x - rp[0], y - rp[1]) <= Math.max(radius, 14 * 100 / paint.viewport.zoom)) {
       return 8;
     }
     for (let i = 0; i < pts.length; i++) {

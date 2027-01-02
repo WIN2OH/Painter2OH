@@ -16,11 +16,11 @@ export class CanvasResizeDrag {
 
   beginAt(ev: ToolEvent, gap: number): boolean {
     if (paint.selection.active || paint.textEditing) { return false; }
-    const index = HandleGeometry.hit(ev, 0, 0, paint.canvasW, paint.canvasH, 1000 / paint.zoom, gap);
+    const index = HandleGeometry.hit(ev, 0, 0, paint.document.canvasW, paint.document.canvasH, 1000 / paint.viewport.zoom, gap);
     if (index < 0) { return false; }
-    this.bounds.begin(index, ev, paint.canvasW, paint.canvasH);
-    this.targetW = paint.canvasW;
-    this.targetH = paint.canvasH;
+    this.bounds.begin(index, ev, paint.document.canvasW, paint.document.canvasH);
+    this.targetW = paint.document.canvasW;
+    this.targetH = paint.document.canvasH;
     this.active = true;
     return true;
   }
@@ -30,8 +30,8 @@ export class CanvasResizeDrag {
     this.targetH = Math.max(10, Math.min(10000, Math.round(this.bounds.heightAt(ev))));
   }
 
-  offsetX(): number { return -this.bounds.shiftX(this.targetW) * paint.zoom / 100; }
-  offsetY(): number { return -this.bounds.shiftY(this.targetH) * paint.zoom / 100; }
+  offsetX(): number { return -this.bounds.shiftX(this.targetW) * paint.viewport.zoom / 100; }
+  offsetY(): number { return -this.bounds.shiftY(this.targetH) * paint.viewport.zoom / 100; }
 
   finish(): void {
     if (!this.active) { return; }

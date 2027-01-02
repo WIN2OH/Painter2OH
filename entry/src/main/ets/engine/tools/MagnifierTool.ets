@@ -10,6 +10,6 @@ export class MagnifierTool extends ToolHandler {
   }
 
   onClick(ev: ToolEvent): void {
-    paint.zoomBy(ev.secondary ? -MagnifierTool.STEP : MagnifierTool.STEP);
+    paint.viewport.zoomBy(ev.secondary ? -MagnifierTool.STEP : MagnifierTool.STEP);
   }
 }

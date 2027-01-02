@@ -101,8 +101,8 @@ async function saveTo(uri: string, fileName: string, format: ImageExportFormat, 
   savedUri = uri;
   savedName = fileName;
   savedFormat = format;
-  paint.title = `${fileName} - 画图`;
-  paint.modified = false;
+  paint.document.title = `${fileName} - 画图`;
+  paint.document.modified = false;
   toast(ui, `已保存 ${fileName}`);
 }
 

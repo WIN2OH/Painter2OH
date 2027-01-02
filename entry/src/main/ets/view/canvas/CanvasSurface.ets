@@ -18,7 +18,7 @@ export struct CanvasSurface {
   @Event onResize: () => void = () => {};
 
   private scaleFactor(): number {
-    return paint.zoom / 100;
+    return paint.viewport.zoom / 100;
   }
 
   /** px2fp 安全包装（全局 px2fp 已 deprecated；改走 UIContext 实例方法，失败回退原值） */
@@ -101,8 +101,8 @@ export struct CanvasSurface {
     // 画布缩放预览（拖动中显示虚线目标范围，松手才应用尺寸）
     if (this.gestures.resize.active) {
       Column()
-        .width(this.gestures.resize.targetW * paint.zoom / 100)
-        .height(this.gestures.resize.targetH * paint.zoom / 100)
+        .width(this.gestures.resize.targetW * paint.viewport.zoom / 100)
+        .height(this.gestures.resize.targetH * paint.viewport.zoom / 100)
         .border({ width: 1, color: ACCENT, style: BorderStyle.Dashed })
         .position({ x: this.gestures.resize.offsetX(), y: this.gestures.resize.offsetY() })
         .hitTestBehavior(HitTestMode.None)
@@ -110,26 +110,26 @@ export struct CanvasSurface {
     // 画布缩放手柄（7×7 白底黑边，完整显示在画布外侧、不压画面；有选区或全屏查看模式时隐藏）
     // 注意：不能用带参 @Builder 连续调用（会叠成一个），这里全部显式节点。
     if (!paint.selection.active && !paint.textEditing && !paint.textDrafting
-      && !paint.shapeEditing && !paint.fullscreen) {
+      && !paint.shapeEditing && !paint.viewport.fullscreen) {
       // 左上 / 上中 / 右上（柄内边缘贴画布边）
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
         .position({ x: -7, y: -7 })
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
-        .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: -7 })
+        .position({ x: paint.document.canvasW * paint.viewport.zoom / 200 - 3.5, y: -7 })
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
-        .position({ x: paint.canvasW * paint.zoom / 100, y: -7 })
+        .position({ x: paint.document.canvasW * paint.viewport.zoom / 100, y: -7 })
       // 左中 / 右中
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
-        .position({ x: -7, y: paint.canvasH * paint.zoom / 200 - 3.5 })
+        .position({ x: -7, y: paint.document.canvasH * paint.viewport.zoom / 200 - 3.5 })
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
-        .position({ x: paint.canvasW * paint.zoom / 100, y: paint.canvasH * paint.zoom / 200 - 3.5 })
+        .position({ x: paint.document.canvasW * paint.viewport.zoom / 100, y: paint.document.canvasH * paint.viewport.zoom / 200 - 3.5 })
       // 左下 / 下中 / 右下
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
-        .position({ x: -7, y: paint.canvasH * paint.zoom / 100 })
+        .position({ x: -7, y: paint.document.canvasH * paint.viewport.zoom / 100 })
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
-        .position({ x: paint.canvasW * paint.zoom / 200 - 3.5, y: paint.canvasH * paint.zoom / 100 })
+        .position({ x: paint.document.canvasW * paint.viewport.zoom / 200 - 3.5, y: paint.document.canvasH * paint.viewport.zoom / 100 })
       Column().width(7).height(7).backgroundColor(Color.White).border({ width: 1, color: Color.Black })
-        .position({ x: paint.canvasW * paint.zoom / 100, y: paint.canvasH * paint.zoom / 100 })
+        .position({ x: paint.document.canvasW * paint.viewport.zoom / 100, y: paint.document.canvasH * paint.viewport.zoom / 100 })
     }
   }
 
@@ -141,8 +141,8 @@ export struct CanvasSurface {
         // **尺寸固定 16vp，不随缩放变化**——原版的棋盘格是视图装饰，不是文档像素，
         // 放大画布时格子保持同样大小（旧实现乘了 zoom，放大后格子跟着变大，与原版不符）。
         Column()
-          .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
-          .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
+          .width(this.themeRefresh ? '100%' : paint.document.canvasW * paint.viewport.zoom / 100)
+          .height(this.themeRefresh ? '100%' : paint.document.canvasH * paint.viewport.zoom / 100)
           .backgroundImage($r('app.media.paint_checker'), ImageRepeat.XY)
           .backgroundImageSize({
             width: 16,
@@ -153,21 +153,21 @@ export struct CanvasSurface {
           .hitTestBehavior(HitTestMode.None)
         Canvas(this.display.ctx)
           // 显式宽高优先于百分比：只在主题切换时临时置 auto，让 onAreaChange 重投（含棋盘格）
-          .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
-          .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
+          .width(this.themeRefresh ? '100%' : paint.document.canvasW * paint.viewport.zoom / 100)
+          .height(this.themeRefresh ? '100%' : paint.document.canvasH * paint.viewport.zoom / 100)
           .backgroundColor(Color.Transparent)
           .onAreaChange(() => {
             this.display.resized();
             this.onResize();
           })
       }
-      .width(paint.canvasW * paint.zoom / 100)
-      .height(paint.canvasH * paint.zoom / 100)
+      .width(paint.document.canvasW * paint.viewport.zoom / 100)
+      .height(paint.document.canvasH * paint.viewport.zoom / 100)
       .alignContent(Alignment.TopStart)
       // 预览层（活跃笔画：自由绘制/形状拖拽；透明）
       Canvas(this.display.previewCtx)
-        .width(this.themeRefresh ? '100%' : paint.canvasW * paint.zoom / 100)
-        .height(this.themeRefresh ? '100%' : paint.canvasH * paint.zoom / 100)
+        .width(this.themeRefresh ? '100%' : paint.document.canvasW * paint.viewport.zoom / 100)
+        .height(this.themeRefresh ? '100%' : paint.document.canvasH * paint.viewport.zoom / 100)
         .hitTestBehavior(HitTestMode.Transparent)
       // 选区覆盖层（虚线选框 + 句柄 + 旋转手柄；声明式绘制，事件穿透；
       // 内容变换中（缩放/旋转浮动）只保留选框，不显示句柄——框即目标矩形）
@@ -183,8 +183,8 @@ export struct CanvasSurface {
         rowOffsets: paint.selection.rowOffsets,
         runs: paint.selection.runs,
         maskVersion: paint.selection.maskVersion,
-        canvasW: paint.canvasW,
-        canvasH: paint.canvasH,
+        canvasW: paint.document.canvasW,
+        canvasH: paint.document.canvasH,
         zoomRatio: this.scaleFactor()
       })
       this.handles()
@@ -202,8 +202,8 @@ export struct CanvasSurface {
       this.textEditor()
     }
     .align(Alignment.Center)
-    .width(paint.canvasW * paint.zoom / 100)
-    .height(paint.canvasH * paint.zoom / 100)
+    .width(paint.document.canvasW * paint.viewport.zoom / 100)
+    .height(paint.document.canvasH * paint.viewport.zoom / 100)
     .shadow({ radius: 7, color: $r('app.color.paint_canvas_shadow'), offsetY: 1 })
     .border({ width: 1, color: $r('app.color.paint_canvas_border') })
     .onAppear(() => this.display.replayAll())

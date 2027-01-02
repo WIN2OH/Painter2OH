@@ -65,7 +65,7 @@ export class CommandHistory {
     cmd.apply();
     this.undoStack.push(cmd);
     this.redoStack.splice(0, this.redoStack.length);
-    if (cmd.modifiesDocument) { paint.modified = true; }
+    if (cmd.modifiesDocument) { paint.document.modified = true; }
     this.markDirty();
     this.notify();
   }
@@ -74,7 +74,7 @@ export class CommandHistory {
   commitRendered(cmd: PaintCommand): void {
     this.undoStack.push(cmd);
     this.redoStack.splice(0, this.redoStack.length);
-    if (cmd.modifiesDocument) { paint.modified = true; }
+    if (cmd.modifiesDocument) { paint.document.modified = true; }
     this.markDirty();
     this.notify();
   }
@@ -86,7 +86,7 @@ export class CommandHistory {
     }
     (cmd as PaintCommand).revert();
     this.redoStack.push(cmd);
-    if ((cmd as PaintCommand).modifiesDocument) { paint.modified = true; }
+    if ((cmd as PaintCommand).modifiesDocument) { paint.document.modified = true; }
     this.markDirty();
     this.notify();
   }
@@ -98,7 +98,7 @@ export class CommandHistory {
     }
     (cmd as PaintCommand).apply();
     this.undoStack.push(cmd);
-    if ((cmd as PaintCommand).modifiesDocument) { paint.modified = true; }
+    if ((cmd as PaintCommand).modifiesDocument) { paint.document.modified = true; }
     this.markDirty();
     this.notify();
   }
@@ -108,7 +108,7 @@ export class CommandHistory {
     this.undoStack.splice(0, this.undoStack.length);
     this.redoStack.splice(0, this.redoStack.length);
     this.needsReplay = true;
-    paint.modified = false;
+    paint.document.modified = false;
     this.markDirty();
     this.notify();
   }

@@ -29,7 +29,7 @@ const DOCK_MIN_W: number = 160;
 
 /** 浮动卡片宽：dump 460；窗口过窄时收缩（不小于 320） */
 export function thumbnailCardWidth(): number {
-  const vw = paint.viewportW;
+  const vw = paint.viewport.width;
   return vw > 0 ? Math.min(460, Math.max(320, vw - 24)) : 460;
 }
 
@@ -63,7 +63,7 @@ export struct ThumbnailPanel {
 
   /** 文档签名：画布尺寸或命令栈变化即视为内容变化 */
   private signature(): string {
-    return `${Math.round(paint.canvasW)}x${Math.round(paint.canvasH)}:${history.undoStack.length}`;
+    return `${Math.round(paint.document.canvasW)}x${Math.round(paint.document.canvasH)}:${history.undoStack.length}`;
   }
 
   /** 重新导出文档全图（异步；相同签名跳过，导出中合并） */
@@ -121,18 +121,18 @@ export struct ThumbnailPanel {
     if (this.docked) {
       return 100000;
     }
-    return paint.viewportH > 0 ? Math.max(200, paint.viewportH - 24) : 100000;
+    return paint.viewport.height > 0 ? Math.max(200, paint.viewport.height - 24) : 100000;
   }
 
   /** 内容区可用高（卡片高 - 头部 - 上下留白；停靠扣除外边距 24 + 8 安全余量） */
   private availContentH(): number {
-    if (paint.viewportH <= 0) {
+    if (paint.viewport.height <= 0) {
       return 0;
     }
     const chrome = HEADER_H + PAD_V * 2;
     return this.docked
-      ? Math.max(0, paint.viewportH - 24 - chrome - 8)
-      : Math.max(0, paint.viewportH - chrome - 40);
+      ? Math.max(0, paint.viewport.height - 24 - chrome - 8)
+      : Math.max(0, paint.viewport.height - chrome - 40);
   }
 
   /** 缩览等比系数：宽不超卡片内宽、高不超内容区可用高、不放大 */
@@ -175,7 +175,7 @@ export struct ThumbnailPanel {
           .padding(6)
           .borderRadius($r('app.float.paint_radius_control'))
           .onClick(() => {
-            paint.thumbnailOpen = false;
+            paint.viewport.thumbnailOpen = false;
           })
       }
       .width('100%')

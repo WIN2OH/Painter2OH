@@ -52,12 +52,12 @@ export default function selectionStateTest(): void {
       const a = new PaintState();
       const b = new PaintState();
       const s = a.selection;
-      a.canvasW = 19;
-      a.canvasH = 11;
+      a.document.canvasW = 19;
+      a.document.canvasH = 11;
       s.setSelectionRect(0, 0, 100, 100);
       expect(s.selectionText()).assertEqual('19 × 11像素');
       expect(b.selection.active).assertFalse();
-      a.canvasW = 31;
+      a.document.canvasW = 31;
       s.setSelectionRect(0, 0, 100, 100);
       expect(s.w).assertEqual(31);
     });

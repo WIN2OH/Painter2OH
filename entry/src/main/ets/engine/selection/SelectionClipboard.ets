@@ -52,8 +52,8 @@ export class SelectionClipboard {
       return false;
     }
     const d = DocumentBitmap.density > 0 ? DocumentBitmap.density : 1;
-    const docW = Math.max(1, Math.round(paint.canvasW));
-    const docH = Math.max(1, Math.round(paint.canvasH));
+    const docW = Math.max(1, Math.round(paint.document.canvasW));
+    const docH = Math.max(1, Math.round(paint.document.canvasH));
     let x = 0;
     let y = 0;
     let w = docW;
@@ -99,8 +99,8 @@ export class SelectionClipboard {
     if (pm === null) {
       return false;
     }
-    const docW = Math.max(1, Math.round(paint.canvasW));
-    const docH = Math.max(1, Math.round(paint.canvasH));
+    const docW = Math.max(1, Math.round(paint.document.canvasW));
+    const docH = Math.max(1, Math.round(paint.document.canvasH));
     let w = Math.max(1, SelectionClipboard.w);
     let h = Math.max(1, SelectionClipboard.h);
     // 等比缩小到画布内（不放大，保持像素原尺寸）

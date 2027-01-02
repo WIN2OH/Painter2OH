@@ -118,12 +118,12 @@ export class TextBoxDrag {
     this.y = paint.textY;
     this.w = paint.textBoxW;
     this.h = paint.textBoxH;
-    const radius = 10 * 100 / paint.zoom;
+    const radius = 10 * 100 / paint.viewport.zoom;
     const cx = this.x + this.w / 2;
     const cy = this.y + this.h / 2;
     // 旋转柄在覆盖层本地坐标 (w/2, -17vp)，随文字框旋转。
-    const rp = this.rotatedPoint(cx, this.y - 17 * 100 / paint.zoom, cx, cy, paint.textRotation);
-    if (Math.hypot(ev.x - rp[0], ev.y - rp[1]) <= Math.max(radius, 14 * 100 / paint.zoom)) {
+    const rp = this.rotatedPoint(cx, this.y - 17 * 100 / paint.viewport.zoom, cx, cy, paint.textRotation);
+    if (Math.hypot(ev.x - rp[0], ev.y - rp[1]) <= Math.max(radius, 14 * 100 / paint.viewport.zoom)) {
       this.rotating = true;
       this.cx = cx;
       this.cy = cy;
@@ -155,7 +155,7 @@ export class TextBoxDrag {
     }
     const dx = Math.round(ev.x - this.start.x);
     const dy = Math.round(ev.y - this.start.y);
-    const minW = Math.min(paint.canvasW, TEXT_BOX_MIN_W);
+    const minW = Math.min(paint.document.canvasW, TEXT_BOX_MIN_W);
     const minH = Math.max(TEXT_BOX_MIN_H, paint.fontSize * 1.25 + 12);
     const right = this.x + this.w;
     const bottom = this.y + this.h;

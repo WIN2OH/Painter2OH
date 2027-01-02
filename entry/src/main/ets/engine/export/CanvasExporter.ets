@@ -16,8 +16,8 @@ import { ImageExportFormat, ImageExportFormats, encodeBmp24 } from './ImageExpor
 
 /** 当前文档 → PixelMap（白底 + 文档位图内容，与屏幕显示一致）；失败返回 null（调用方各自兜底） */
 export async function renderDocumentPixelMap(flattenWhite: boolean = false): Promise<image.PixelMap | null> {
-  const w = Math.max(1, Math.round(paint.canvasW));
-  const h = Math.max(1, Math.round(paint.canvasH));
+  const w = Math.max(1, Math.round(paint.document.canvasW));
+  const h = Math.max(1, Math.round(paint.document.canvasH));
   DocumentBitmap.ensure();
   const src = DocumentBitmap.composite();
   const d = screenDensity();

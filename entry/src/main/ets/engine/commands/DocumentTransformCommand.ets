@@ -8,7 +8,6 @@
 import { history, PaintCommand } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
-import { CanvasSizeStore } from '../persist/CanvasSizeStore';
 import { SelectionSnapshot } from '../selection/SelectionMask';
 import { layers } from '../layers/LayerState';
 
@@ -35,10 +34,8 @@ export class DocumentTransformCommand extends PaintCommand {
   }
 
   apply(): void {
-    paint.canvasW = this.newW;
-    paint.canvasH = this.newH;
+    paint.document.resize(this.newW, this.newH);
     paint.selection.clearSelection();
-    CanvasSizeStore.save(undefined, this.newW, this.newH);
     // 尺寸变化 → 重建空文档位图，再 1:1 写回像素
     DocumentBitmap.ensure();
     this.replayPixels();
@@ -64,10 +61,8 @@ export class DocumentTransformCommand extends PaintCommand {
   }
 
   revert(): void {
-    paint.canvasW = this.oldW;
-    paint.canvasH = this.oldH;
+    paint.document.resize(this.oldW, this.oldH);
     this.selectionBefore.restore();
-    CanvasSizeStore.save(undefined, this.oldW, this.oldH);
     history.needsReplay = true;
   }
 }
