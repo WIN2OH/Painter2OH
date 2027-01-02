@@ -12,9 +12,10 @@ import { paint } from '../../model/PaintModel';
 import { DocumentBitmap, screenDensity } from '../render/DocumentBitmap';
 import { layers } from '../layers/LayerState';
 import { deselect } from '../selection/SelectionCommands';
+import { ImageExportFormat, ImageExportFormats, encodeBmp24 } from './ImageExportFormat';
 
 /** 当前文档 → PixelMap（白底 + 文档位图内容，与屏幕显示一致）；失败返回 null（调用方各自兜底） */
-export async function renderDocumentPixelMap(): Promise<image.PixelMap | null> {
+export async function renderDocumentPixelMap(flattenWhite: boolean = false): Promise<image.PixelMap | null> {
   const w = Math.max(1, Math.round(paint.canvasW));
   const h = Math.max(1, Math.round(paint.canvasH));
   DocumentBitmap.ensure();
@@ -24,6 +25,10 @@ export async function renderDocumentPixelMap(): Promise<image.PixelMap | null> {
   const ctx = off.getContext('2d', new RenderingContextSettings(true));
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(1 / d, 0, 0, 1 / d, 0, 0);
+  if (flattenWhite) {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+  }
   if (src !== null) {
     try {
       ctx.drawImage(src, 0, 0, w, h);
@@ -53,23 +58,45 @@ export async function renderDocumentPixelMap(): Promise<image.PixelMap | null> {
   }
 }
 
-/** 当前文档 → PNG 字节（供保存/分享写入文件）；失败返回 null */
-export async function renderDocumentPng(): Promise<ArrayBuffer | null> {
-  // 保存/分享应用粘贴；缩略图只读取位图，不应触发提交。
+/** Current document to encoded bytes. Unsupported runtime encoders throw rather than mislabel output. */
+export async function renderDocumentBytes(format: ImageExportFormat): Promise<ArrayBuffer | null> {
   if (paint.selection.pastePending) { deselect(); }
-  const pm = await renderDocumentPixelMap();
-  if (pm === null) {
-    return null;
+  const pm = await renderDocumentPixelMap(format === 'jpeg' || format === 'bmp' || format === 'heic');
+  if (pm === null) { return null; }
+  if (format === 'bmp') {
+    try {
+      return encodeBmp24(pm);
+    } finally {
+      pm.release().catch(() => {});
+    }
   }
   const packer = image.createImagePacker();
   try {
-    return await packer.packToData(pm, { format: 'image/png', quality: 100 });
+    const formats = packer.supportedFormats;
+    const mime = ImageExportFormats.mime(format);
+    if (format === 'gif') {
+      // API 18+ sequence encoder; the ordinary single-image list is not its gate.
+      return await packer.packToDataFromPixelmapSequence([pm], {
+        frameCount: 1, delayTimeList: [10], loopCount: 1
+      });
+    }
+    const resolvedMime = mime === 'image/heic' && formats.indexOf('image/heif') >= 0
+      ? 'image/heif' : mime;
+    if (formats.indexOf(resolvedMime) < 0) {
+      throw new Error(`${ImageExportFormats.label(format)}在此设备上不可用`);
+    }
+    return await packer.packToData(pm, { format: resolvedMime, quality: 95 });
+  } finally {
+    pm.release().catch(() => {});
+    await packer.release();
+  }
+}
+
+/** 当前文档 → PNG 字节（供保存/分享写入文件）；失败返回 null */
+export async function renderDocumentPng(): Promise<ArrayBuffer | null> {
+  try {
+    return await renderDocumentBytes('png');
   } catch (e) {
     return null;
-  } finally {
-    try {
-      await packer.release();
-    } catch (e) {
-    }
   }
 }

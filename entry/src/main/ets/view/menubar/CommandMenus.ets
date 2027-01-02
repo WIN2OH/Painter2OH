@@ -8,6 +8,7 @@ import { SelectionClipboard } from '../../engine/selection/SelectionClipboard';
 import { paint } from '../../model/PaintModel';
 import { importImageToCanvas, requestNewDocument, requestOpenDocument } from '../../engine/image/ImageDocument';
 import { saveImage } from '../../engine/export/ImageSaver';
+import { ImageExportFormat } from '../../engine/export/ImageExportFormat';
 import { shareImage } from '../../engine/export/ImageSharer';
 import { AppWindow } from '../../engine/window/AppWindow';
 import { MainCanvas } from '../../engine/render/MainCanvas';
@@ -62,12 +63,12 @@ export struct FileMenuContent {
     }
   }
 
-  private doSave(saveAs: boolean): void {
+  private doSave(saveAs: boolean, format?: ImageExportFormat | 'other'): void {
     const ui = this.getUIContext();
     this.onAction();
     const context = hostContextOf(this);
     if (context !== null) {
-      saveImage(context, ui, saveAs).catch(() => {
+      saveImage(context, ui, saveAs, format).catch(() => {
       });
     }
   }
@@ -89,7 +90,9 @@ export struct FileMenuContent {
       MenuRow({ icon: $r('app.media.paint_import'), label: '导入到画布', onTap: () => this.doImport() })
       MenuRow({ icon: $r('app.media.paint_open'), label: '最近使用的文件', hasSub: true, disabled: true })
       MenuRow({ icon: $r('app.media.paint_save'), label: '保存', shortcut: 'Ctrl+S', onTap: () => this.doSave(false) })
-      MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为', onTap: () => this.doSave(true) })
+      SaveAsRow({ onAction: () => this.onAction(), onSave: (format: ImageExportFormat | 'other') => {
+        this.doSave(true, format);
+      } })
       MenuRow({ icon: $r('app.media.paint_save_as'), label: '另存为项目', shortcut: 'Ctrl+Shift+S', disabled: true })
       MenuSep()
       MenuRow({ icon: $r('app.media.paint_print'), label: '打印', hasSub: true, disabled: true })
@@ -107,6 +110,61 @@ export struct FileMenuContent {
     }
     .width(220)
     .padding(4)
+  }
+}
+
+/** “另存为”格式子菜单：编码由 ImageSaver 按所选格式完成。 */
+@ComponentV2
+struct SaveAsContent {
+  @Param onAction: () => void = () => {};
+  @Param onSave: (format: ImageExportFormat | 'other') => void = (_format: ImageExportFormat | 'other') => {};
+
+  private pick(format: ImageExportFormat | 'other'): void {
+    this.onSave(format);
+    this.onAction();
+  }
+
+  build() {
+    Column() {
+      MenuRow({ label: 'PNG 图片', onTap: () => this.pick('png') })
+      MenuRow({ label: 'JPEG 图片', onTap: () => this.pick('jpeg') })
+      MenuRow({ label: 'BMP 图片', onTap: () => this.pick('bmp') })
+      MenuRow({ label: 'GIF 图片', onTap: () => this.pick('gif') })
+      MenuRow({ label: '其他格式', onTap: () => this.pick('other') })
+    }
+    .width(160)
+    .padding(4)
+  }
+}
+
+@ComponentV2
+struct SaveAsRow {
+  @Param onAction: () => void = () => {};
+  @Param onSave: (format: ImageExportFormat | 'other') => void = (_format: ImageExportFormat | 'other') => {};
+  @Local private subOpen: boolean = false;
+
+  @Builder
+  private saveAsSub() {
+    SaveAsContent({ onAction: () => { this.subOpen = false; this.onAction(); }, onSave: this.onSave })
+  }
+
+  build() {
+    MenuRow({
+      icon: $r('app.media.paint_save_as'),
+      label: '另存为',
+      hasSub: true,
+      onTap: () => { this.subOpen = !this.subOpen; }
+    })
+      .bindPopup(this.subOpen, {
+        builder: this.saveAsSub,
+        placement: Placement.Right,
+        popupColor: $r('app.color.paint_surface_white'),
+        enableArrow: false,
+        autoCancel: true,
+        onStateChange: (e: PopupStateChangeParam) => {
+          if (!e.isVisible) { this.subOpen = false; }
+        }
+      })
   }
 }
 
