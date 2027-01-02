@@ -11,6 +11,7 @@ import { image } from '@kit.ImageKit';
 import { paint } from '../../model/PaintModel';
 import { DocumentBitmap, screenDensity } from '../render/DocumentBitmap';
 import { layers } from '../layers/LayerState';
+import { deselect } from '../selection/SelectionCommands';
 
 /** 当前文档 → PixelMap（白底 + 文档位图内容，与屏幕显示一致）；失败返回 null（调用方各自兜底） */
 export async function renderDocumentPixelMap(): Promise<image.PixelMap | null> {
@@ -54,6 +55,8 @@ export async function renderDocumentPixelMap(): Promise<image.PixelMap | null> {
 
 /** 当前文档 → PNG 字节（供保存/分享写入文件）；失败返回 null */
 export async function renderDocumentPng(): Promise<ArrayBuffer | null> {
+  // 保存/分享应用粘贴；缩略图只读取位图，不应触发提交。
+  if (paint.selection.pastePending) { deselect(); }
   const pm = await renderDocumentPixelMap();
   if (pm === null) {
     return null;

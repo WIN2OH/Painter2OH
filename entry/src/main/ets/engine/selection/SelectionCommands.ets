@@ -44,12 +44,18 @@ export function recordSelectionChange(before: SelectionSnapshot): void {
 
 export function settleSelection(): void {
   if (SelectionFloat.active) {
-    SelectionFloat.commit();
+    SelectionFloat.commit(paint.selection.pastePending);
     Preview.render();
   }
 }
 
 export function deselect(): void {
+  if (paint.selection.pastePending) {
+    // 粘贴和撤掉浮框是同一步操作，不额外记录一次纯选框变化。
+    SelectionFloat.commit(true);
+    Preview.render();
+    return;
+  }
   settleSelection();
   const before = SelectionSnapshot.capture();
   paint.selection.clearSelection();
@@ -84,6 +90,10 @@ export function enterBlurClear(): void {
 
 /** 工具栏与快捷键使用同一入口，未落地的变换先入栈再撤销。 */
 export function stepEditHistory(redo: boolean): void {
+  if (paint.selection.pastePending) {
+    if (!redo) { SelectionFloat.cancelTransform(); Preview.render(); }
+    return;
+  }
   settleSelection();
   if (redo) {
     history.redo();
@@ -183,6 +193,11 @@ export function invertSelection(): void {
 
 /** 删除选区内容（历史命令；选区框保留，可继续删除/撤销） */
 export function deleteSelectionContent(): void {
+  if (paint.selection.pastePending) {
+    SelectionFloat.cancelTransform();
+    Preview.render();
+    return;
+  }
   settleSelection();
   if (!paint.selection.active || paint.selection.w <= 0 || paint.selection.h <= 0) {
     return;

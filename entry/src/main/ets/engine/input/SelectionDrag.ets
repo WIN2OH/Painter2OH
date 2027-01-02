@@ -15,6 +15,7 @@ export class SelectionDrag {
   private resizeBaseSel: SelectionSnapshot | null = null;
   /** 旋转起始角（按下点相对选区中心）与按下时累计角 */
   private rotStartAngle: number = 0;
+  private rotBase: number = 0;
   private rotating: boolean = false;
 
   /** 旋转手柄位置（画布逻辑坐标：选框上缘正中外 14 逻辑像素，覆盖层 28vp 圆钮折算） */
@@ -39,6 +40,7 @@ export class SelectionDrag {
     const rp = this.selectionRotateHandlePoint();
     this.rotating = Math.hypot(down.x - rp[0], down.y - rp[1]) <= 14 / z;
     if (this.rotating) {
+      this.rotBase = SelectionFloat.rot;
       this.rotStartAngle = this.pointAngle(down.x, down.y, paint.selection.x + paint.selection.w / 2, paint.selection.y + paint.selection.h / 2);
     } else {
       const index = HandleGeometry.hit(down, paint.selection.x, paint.selection.y, paint.selection.w, paint.selection.h, 10 / z);
@@ -104,7 +106,7 @@ export class SelectionDrag {
     while (delta < -Math.PI) {
       delta += 2 * Math.PI;
     }
-    SelectionFloat.rotateTo(delta);
+    SelectionFloat.rotateTo(this.rotBase + delta);
     Preview.render();
   }
 
@@ -112,6 +114,11 @@ export class SelectionDrag {
     this.resizeBaseSel = null;
     if (!this.selResizeFloating) { return; }
     this.selResizeFloating = false;
+    if (cancelled && paint.selection.pastePending) {
+      SelectionFloat.transforming = false;
+      Preview.render();
+      return;
+    }
     if (cancelled) {
       SelectionFloat.cancelTransform();
     } else {

@@ -26,21 +26,22 @@ function parseHexColor(color: string): number[] | null {
  * fillColor 为空 = 透明选择：原位擦成透明（露出下层）；否则用背景色（颜色 2）回填原位，
  * 与原版一致——普通模式搬走选区后留下的是背景色，不是白洞也不是空洞。
  */
-function drawMove(ctx: CanvasRenderer, source: SelectionSnapshot, mask: image.PixelMap | null,
+function drawMove(ctx: CanvasRenderer, source: SelectionSnapshot | null, mask: image.PixelMap | null,
   pixels: image.PixelMap, x: number, y: number, w: number, h: number, angle: number,
   fillColor: string): void {
   ctx.save();
   try {
     ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = false;
-    if (mask === null) {
+    // 粘贴没有画布来源；仅普通搬移需要在源位置回填或擦除。
+    if (source !== null && mask === null) {
       if (fillColor === '') {
         ctx.clearRect(source.x, source.y, source.w, source.h);
       } else {
         ctx.fillStyle = fillColor;
         ctx.fillRect(source.x, source.y, source.w, source.h);
       }
-    } else {
+    } else if (source !== null && mask !== null) {
       // 不能用 destination-over 填整个外接框，否则轮廓外的透明像素也会被染色。
       ctx.globalCompositeOperation = fillColor === '' ? 'destination-out' : 'source-over';
       ctx.drawImage(mask, source.x, source.y, source.w, source.h);
@@ -64,6 +65,7 @@ export class MoveSelectionCommand extends LayerPixelCommand {
   private readonly pixels: image.PixelMap;
   private readonly mask: image.PixelMap | null;
   private readonly source: SelectionSnapshot;
+  private readonly paste: boolean;
   private readonly target: SelectionSnapshot;
   private readonly x: number;
   private readonly y: number;
@@ -75,9 +77,10 @@ export class MoveSelectionCommand extends LayerPixelCommand {
 
   constructor(pixels: image.PixelMap, mask: image.PixelMap | null, source: SelectionSnapshot,
     target: SelectionSnapshot, x: number, y: number, w: number, h: number, angle: number,
-    fillColor: string) {
+    fillColor: string, paste: boolean) {
     super();
-    this.label = 'move-selection';
+    this.paste = paste;
+    this.label = paste ? 'paste' : 'move-selection';
     this.pixels = pixels;
     this.mask = mask;
     this.source = source;
@@ -98,13 +101,16 @@ export class MoveSelectionCommand extends LayerPixelCommand {
   paintPixels(): void {
     const ctx = RenderContext.instance.ctx;
     if (ctx !== null) {
-      drawMove(ctx, this.source, this.mask, this.pixels, this.x, this.y, this.w, this.h, this.angle,
+      drawMove(ctx, this.paste ? null : this.source, this.mask, this.pixels, this.x, this.y, this.w, this.h, this.angle,
         this.fillColor);
     }
   }
 
   revert(): void {
     this.source.restore();
+    if (this.paste) {
+      paint.selection.pastePending = false;
+    }
     history.needsReplay = true;
   }
 }
@@ -112,6 +118,8 @@ export class MoveSelectionCommand extends LayerPixelCommand {
 export class SelectionFloat {
   static active: boolean = false;
   static image: image.PixelMap | null = null;
+  /** 粘贴浮块借用剪贴板图像，不拥有它的释放权。 */
+  static borrowed: boolean = false;
   /** 抬起前的选区（画布像素坐标） */
   static srcX: number = 0;
   static srcY: number = 0;
@@ -133,6 +141,23 @@ export class SelectionFloat {
   static fillColor: string = '#FFFFFF';
   /** 原位补片：选中处为副色或擦除掩码，其余透明。矩形无需补片。 */
   private static sourceMask: image.PixelMap | null = null;
+
+  /** 借用剪贴板位图，只读不释放；先前的选框仅用于取消和撤销，不是像素来源。 */
+  static beginPaste(pm: image.PixelMap, w: number, h: number): void {
+    if (SelectionFloat.active) { SelectionFloat.cancel(); }
+    SelectionFloat.selSnap = SelectionSnapshot.capture();
+    new SelectionSnapshot(0, 0, w, h, []).restore();
+    paint.selection.pastePending = true;
+    SelectionFloat.image = pm;
+    SelectionFloat.borrowed = true;
+    SelectionFloat.srcX = 0;
+    SelectionFloat.srcY = 0;
+    SelectionFloat.srcW = w;
+    SelectionFloat.srcH = h;
+    SelectionFloat.dstW = w;
+    SelectionFloat.dstH = h;
+    SelectionFloat.active = true;
+  }
 
   /** 抬起当前选区像素；失败返回 false（此时退化为只移动选框框） */
   static begin(): boolean {
@@ -181,6 +206,7 @@ export class SelectionFloat {
       }
       SelectionFloat.selSnap = source;
       SelectionFloat.image = pm;
+      SelectionFloat.borrowed = false;
       SelectionFloat.srcX = sx;
       SelectionFloat.srcY = sy;
       SelectionFloat.srcW = sw;
@@ -275,9 +301,9 @@ export class SelectionFloat {
     const source = SelectionFloat.selSnap;
     const pixels = SelectionFloat.image;
     if (!SelectionFloat.active || source === null || pixels === null) { return; }
-    drawMove(ctx, source, SelectionFloat.sourceMask, pixels,
-      paint.selection.active ? paint.selection.x : source.x + SelectionFloat.dx,
-      paint.selection.active ? paint.selection.y : source.y + SelectionFloat.dy,
+    drawMove(ctx, paint.selection.pastePending ? null : source, SelectionFloat.sourceMask, pixels,
+      paint.selection.active ? paint.selection.x : SelectionFloat.srcX + SelectionFloat.dx,
+      paint.selection.active ? paint.selection.y : SelectionFloat.srcY + SelectionFloat.dy,
       SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot, SelectionFloat.fillColor);
   }
 
@@ -290,7 +316,7 @@ export class SelectionFloat {
   }
 
   /** 提交变换（无实际变化则不产生历史）；调用方负责清理预览层 */
-  static commit(): boolean {
+  static commit(dismiss: boolean = false): boolean {
     if (!SelectionFloat.active || SelectionFloat.image === null) {
       SelectionFloat.reset();
       return false;
@@ -301,11 +327,13 @@ export class SelectionFloat {
     const moved = dx !== 0 || dy !== 0
       || SelectionFloat.dstW !== SelectionFloat.srcW || SelectionFloat.dstH !== SelectionFloat.srcH
       || SelectionFloat.rot !== 0;
-    if (moved) {
+    const paste = paint.selection.pastePending;
+    if (paste || moved) {
+      const target = dismiss ? new SelectionSnapshot(0, 0, 0, 0, []) : SelectionSnapshot.capture().clippedToCanvas();
       const command = new MoveSelectionCommand(SelectionFloat.image, SelectionFloat.sourceMask,
-        SelectionFloat.selSnap ?? SelectionSnapshot.capture(), SelectionSnapshot.capture().clippedToCanvas(),
+        SelectionFloat.selSnap ?? SelectionSnapshot.capture(), target,
         SelectionFloat.srcX + dx, SelectionFloat.srcY + dy,
-        SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot, SelectionFloat.fillColor);
+        SelectionFloat.dstW, SelectionFloat.dstH, SelectionFloat.rot, SelectionFloat.fillColor, paste);
       // 转交历史命令，撤销重做仍需使用这两张位图。
       SelectionFloat.sourceMask = null;
       SelectionFloat.image = null;
@@ -324,15 +352,18 @@ export class SelectionFloat {
 
   static cancelTransform(): void {
     const source = SelectionFloat.selSnap;
+    const pasted = paint.selection.pastePending;
     SelectionFloat.reset();
     if (source !== null) {
       source.restore();
+      if (pasted) { paint.selection.pastePending = false; }
     }
   }
 
   private static reset(): void {
     SelectionFloat.active = false;
-    SelectionFloat.image?.release().catch(() => {});
+    if (!SelectionFloat.borrowed) { SelectionFloat.image?.release().catch(() => {}); }
+    SelectionFloat.borrowed = false;
     SelectionFloat.image = null;
     SelectionFloat.dx = 0;
     SelectionFloat.dy = 0;
@@ -346,6 +377,7 @@ export class SelectionFloat {
     if (mask !== null) {
       mask.release().catch(() => {});
     }
+    paint.selection.pastePending = false;
   }
 
   private static maskToSelection(pm: image.PixelMap, sel: SelectionSnapshot, fillColor: string): image.PixelMap | null {

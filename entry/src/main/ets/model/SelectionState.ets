@@ -25,6 +25,8 @@ export class SelectionState {
 
   /** 矩形选区（画布像素坐标）；active=false 表示无选区。宽度/高度为 0 时也视为无选区 */
   @Trace active: boolean = false;
+  /** 剪贴板浮块尚未合入当前层，独立于普通选区的几何状态。 */
+  @Trace pastePending: boolean = false;
   /** 正在拖拽创建新选区：此时只画虚线框，不显示句柄/旋转按钮（松开后才显示） */
   @Trace drafting: boolean = false;
   /** 正在拖动/缩放/旋转选区内容：同样暂时隐藏句柄（@Trace 才能驱动覆盖层刷新） */
@@ -173,6 +175,7 @@ export class SelectionState {
 
   /** 还原时不能重新裁剪越界浮块，也不能让后续编辑污染历史数组。 */
   restoreGeometry(source: SelectionGeometry): void {
+    if (source.w <= 0 || source.h <= 0) { this.pastePending = false; }
     if (source.w <= 0 || source.h <= 0) {
       this.clearSelection();
       return;

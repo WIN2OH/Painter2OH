@@ -126,7 +126,7 @@ export struct PaintCommandBar {
         iconSize: 18,
         btnW: 34,
         btnH: 32,
-        disabled: !history.canUndo,
+        disabled: !history.canUndo && !paint.selection.pastePending,
         onTap: () => stepEditHistory(false)
       })
       IconButton({
@@ -134,7 +134,7 @@ export struct PaintCommandBar {
         iconSize: 18,
         btnW: 34,
         btnH: 32,
-        disabled: !history.canRedo,
+        disabled: !history.canRedo || paint.selection.pastePending,
         onTap: () => stepEditHistory(true)
       })
 

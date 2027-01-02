@@ -181,7 +181,7 @@ export function newImageDocument(context: common.Context): void {
 
 /** 请求新建文档：有未保存修改先弹保存提示（保存/不保存通过后自动新建，取消则不动），否则直接新建 */
 export function requestNewDocument(context: common.Context): void {
-  if (paint.modified) {
+  if (paint.modified || paint.selection.pastePending) {
     paint.savePromptAction = 'new';
     paint.savePromptOpen = true;
     return;
@@ -191,7 +191,7 @@ export function requestNewDocument(context: common.Context): void {
 
 /** 请求打开图片：有未保存修改先弹保存提示（保存/不保存通过后自动拉起选择器，取消则不动），否则直接打开 */
 export function requestOpenDocument(context: common.Context, uiContext: UIContext): void {
-  if (paint.modified) {
+  if (paint.modified || paint.selection.pastePending) {
     paint.savePromptAction = 'open';
     paint.savePromptOpen = true;
     return;

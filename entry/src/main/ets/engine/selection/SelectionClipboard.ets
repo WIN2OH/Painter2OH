@@ -5,7 +5,7 @@
  * - 复制：把选区像素（无选区时整幅）抬成一张 PixelMap 保存；
  * - 剪切：复制 + 删除选区内容（复用 DeleteSelectionCommand，可撤销）；
  * - 粘贴：把剪贴板内容贴到文档左上角，超出画布时等比缩小到画布内，作为
- *   ImageCommand 入历史（可撤销）。
+ *   独立浮块预览，确认时才写入历史。
  * 像素捕获与落图都走已被验证的路径：`ctx.getPixelMap(...)` 取图、`drawImage` 贴图
  * （浮动选区的移动/裁剪都用这两条）。
  * 后续如需与其它应用互通，可再加系统剪贴板（@ohos.pasteboard 的 MIMETYPE_PIXELMAP）。
@@ -14,8 +14,10 @@ import { image } from '@kit.ImageKit';
 import { history } from '../PaintCommand';
 import { paint } from '../../model/PaintModel';
 import { DocumentBitmap } from '../render/DocumentBitmap';
-import { ImageCommand } from '../commands/ImageCommand';
-import { DeleteSelectionCommand, settleSelection } from './SelectionCommands';
+import { SelectionFloat } from './SelectionFloat';
+import { Preview } from '../render/Preview';
+import { PaintTool } from '../../model/PaintTypes';
+import { DeleteSelectionCommand, settleSelection, switchPaintTool } from './SelectionCommands';
 import { SelectionMask, SelectionSnapshot } from './SelectionMask';
 
 export class SelectionClipboard {
@@ -27,8 +29,18 @@ export class SelectionClipboard {
     return SelectionClipboard.pm !== null;
   }
 
+  /** 复制只替换引用，不释放旧 PixelMap（历史命令可能仍持有它）。 */
+  private static replace(pm: image.PixelMap, w: number, h: number): void {
+    SelectionClipboard.pm = pm;
+    SelectionClipboard.w = w;
+    SelectionClipboard.h = h;
+    paint.clipboardHas = true;
+  }
+
   /** 复制（选区为空则整幅）：返回是否成功 */
   static copy(): boolean {
+    // 剪贴板仍持有原始浮块，不从画布读取被覆盖的底图。
+    if (paint.selection.pastePending) { return true; }
     const hadSelection = paint.selection.active;
     settleSelection();
     if (hadSelection && !paint.selection.active) {
@@ -57,10 +69,7 @@ export class SelectionClipboard {
       if (paint.selection.raster) {
         SelectionClipboard.maskToSelection(pm, SelectionSnapshot.capture());
       }
-      SelectionClipboard.pm = pm;
-      SelectionClipboard.w = w;
-      SelectionClipboard.h = h;
-      paint.clipboardHas = true;
+      SelectionClipboard.replace(pm, w, h);
       return true;
     } catch (e) {
       return false;
@@ -69,6 +78,11 @@ export class SelectionClipboard {
 
   /** 剪切：复制后删除选区内容（无选区时不清空画布，与画图一致只复制） */
   static cut(): boolean {
+    if (paint.selection.pastePending) {
+      SelectionFloat.cancelTransform();
+      Preview.render();
+      return true;
+    }
     const ok = SelectionClipboard.copy();
     if (!ok) {
       return false;
@@ -95,7 +109,9 @@ export class SelectionClipboard {
     h = Math.max(1, Math.round(h * scale));
     // 粘贴后进入选择工具并框住粘贴结果，方便立即拖动/裁剪（对齐画图体验）
     settleSelection();
-    history.execute(new ImageCommand(pm, 0, 0, w, h, SelectionSnapshot.capture()));
+    if (paint.tool !== PaintTool.Select) { switchPaintTool(PaintTool.Select); }
+    SelectionFloat.beginPaste(pm, w, h);
+    Preview.render();
     return true;
   }
 

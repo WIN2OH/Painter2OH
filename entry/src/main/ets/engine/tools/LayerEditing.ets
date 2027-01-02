@@ -6,9 +6,11 @@ import { commitEditingText } from './TextTool';
 import { ToolRegistry } from './ToolRegistry';
 import { PaintTool } from '../../model/PaintTypes';
 import { ShapeTool } from './Freetools';
+import { deselect } from '../selection/SelectionCommands';
 
 /** Finish edits that still live in previews before changing the active layer. */
 export function finishLayerEditing(): void {
+  if (paint.selection.pastePending) { deselect(); }
   if (paint.textEditing) {
     commitEditingText();
   }

@@ -342,7 +342,7 @@ export struct WindowCaptionButton {
       } else {
         try {
           // 有未保存修改时先弹保存提示（标题栏关闭按钮同走退出流程）
-          if (paint.modified) {
+          if (paint.modified || paint.selection.pastePending) {
             paint.savePromptAction = 'exit';
             paint.savePromptOpen = true;
             return;

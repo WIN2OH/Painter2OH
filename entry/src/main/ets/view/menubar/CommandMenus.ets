@@ -30,7 +30,7 @@ export struct FileMenuContent {
   private doExit(): void {
     this.onAction();
     // 有未保存修改：先弹保存提示，保存/放弃后再退出
-    if (paint.modified) {
+    if (paint.modified || paint.selection.pastePending) {
       paint.savePromptAction = 'exit';
       paint.savePromptOpen = true;
       return;
