@@ -3,6 +3,8 @@ import { PaintTool } from '../../model/PaintTypes';
 import { Preview } from '../../engine/render/Preview';
 import { MainCanvas } from '../../engine/render/MainCanvas';
 import { enterBlurClear } from '../../engine/selection/SelectionCommands';
+import { ToolRegistry } from '../../engine/tools/ToolRegistry';
+import { ToolSliderKind } from '../../engine/tools/ToolCapabilities';
 import { VSlider } from '../widgets/VSlider';
 import { SCROLL_BAR_SIZE } from '../widgets/CanvasScrollBar';
 import { ACCENT } from '../Common';
@@ -17,8 +19,13 @@ const SLIDER_MAGIC_BTN_BLOCK = 34;
 const SLIDER_VIEW_GAP = 12;
 const SLIDER_MIN_LEN = 24;
 
+/** 工具声明的滑条类型，新工具在 ToolHandler.sliders() 中声明，画布无需改动。 */
+function slidersOf(tool: PaintTool): ToolSliderKind[] {
+  return ToolRegistry.handlerOf(tool).sliders();
+}
+
 export function hasCanvasSliders(tool: PaintTool): boolean {
-  return tool === PaintTool.Pencil || tool === PaintTool.Brush || tool === PaintTool.Eraser || tool === PaintTool.Fill;
+  return slidersOf(tool).length > 0;
 }
 
 @ComponentV2
@@ -26,6 +33,14 @@ export struct CanvasSliders {
   @Param areaH: number = 0;
   @Param horizontalBar: boolean = false;
   @Param tool: PaintTool = PaintTool.Pencil;
+
+  private supports(kind: ToolSliderKind): boolean {
+    return slidersOf(this.tool).includes(kind);
+  }
+
+  private hasBlurAction(): boolean {
+    return ToolRegistry.handlerOf(this.tool).hasBlurClearAction();
+  }
 
   /**
    * 浮动滑条长度：画布区足够高时保持原版 316；不足时随容器缩短
@@ -37,10 +52,11 @@ export struct CanvasSliders {
       return SLIDER_MAX_LEN;
     }
     const reserved = SLIDER_CARD_CHROME + SLIDER_VIEW_GAP
-      + (paint.tool === PaintTool.Eraser ? SLIDER_MAGIC_BTN_BLOCK : 0)
+      + (this.hasBlurAction() ? SLIDER_MAGIC_BTN_BLOCK : 0)
       + (this.horizontalBar ? SCROLL_BAR_SIZE : 0);
     return Math.max(SLIDER_MIN_LEN, Math.min(SLIDER_MAX_LEN, Math.floor(this.areaH - reserved)));
   }
+
   private cancelBlurClear(): void {
     BlurClearSession.cancel();
     paint.blurClearMode = false;
@@ -51,28 +67,31 @@ export struct CanvasSliders {
 
   build() {
     Row({ space: 8 }) {
-      if (this.tool === PaintTool.Fill) {
-          Column() {
-            Image($r('app.media.paint_fill_tool'))
-              .width(16)
-              .height(16)
-              .draggable(false)
-              .margin({ bottom: 8 })
-              .opacity(0.75)
-            VSlider({
-              getValue: (): number => paint.fillTolerance,
-              setValue: (v: number): void => {
-                paint.fillTolerance = Math.round(v);
-              },
-              len: this.sliderLen()
-            })
-          }
-          .padding({ top: 12, bottom: 14 })
-          .backgroundColor($r('app.color.paint_slider_card_bg'))
-          .backgroundBlurStyle(BlurStyle.Thick)
-          .borderRadius($r('app.float.paint_radius_slider_card'))
-          .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
+      if (this.supports(ToolSliderKind.Tolerance)) {
+        // 填充宽容度（仅声明 Tolerance 的工具，如油漆桶）
+        Column() {
+          Image($r('app.media.paint_fill_tool'))
+            .width(16)
+            .height(16)
+            .draggable(false)
+            .margin({ bottom: 8 })
+            .opacity(0.75)
+          VSlider({
+            getValue: (): number => paint.toolSettings.fillTolerance,
+            setValue: (v: number): void => {
+              paint.toolSettings.fillTolerance = Math.round(v);
+            },
+            len: this.sliderLen()
+          })
+        }
+        .padding({ top: 12, bottom: 14 })
+        .backgroundColor($r('app.color.paint_slider_card_bg'))
+        .backgroundBlurStyle(BlurStyle.Thick)
+        .borderRadius($r('app.float.paint_radius_slider_card'))
+        .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
       } else {
+        if (this.supports(ToolSliderKind.Size)) {
+          // 大小滑条（铅笔/画笔/橡皮）
           Column() {
             Image($r('app.media.paint_size_button_icon'))
               .width(16)
@@ -81,14 +100,14 @@ export struct CanvasSliders {
               .margin({ bottom: 8 })
               .opacity(0.75)
             VSlider({
-              getValue: (): number => paint.sizeOfTool(paint.tool),
+              getValue: (): number => paint.toolSettings.sizeOf(this.tool),
               setValue: (v: number): void => {
-                paint.setSizeOfTool(paint.tool, Math.round(v));
+                paint.toolSettings.setSize(this.tool, Math.round(v));
               },
-              len: paint.tool === PaintTool.Eraser ? this.sliderLen() - SLIDER_MAGIC_BTN_BLOCK : this.sliderLen()
+              len: this.hasBlurAction() ? this.sliderLen() - SLIDER_MAGIC_BTN_BLOCK : this.sliderLen()
             })
             Blank()
-            if (paint.tool === PaintTool.Eraser) {
+            if (this.hasBlurAction()) {
               // 原版 magicEraserButton 位于大小卡内部、滑轨下方（28×28，无底色）。
               Button() {
                 Image($r('app.media.paint_generative_erase')).width(16).height(16)
@@ -104,11 +123,11 @@ export struct CanvasSliders {
               .stateEffect(true)
               .accessibilityText('生成式清除')
               .onClick(() => {
-                  if (paint.blurClearMode) {
-                    this.cancelBlurClear();
-                  } else {
-                    enterBlurClear();
-                  }
+                if (paint.blurClearMode) {
+                  this.cancelBlurClear();
+                } else {
+                  enterBlurClear();
+                }
               })
             }
           }
@@ -117,27 +136,29 @@ export struct CanvasSliders {
           .backgroundBlurStyle(BlurStyle.Thick)
           .borderRadius($r('app.float.paint_radius_slider_card'))
           .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
-        if (!(this.tool === PaintTool.Eraser && paint.blurClearMode)) {
-            Column() {
-              Image($r('app.media.paint_opacity_icon'))
-                .width(16)
-                .height(16)
-                .draggable(false)
-                .margin({ bottom: 8 })
-                .opacity(0.75)
-              VSlider({
-                getValue: (): number => paint.opacityOfTool(paint.tool),
-                setValue: (v: number): void => {
-                  paint.setOpacityOfTool(paint.tool, Math.round(v));
-                },
-                len: this.sliderLen()
-              })
-            }
-            .padding({ top: 12, bottom: 14 })
-            .backgroundColor($r('app.color.paint_slider_card_bg'))
-            .backgroundBlurStyle(BlurStyle.Thick)
-            .borderRadius($r('app.float.paint_radius_slider_card'))
-            .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
+        }
+        if (this.supports(ToolSliderKind.Opacity) && !(this.hasBlurAction() && paint.blurClearMode)) {
+          // 不透明度滑条（铅笔/画笔/橡皮——三者各自独立）
+          Column() {
+            Image($r('app.media.paint_opacity_icon'))
+              .width(16)
+              .height(16)
+              .draggable(false)
+              .margin({ bottom: 8 })
+              .opacity(0.75)
+            VSlider({
+              getValue: (): number => paint.toolSettings.opacityOf(this.tool),
+              setValue: (v: number): void => {
+                paint.toolSettings.setOpacity(this.tool, Math.round(v));
+              },
+              len: this.sliderLen()
+            })
+          }
+          .padding({ top: 12, bottom: 14 })
+          .backgroundColor($r('app.color.paint_slider_card_bg'))
+          .backgroundBlurStyle(BlurStyle.Thick)
+          .borderRadius($r('app.float.paint_radius_slider_card'))
+          .shadow({ radius: 6, color: $r('app.color.paint_slider_card_shadow'), offsetY: 1 })
         }
       }
     }

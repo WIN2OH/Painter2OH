@@ -72,8 +72,7 @@ export function switchPaintTool(tool: PaintTool): void {
     deselect();
   }
   // 形状工具切走时收口正在绘制的多边形（原版行为：切换工具即应用）。
-  ToolRegistry.handlerOf(paint.tool).onDeactivate();
-  paint.setTool(tool);
+  ToolRegistry.switchTo(tool);
 }
 
 /** 橡皮与 Copilot 共用入口，重复进入保留尚未应用的蒙版。 */

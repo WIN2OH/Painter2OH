@@ -7,8 +7,13 @@ import { FillCommand } from '../commands/FillCommand';
 import { PixelOps } from '../ops/PixelOps';
 import { paint } from '../../model/PaintModel';
 import { canEditLayer } from './LayerEditing';
+import { ToolSliderKind } from './ToolCapabilities';
 
 export class FillTool extends ToolHandler {
+  sliders(): ToolSliderKind[] {
+    return [ToolSliderKind.Tolerance];
+  }
+
   isClickType(): boolean {
     return true;
   }
@@ -16,11 +21,16 @@ export class FillTool extends ToolHandler {
   onClick(ev: ToolEvent): void {
     if (!canEditLayer()) { return; }
     // 左键用活动颜色，右键用另一个颜色
-    history.execute(new FillCommand(ev.x, ev.y, paint.primaryColor(ev.secondary), paint.fillTolerance));
+    history.execute(new FillCommand(ev.x, ev.y, paint.primaryColor(ev.secondary), paint.toolSettings.fillTolerance));
   }
 }
 
 export class PickerTool extends ToolHandler {
+  /** 只读工具：隐藏图层上也允许取色。 */
+  needsEditableLayer(): boolean {
+    return false;
+  }
+
   isClickType(): boolean {
     return true;
   }

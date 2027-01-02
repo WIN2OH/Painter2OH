@@ -9,6 +9,7 @@ import { PALETTE_ROW3 } from './ColorPalette';
 import { SelectionState } from './SelectionState';
 import { DocumentState } from './DocumentState';
 import { ViewportState } from './ViewportState';
+import { ToolSettings } from './ToolSettings';
 
 /** 全局应用状态（V2 可观察单例） */
 @ObservedV2
@@ -20,66 +21,12 @@ export class PaintState {
   @Trace activeColor: number = 1;
   @Trace color1: string = '#000000';
   @Trace color2: string = '#FFFFFF';
-  /**
-   * 左侧灰色竖滑条：大小 0-100（滑块越靠上值越大）。
-   * 画笔 / 铅笔 / 橡皮三者各自独立（brushSize / pencilSize / eraserSize），互不影响。
-   */
-  @Trace brushSize: number = 38;
-  @Trace pencilSize: number = 38;
-  @Trace eraserSize: number = 38;
   /** 橡皮工具的区域模糊替代模式（涂抹蒙版后点应用）。 */
   @Trace blurClearMode: boolean = false;
   @Trace blurClearSubtract: boolean = false;
   @Trace blurClearHasMask: boolean = false;
-  /** 右侧蓝色竖滑条：不透明度 0-100；画笔 / 铅笔 / 橡皮各自独立，形状/文字仍用 opacity */
+  /** 形状/文字等通用不透明度 0-100（画笔/铅笔/橡皮见 toolSettings） */
   @Trace opacity: number = 100;
-  @Trace brushOpacity: number = 100;
-  @Trace pencilOpacity: number = 100;
-  @Trace eraserOpacity: number = 100;
-
-  /** 工具专属大小：铅笔→pencilSize，橡皮→eraserSize，其余（画笔）→brushSize */
-  sizeOfTool(t: PaintTool): number {
-    if (t === PaintTool.Pencil) {
-      return this.pencilSize;
-    }
-    if (t === PaintTool.Eraser) {
-      return this.eraserSize;
-    }
-    return this.brushSize;
-  }
-
-  setSizeOfTool(t: PaintTool, v: number): void {
-    if (t === PaintTool.Pencil) {
-      this.pencilSize = v;
-    } else if (t === PaintTool.Eraser) {
-      this.eraserSize = v;
-    } else {
-      this.brushSize = v;
-    }
-  }
-
-  /** 工具专属不透明度：铅笔→pencilOpacity，橡皮→eraserOpacity，其余（画笔）→brushOpacity */
-  opacityOfTool(t: PaintTool): number {
-    if (t === PaintTool.Pencil) {
-      return this.pencilOpacity;
-    }
-    if (t === PaintTool.Eraser) {
-      return this.eraserOpacity;
-    }
-    return this.brushOpacity;
-  }
-
-  setOpacityOfTool(t: PaintTool, v: number): void {
-    if (t === PaintTool.Pencil) {
-      this.pencilOpacity = v;
-    } else if (t === PaintTool.Eraser) {
-      this.eraserOpacity = v;
-    } else {
-      this.brushOpacity = v;
-    }
-  }
-  /** 油漆桶填充宽容度 0-100（越大忽略越多颜色差异；像素差异容忍 = tolerance*10.2/1020 全量程） */
-  @Trace fillTolerance: number = 10;
   @Trace maximized: boolean = false;
   /** 描边样式、线宽和填充样式独立，隐藏边框时保留线宽。 */
   @Trace shapeOutlineMode: string = 'solid';
@@ -187,6 +134,9 @@ export class PaintState {
 
   /** 视口领域状态（缩放/视图开关/视口尺寸/鼠标位置） */
   readonly viewport: ViewportState = new ViewportState(this.document);
+
+  /** 工具配置（大小/不透明度按工具独立、填充容差） */
+  readonly toolSettings: ToolSettings = new ToolSettings();
 
   /** 选区状态（独立可观察模型；画布尺寸经窄接口实时读取文档尺寸） */
   readonly selection: SelectionState = new SelectionState(this.document);

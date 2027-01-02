@@ -5,6 +5,7 @@
 import { PaintTool } from '../../model/PaintTypes';
 import { paint } from '../../model/PaintModel';
 import { ToolSession } from '../PaintCommand';
+import { ToolSliderKind } from './ToolCapabilities';
 
 export class ToolEvent {
   x: number = 0;
@@ -51,6 +52,21 @@ export abstract class ToolHandler {
   isClickType(): boolean {
     return false;
   }
+
+  /** 是否需要可编辑图层：取色器/放大镜等只读工具覆盖为 false。 */
+  needsEditableLayer(): boolean {
+    return true;
+  }
+
+  /** 左侧浮动滑条声明；新工具覆盖此方法即可，画布外壳无需改动。 */
+  sliders(): ToolSliderKind[] {
+    return [];
+  }
+
+  /** 是否在大小卡底部提供「生成式清除」按钮（橡皮专用）。 */
+  hasBlurClearAction(): boolean {
+    return false;
+  }
 }
 
 class NopTool extends ToolHandler {
@@ -75,6 +91,13 @@ export class ToolRegistry {
   /** 便捷：当前工具 */
   static current(): ToolHandler {
     return ToolRegistry.handlerOf(paint.tool);
+  }
+
+  /** 工具切换唯一入口：先让旧工具收口未完成操作，再切换状态并激活新工具。 */
+  static switchTo(tool: PaintTool): void {
+    ToolRegistry.handlerOf(paint.tool).onDeactivate();
+    paint.setTool(tool);
+    ToolRegistry.handlerOf(tool).onActivate();
   }
 }
 

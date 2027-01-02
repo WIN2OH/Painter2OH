@@ -5,6 +5,8 @@ import selectionLiftTest from './SelectionLift.test';
 import paintCatalogTest from './PaintCatalog.test';
 import selectionStateTest from './SelectionState.test';
 import documentViewportTest from './DocumentViewport.test';
+import toolSettingsTest from './ToolSettings.test';
+import toolCapabilitiesTest from './ToolCapabilities.test';
 
 export default function testsuite() {
   localUnitTest();
@@ -14,4 +16,6 @@ export default function testsuite() {
   paintCatalogTest();
   selectionStateTest();
   documentViewportTest();
+  toolSettingsTest();
+  toolCapabilitiesTest();
 }

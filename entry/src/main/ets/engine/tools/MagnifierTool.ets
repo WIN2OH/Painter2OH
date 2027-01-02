@@ -5,6 +5,11 @@ import { ToolEvent, ToolHandler } from './ToolRegistry';
 export class MagnifierTool extends ToolHandler {
   private static readonly STEP: number = 25;
 
+  /** 只读工具：隐藏图层上也允许缩放查看。 */
+  needsEditableLayer(): boolean {
+    return false;
+  }
+
   isClickType(): boolean {
     return true;
   }

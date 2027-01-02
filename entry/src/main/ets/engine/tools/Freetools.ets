@@ -10,6 +10,7 @@ import { Preview } from '../render/Preview';
 import { PaintShape, PaintTool } from '../../model/PaintTypes';
 import { paint } from '../../model/PaintModel';
 import { ShapeEditSession } from './ShapeEditSession';
+import { ToolSliderKind } from './ToolCapabilities';
 
 export class FreehandTool extends ToolHandler {
   /** ''=铅笔基线 | 'brush'=笔刷 | 'eraser'=橡皮 */
@@ -26,7 +27,7 @@ export class FreehandTool extends ToolHandler {
   }
 
   private strokePx(): number {
-    return (1 + paint.sizeOfTool(this.tool) / 100 * 29) * this.widthScale;
+    return (1 + paint.toolSettings.sizeOf(this.tool) / 100 * 29) * this.widthScale;
   }
 
   private makeStroke(x: number, y: number, secondary: boolean): StrokeItem {
@@ -34,13 +35,23 @@ export class FreehandTool extends ToolHandler {
     s.kind = 'pencil';
     s.style = this.style;
     s.color = this.style === 'eraser' ? '#FFFFFF' : paint.primaryColor(secondary);
-    s.alpha = paint.opacityOfTool(this.tool) / 100;
+    s.alpha = paint.toolSettings.opacityOf(this.tool) / 100;
     if (this.style === 'brush') {
       s.brushKind = paint.brushKind;
     }
     s.width = this.strokePx();
     s.pts.push(x, y);
     return s;
+  }
+
+  /** 铅笔/画笔/橡皮共用大小与不透明度两张滑条卡。 */
+  sliders(): ToolSliderKind[] {
+    return [ToolSliderKind.Size, ToolSliderKind.Opacity];
+  }
+
+  /** 橡皮在大小卡底部提供生成式清除入口。 */
+  hasBlurClearAction(): boolean {
+    return this.style === 'eraser';
   }
 
   onDown(ev: ToolEvent): void {

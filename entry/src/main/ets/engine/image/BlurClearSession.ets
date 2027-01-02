@@ -28,7 +28,7 @@ export class BlurClearSession {
 
   static begin(x: number, y: number): void {
     BlurClearSession.active = new BlurClearStroke(x, y,
-      Math.max(4, 8 + paint.eraserSize * 0.48), paint.blurClearSubtract);
+      Math.max(4, 8 + paint.toolSettings.eraserSize * 0.48), paint.blurClearSubtract);
     paint.blurClearHasMask = true;
   }
 

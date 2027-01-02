@@ -4,6 +4,13 @@
 
 ## 更新记录
 
+### 2027-01-02 · S4 工具配置与能力声明
+
+- 新增 `model/ToolSettings.ets`（各工具独立大小/不透明度 + 填充容差），PaintModel 从 281 行降至 231 行；`PaintState.toolSettings` 统一提供 `sizeOf/setSize/opacityOf/setOpacity`，Freetools、BlurClearSession、ClickTools、CanvasSliders 全部迁移，旧 `sizeOfTool/fillTolerance` 等散落字段删除。
+- `ToolHandler` 增加能力声明：`needsEditableLayer()`、`sliders(): ToolSliderKind[]`、`hasBlurClearAction()`。取色器/放大镜声明为只读，画布 `allowTool` 不再枚举具体工具；铅笔/画笔/橡皮声明大小+不透明度、橡皮声明生成式清除，油漆桶声明宽容度。CanvasSliders 完全按能力渲染，新增普通工具无需改画布外壳。
+- 工具切换统一走 `ToolRegistry.switchTo()`：先旧工具 `onDeactivate` 收口，再切换状态并 `onActivate`；`switchPaintTool` 原有 Selection/模糊清除处理保持不变。
+- Hypium 63/63 通过（新增 ToolSettings 4 项、ToolCapabilities 3 项），ArkTS 检查 0 错误（130 文件，7 个既有警告），调试构建与启动冒烟通过。平板验证：铅笔/画笔 2 卡、油漆桶 1 卡、橡皮 2 卡且生成式清除进入后隐藏不透明度卡、取色器/放大镜无卡；铅笔大小拖动到顶后切画笔仍保持默认；隐藏当前层后铅笔绘制被拒，放大镜仍可 125%→150%；恢复图层后仅原笔画存在。
+
 ### 2027-01-02 · S3 文档与视口状态独立
 
 - PaintModel 从 340 行降至 282 行。新增 DocumentState（画布尺寸、DPI、标题、未保存标记、尺寸持久化入口）与 ViewportState（缩放/适应窗口、标尺/网格/状态栏/缩略图/全屏开关、视口尺寸、鼠标位置）；PaintState 通过 document/viewport/selection 三个独立可观察模型组合，选区与视口共用 CanvasBounds 窄接口。

@@ -101,7 +101,7 @@ export class CanvasGestures {
   }
 
   private allowTool(): boolean {
-    return paint.tool === PaintTool.Picker || paint.tool === PaintTool.Magnifier || canEditLayer();
+    return !ToolRegistry.current().needsEditableLayer() || canEditLayer();
   }
 
   /** 画布点击统一入口：文字编辑框外先提交，再交给当前工具单击（左键 / 右键共用） */
